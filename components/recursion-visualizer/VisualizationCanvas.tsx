@@ -1,12 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { LocateFixed, ZoomIn, ZoomOut } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import {
   buildViewerGraph,
+  formatNodeValue,
   getNodeTone,
   summarizeNodeValue,
 } from '@/lib/recursion-visualizer';
@@ -16,24 +22,44 @@ interface VisualizationCanvasProps {
   trace: ExecutionTrace;
   currentStep: number;
   onNodeClick: (node: RecursionNode) => void;
+  onStepChange: (step: number) => void;
 }
 
-const CARD_WIDTH = 188;
-const CARD_HEIGHT = 112;
-const NODE_RADIUS = 32;
+const NODE_DIAMETER = 86;
+const NODE_RADIUS = NODE_DIAMETER / 2;
+const VIEWPORT_PADDING = 32;
 
 export function VisualizationCanvas({
   trace,
   currentStep,
-  onNodeClick
+  onNodeClick,
+  onStepChange,
 }: VisualizationCanvasProps) {
-  const [scale, setScale] = useState(1);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
 
   const graph = buildViewerGraph(trace);
 
   useEffect(() => {
-    setScale(1);
-  }, [trace]);
+    const element = viewportRef.current;
+    if (!element) return;
+
+    const updateSize = () => {
+      setViewportSize({
+        width: element.clientWidth,
+        height: element.clientHeight,
+      });
+    };
+
+    updateSize();
+
+    const observer = new ResizeObserver(() => updateSize());
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   if (!graph) return null;
 
@@ -43,195 +69,292 @@ export function VisualizationCanvas({
       .filter((node) => node.times.some((time) => time <= currentStep))
       .map((node) => node.id)
   );
-
   const currentLog = graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || 'Ready';
+  const rootNode = trace.nodes.find((node) => node.depth === 0) ?? null;
+  const rootArgs = rootNode ? graph.nodes[rootNode.id]?.argsLabel ?? '' : '';
+  const rootCallLabel = rootNode ? `${rootNode.functionName}(${rootArgs})` : 'Recursion tree';
+  const rootReturnStep = rootNode
+    ? trace.executionSequence.findIndex((event) => event === `return-${rootNode.id}`)
+    : -1;
+  const headline =
+    rootNode && rootReturnStep !== -1 && currentStep >= rootReturnStep
+      ? `${rootCallLabel} returns ${formatNodeValue(rootNode.returnValue)}`
+      : `${rootCallLabel} is running`;
+  const progress = maxTime === 0 ? 100 : ((currentStep + 1) / (maxTime + 1)) * 100;
+  const fitWidth = Math.max(viewportSize.width - VIEWPORT_PADDING * 2, 0);
+  const fitHeight = Math.max(viewportSize.height - VIEWPORT_PADDING * 2, 0);
+  const scale =
+    fitWidth > 0 && fitHeight > 0
+      ? Math.min(fitWidth / graph.bottomRight[0], fitHeight / graph.bottomRight[1], 1)
+      : 1;
+  const scaledWidth = graph.bottomRight[0] * scale;
+  const scaledHeight = graph.bottomRight[1] * scale;
 
   return (
-    <div
-      className='relative h-full overflow-auto bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.08),_transparent_30%),linear-gradient(to_bottom,_rgba(15,23,42,0.35),_rgba(15,23,42,0.05))]'
-      onWheel={(event) => {
-        event.preventDefault();
-        const multiplier = event.deltaY > 0 ? 0.92 : 1.08;
-        setScale((previous) =>
-          Math.min(1.8, Math.max(0.7, Number((previous * multiplier).toFixed(2))))
-        );
-      }}
-    >
-      <div className='sticky top-0 z-20 border-b border-border/60 bg-background/80 px-4 py-3 backdrop-blur'>
-        <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div className='flex flex-wrap gap-2'>
-            <Badge variant='outline'>Step {currentStep + 1} / {maxTime + 1}</Badge>
-            <Badge variant='outline'>Nodes {visibleNodeIds.size}</Badge>
-            <Badge variant='outline'>Zoom {Math.round(scale * 100)}%</Badge>
+    <div className='relative flex h-full flex-col overflow-hidden bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_22%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] text-white'>
+      <div className='border-b border-white/10 bg-black/15 px-5 py-4 backdrop-blur'>
+        <div className='flex items-center gap-2'>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='size-8 text-white hover:bg-white/10 hover:text-white'
+            onClick={() => onStepChange(0)}
+            disabled={currentStep <= 0}
+            aria-label='Go to first step'
+          >
+            <ChevronsLeft className='size-4' />
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='size-8 text-white hover:bg-white/10 hover:text-white'
+            onClick={() => onStepChange(Math.max(0, currentStep - 1))}
+            disabled={currentStep <= 0}
+            aria-label='Go to previous step'
+          >
+            <ChevronLeft className='size-4' />
+          </Button>
+          <div className='flex-1 px-1'>
+            <Slider
+              value={[currentStep]}
+              min={0}
+              max={maxTime}
+              step={1}
+              onValueChange={(value) => onStepChange(value[0] ?? 0)}
+              className='recviz-stepper'
+            />
           </div>
-          <div className='flex items-center gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              size='icon'
-              onClick={() => setScale((value) => Math.max(0.7, value - 0.1))}
-            >
-              <ZoomOut className='size-4' />
-            </Button>
-            <Button type='button' variant='outline' size='icon' onClick={() => setScale(1)}>
-              <LocateFixed className='size-4' />
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='icon'
-              onClick={() => setScale((value) => Math.min(1.8, value + 0.1))}
-            >
-              <ZoomIn className='size-4' />
-            </Button>
-          </div>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='size-8 text-white hover:bg-white/10 hover:text-white'
+            onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
+            disabled={currentStep >= maxTime}
+            aria-label='Go to next step'
+          >
+            <ChevronRight className='size-4' />
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='size-8 text-white hover:bg-white/10 hover:text-white'
+            onClick={() => onStepChange(maxTime)}
+            disabled={currentStep >= maxTime}
+            aria-label='Go to last step'
+          >
+            <ChevronsRight className='size-4' />
+          </Button>
         </div>
-        <div className='mt-3 rounded-xl border border-primary/20 bg-primary/8 px-4 py-3 font-mono text-xs text-primary'>
-          {currentLog}
+
+        <div className='mt-4 space-y-2 text-center'>
+          <div className='font-mono font-semibold text-white'>{headline}</div>
+          <div className='text-xs text-white/60'>
+            {currentLog} • step {currentStep + 1} of {maxTime + 1} • {visibleNodeIds.size} nodes • {Math.round(progress)}%
+          </div>
         </div>
       </div>
 
-      <div
-        className='relative min-h-full min-w-full p-6'
-        style={{
-          width: Math.max(graph.bottomRight[0] * scale + 160, 840),
-          height: Math.max(graph.bottomRight[1] * scale + 160, 560),
-        }}
-      >
-        <div
-          className='relative'
-          style={{
-            width: graph.bottomRight[0],
-            height: graph.bottomRight[1],
-            transform: `scale(${scale})`,
-            transformOrigin: 'top left',
-          }}
-        >
-          <svg
-            className='pointer-events-none absolute inset-0'
-            width={graph.bottomRight[0]}
-            height={graph.bottomRight[1]}
-            viewBox={`0 0 ${graph.bottomRight[0]} ${graph.bottomRight[1]}`}
-            fill='none'
+      <div ref={viewportRef} className='relative flex-1 overflow-hidden'>
+        <div className='flex h-full w-full items-center justify-center p-8'>
+          <div
+            className='relative'
+            style={{
+              width: scaledWidth,
+              height: scaledHeight,
+            }}
           >
-            <defs>
-              <marker
-                id='graph-arrow'
-                markerWidth='8'
-                markerHeight='8'
-                refX='7'
-                refY='4'
-                orient='auto'
-                markerUnits='strokeWidth'
+            <div
+              className='absolute left-1/2 top-1/2'
+              style={{
+                width: graph.bottomRight[0],
+                height: graph.bottomRight[1],
+                transform: `translate(-50%, -50%) scale(${scale})`,
+                transformOrigin: 'center',
+              }}
+            >
+              <svg
+                className='pointer-events-none absolute inset-0 overflow-visible'
+                width={graph.bottomRight[0]}
+                height={graph.bottomRight[1]}
+                viewBox={`0 0 ${graph.bottomRight[0]} ${graph.bottomRight[1]}`}
+                fill='none'
               >
-                <path d='M 0 0 L 8 4 L 0 8 z' fill='currentColor' />
-              </marker>
-            </defs>
+                <defs>
+                  <marker
+                    id='tree-arrow'
+                    markerWidth='12'
+                    markerHeight='12'
+                    refX='10'
+                    refY='6'
+                    orient='auto'
+                    markerUnits='strokeWidth'
+                  >
+                    <path d='M 0 0 L 12 6 L 0 12 z' fill='currentColor' />
+                  </marker>
+                </defs>
 
-            {graph.edges.map((edge) => {
-              if (currentStep < edge.timeRange[0] || currentStep > edge.timeRange[1]) return null;
+                {graph.edges.map((edge) => {
+                  if (currentStep < edge.callStep) return null;
 
-              const from = graph.nodes[edge.fromId];
-              const to = graph.nodes[edge.toId];
-              if (!from || !to) return null;
+                  const child = graph.nodes[edge.fromId];
+                  const parent = graph.nodes[edge.toId];
+                  if (
+                    !child ||
+                    !parent ||
+                    !visibleNodeIds.has(edge.fromId) ||
+                    !visibleNodeIds.has(edge.toId)
+                  ) {
+                    return null;
+                  }
 
-              const isCurrent = currentStep === edge.timeRange[0];
-              const startX = from.coord[0];
-              const startY = from.coord[1] + (edge.kind === 'call' ? NODE_RADIUS : -NODE_RADIUS / 2);
-              const endX = to.coord[0];
-              const endY = to.coord[1] - (edge.kind === 'call' ? NODE_RADIUS : CARD_HEIGHT / 2 - 8);
-              const midY = (startY + endY) / 2;
+                  const resolved = edge.returnStep !== -1 && currentStep >= edge.returnStep;
+                  const isCurrentCall = currentStep === edge.callStep;
+                  const isCurrentReturn = currentStep === edge.returnStep;
+                  const callGeometry = getEdgeGeometry(parent.coord, child.coord);
+                  const returnGeometry = getEdgeGeometry(child.coord, parent.coord);
 
-              return (
-                <g
-                  key={edge.id}
-                  className={cn(
-                    edge.kind === 'return' ? 'text-amber-300/90' : 'text-slate-400/70',
-                    isCurrent && edge.kind === 'call' && 'text-primary'
-                  )}
-                >
-                  <path
-                    d={`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`}
-                    stroke='currentColor'
-                    strokeWidth={isCurrent ? 4 : edge.kind === 'return' ? 3 : 2.5}
-                    strokeLinecap='round'
-                    fill='none'
-                    markerEnd='url(#graph-arrow)'
-                  />
-                  {edge.label && (
-                    <text
-                      x={(startX + endX) / 2}
-                      y={midY - 8}
-                      textAnchor='middle'
-                      className='fill-current text-[12px] font-semibold'
+                  return (
+                    <React.Fragment key={edge.id}>
+                      {!resolved && (
+                        <g className={cn('text-white/45', isCurrentCall && 'text-sky-300')}>
+                          <path
+                            d={`M ${callGeometry.startX} ${callGeometry.startY} L ${callGeometry.endX} ${callGeometry.endY}`}
+                            stroke='currentColor'
+                            strokeWidth={isCurrentCall ? 4 : 3}
+                            strokeLinecap='round'
+                            fill='none'
+                            markerEnd='url(#tree-arrow)'
+                          />
+                        </g>
+                      )}
+
+                      {resolved && (
+                        <g className={cn('text-white/90', isCurrentReturn && 'text-sky-300')}>
+                          <path
+                            d={`M ${returnGeometry.startX} ${returnGeometry.startY} L ${returnGeometry.endX} ${returnGeometry.endY}`}
+                            stroke='currentColor'
+                            strokeWidth={isCurrentReturn ? 4 : 3}
+                            strokeLinecap='round'
+                            fill='none'
+                            markerEnd='url(#tree-arrow)'
+                          />
+                          {edge.label && (
+                            <text
+                              x={returnGeometry.labelX}
+                              y={returnGeometry.labelY}
+                              textAnchor='middle'
+                              className='fill-current text-[22px] font-semibold'
+                              paintOrder='stroke'
+                              stroke='#0b0e13'
+                              strokeWidth='6'
+                            >
+                              {edge.label}
+                            </text>
+                          )}
+                        </g>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </svg>
+
+              {trace.nodes.map((node) => {
+                const graphNode = graph.nodes[node.id];
+                if (!graphNode || !visibleNodeIds.has(node.id)) return null;
+
+                const tone = getNodeTone(node);
+                const isCurrent = graphNode.times.includes(currentStep);
+                const displayValue = getNodeDisplayValue(node);
+                const displayLength = displayValue.length;
+
+                return (
+                  <button
+                    key={node.id}
+                    type='button'
+                    onClick={() => onNodeClick(node)}
+                    title={`${node.functionName}(${graphNode.argsLabel}) → ${
+                      node.returnValue !== null && node.returnValue !== undefined
+                        ? summarizeNodeValue(node.returnValue, 24)
+                        : 'pending'
+                    }`}
+                    className={cn(
+                      'absolute flex items-center justify-center rounded-full border-[5px] transition-all duration-200',
+                      'bg-[#20242b] text-white shadow-[0_20px_32px_rgba(0,0,0,0.45)]',
+                      tone === 'memoized' && 'border-emerald-300/90',
+                      tone === 'base' && 'border-slate-100',
+                      tone === 'recursive' && 'border-white/90',
+                      isCurrent
+                        ? 'z-10 scale-[1.04] bg-sky-500 ring-4 ring-sky-400/35 shadow-[0_0_0_1px_rgba(125,211,252,0.2),0_24px_36px_rgba(14,165,233,0.2)]'
+                        : 'hover:scale-[1.03] hover:border-sky-200'
+                    )}
+                    style={{
+                      left: graphNode.coord[0] - NODE_RADIUS,
+                      top: graphNode.coord[1] - NODE_RADIUS,
+                      width: NODE_DIAMETER,
+                      height: NODE_DIAMETER,
+                    }}
+                  >
+                    <span
+                      className={cn(
+                        'font-semibold leading-none tracking-tight',
+                        displayLength <= 2 && 'text-5xl',
+                        displayLength === 3 && 'text-4xl',
+                        displayLength > 3 && 'text-2xl'
+                      )}
                     >
-                      {edge.label}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-
-          {trace.nodes.map((node) => {
-            const graphNode = graph.nodes[node.id];
-            if (!graphNode || !visibleNodeIds.has(node.id)) return null;
-
-            const tone = getNodeTone(node);
-            const isCurrent = graphNode.times.includes(currentStep);
-            const argsLabel = graphNode.argsLabel;
-            const returnLabel =
-              node.returnValue !== null && node.returnValue !== undefined
-                ? summarizeNodeValue(node.returnValue, 24)
-                : 'pending';
-
-            return (
-              <button
-                key={node.id}
-                type='button'
-                onClick={() => onNodeClick(node)}
-                className={cn(
-                  'absolute rounded-2xl border p-4 text-left transition-all duration-200',
-                  'bg-slate-950/88 shadow-[0_20px_35px_rgba(2,6,23,0.35)] backdrop-blur',
-                  tone === 'memoized' && 'border-emerald-400/40 bg-emerald-500/12 text-emerald-50',
-                  tone === 'base' && 'border-violet-400/40 bg-violet-500/12 text-violet-50',
-                  tone === 'recursive' && 'border-sky-400/35 bg-sky-500/10 text-slate-50',
-                  isCurrent
-                    ? 'z-10 -translate-y-1 ring-2 ring-primary/75 shadow-[0_0_0_1px_rgba(56,189,248,0.35),0_20px_45px_rgba(14,165,233,0.25)]'
-                    : 'hover:-translate-y-1 hover:border-primary/60'
-                )}
-                style={{
-                  left: graphNode.coord[0] - CARD_WIDTH / 2,
-                  top: graphNode.coord[1] - CARD_HEIGHT / 2,
-                  width: CARD_WIDTH,
-                  minHeight: CARD_HEIGHT,
-                }}
-              >
-                <div className='flex items-start justify-between gap-3'>
-                  <div>
-                    <div className='text-sm font-semibold'>{node.functionName}</div>
-                    <div className='mt-1 font-mono text-xs text-slate-300'>{argsLabel}</div>
-                  </div>
-                  <span className='rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-300'>
-                    #{node.executionOrder + 1}
-                  </span>
-                </div>
-
-                <div className='mt-4 grid grid-cols-2 gap-2 text-[11px] text-slate-300'>
-                  <div className='rounded-lg border border-white/8 bg-black/10 px-2 py-1.5'>
-                    <div className='uppercase tracking-[0.18em] text-slate-400'>Depth</div>
-                    <div className='mt-1 text-sm font-semibold text-slate-50'>{node.depth}</div>
-                  </div>
-                  <div className='rounded-lg border border-white/8 bg-black/10 px-2 py-1.5'>
-                    <div className='uppercase tracking-[0.18em] text-slate-400'>Return</div>
-                    <div className='mt-1 truncate text-sm font-semibold text-slate-50'>{returnLabel}</div>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+                      {displayValue}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
+}
+
+function getEdgeGeometry(from: [number, number], to: [number, number]) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const length = Math.max(Math.hypot(dx, dy), 1);
+  const ux = dx / length;
+  const uy = dy / length;
+
+  const startX = from[0] + ux * NODE_RADIUS;
+  const startY = from[1] + uy * NODE_RADIUS;
+  const endX = to[0] - ux * NODE_RADIUS;
+  const endY = to[1] - uy * NODE_RADIUS;
+  const midX = (startX + endX) / 2;
+  const midY = (startY + endY) / 2;
+
+  return {
+    startX,
+    startY,
+    endX,
+    endY,
+    labelX: midX - uy * 20,
+    labelY: midY + ux * 20,
+  };
+}
+
+function getNodeDisplayValue(node: RecursionNode) {
+  if (node.arguments.length === 1) {
+    return stripQuotes(summarizeNodeValue(node.arguments[0], 6));
+  }
+
+  if (node.arguments.length === 0) {
+    return node.functionName.slice(0, 2).toUpperCase();
+  }
+
+  return `${node.arguments.length}`;
+}
+
+function stripQuotes(value: string) {
+  return value.startsWith('"') && value.endsWith('"') ? value.slice(1, -1) : value;
 }

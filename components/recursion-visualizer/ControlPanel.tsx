@@ -1,9 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Card,
@@ -18,12 +16,8 @@ import { Slider } from '@/components/ui/slider';
 import { formatNodeValue } from '@/lib/recursion-visualizer';
 
 interface ControlPanelProps {
-  isPlaying: boolean;
-  onPlayPause: () => void;
-  onReset: () => void;
   currentStep: number;
   totalSteps: number;
-  onStepChange: (step: number) => void;
   executionSpeed: number;
   onSpeedChange: (speed: number) => void;
   result: any;
@@ -36,12 +30,8 @@ interface ControlPanelProps {
 }
 
 export function ControlPanel({
-  isPlaying,
-  onPlayPause,
-  onReset,
   currentStep,
   totalSteps,
-  onStepChange,
   executionSpeed,
   onSpeedChange,
   result,
@@ -56,75 +46,6 @@ export function ControlPanel({
 
   return (
     <div className='flex flex-col gap-4'>
-      <Card className='border-border/70 bg-card/90 shadow-lg'>
-        <CardHeader className='border-b border-border/60 bg-muted/20'>
-          <CardTitle>Playback</CardTitle>
-          <CardDescription>
-            Move through the recursive execution in call order.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='space-y-5 pt-6'>
-          <div className='flex gap-2'>
-            <Button
-              onClick={onPlayPause}
-              variant={isPlaying ? 'secondary' : 'default'}
-              size='sm'
-              className='flex-1'
-              disabled={totalSteps === 0}
-            >
-              {isPlaying ? (
-                <>
-                  <Pause className='mr-2 size-4' />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play className='mr-2 size-4' />
-                  Play
-                </>
-              )}
-            </Button>
-            <Button
-              onClick={onReset}
-              variant='outline'
-              size='sm'
-              className='flex-1'
-              disabled={totalSteps === 0}
-            >
-              <RotateCcw className='mr-2 size-4' />
-              Reset
-            </Button>
-          </div>
-
-          <div className='space-y-2'>
-            <div className='flex items-center justify-between text-xs text-muted-foreground'>
-              <span>Step {totalSteps === 0 ? 0 : currentStep + 1}</span>
-              <span>{totalSteps}</span>
-            </div>
-            <Progress value={progress} />
-          </div>
-
-          <div className='space-y-3'>
-            <div className='flex items-center justify-between'>
-              <Label className='text-xs uppercase tracking-[0.2em] text-muted-foreground'>
-                Timeline
-              </Label>
-              <Badge variant='outline'>
-                {totalSteps === 0 ? 'Idle' : `${currentStep + 1}/${totalSteps}`}
-              </Badge>
-            </div>
-            <Slider
-              value={[currentStep]}
-              min={0}
-              max={Math.max(totalSteps - 1, 0)}
-              step={1}
-              disabled={totalSteps === 0}
-              onValueChange={(value) => onStepChange(value[0] ?? 0)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
       <Card className='border-border/70 bg-card/90 shadow-lg'>
         <CardHeader className='border-b border-border/60 bg-muted/20'>
           <CardTitle>Execution Options</CardTitle>
@@ -147,6 +68,14 @@ export function ControlPanel({
               step={0.5}
               onValueChange={(value) => onSpeedChange(value[0] ?? 1)}
             />
+          </div>
+
+          <div className='space-y-2'>
+            <div className='flex items-center justify-between text-xs text-muted-foreground'>
+              <span>Progress</span>
+              <span>{totalSteps === 0 ? 'Idle' : `${currentStep + 1}/${totalSteps}`}</span>
+            </div>
+            <Progress value={progress} />
           </div>
 
           <div className='flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 p-3'>

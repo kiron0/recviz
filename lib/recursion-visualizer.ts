@@ -27,9 +27,9 @@ export type ViewerEdgeData = {
   id: string;
   fromId: string;
   toId: string;
-  timeRange: [number, number];
+  callStep: number;
+  returnStep: number;
   label?: string;
-  kind: 'call' | 'return';
 };
 
 export type ViewerGraphData = {
@@ -40,8 +40,8 @@ export type ViewerGraphData = {
   bottomRight: GraphPoint;
 };
 
-const TRANSLATED_BY: GraphPoint = [120, 90];
-const SCALED_BY: GraphPoint = [240, 170];
+const TRANSLATED_BY: GraphPoint = [120, 120];
+const SCALED_BY: GraphPoint = [128, 170];
 
 export function getNodeTone(node: Pick<RecursionNode, 'isBaseCase' | 'isMemoized'>): NodeTone {
   if (node.isMemoized) return 'memoized';
@@ -72,6 +72,12 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
   if (!root) return null;
 
   const idMap = new Map(trace.nodes.map((node) => [node.id, node]));
+  const parentById = new Map<string, RecursionNode>();
+  trace.nodes.forEach((node) => {
+    node.children.forEach((child) => {
+      parentById.set(child.id, node);
+    });
+  });
   const rawCoords = layoutTree(root);
   const [minX, maxX, maxY] = getLayoutBounds(rawCoords);
 
@@ -96,7 +102,7 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
   }, {});
 
   const edges = trace.nodes.flatMap<ViewerEdgeData>((node) => {
-    const parent = trace.nodes.find((candidate) => candidate.children.some((child) => child.id === node.id));
+    const parent = parentById.get(node.id);
     if (!parent) return [];
 
     const callIndex = trace.executionSequence.findIndex((event) => event === `call-${node.id}`);
@@ -104,19 +110,12 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
 
     return [
       {
-        id: `${parent.id}->${node.id}`,
-        fromId: parent.id,
-        toId: node.id,
-        timeRange: [callIndex, Math.max(callIndex, returnIndex)],
-        kind: 'call',
-      },
-      {
         id: `${node.id}->${parent.id}`,
         fromId: node.id,
         toId: parent.id,
-        timeRange: [returnIndex, returnIndex],
+        callStep: callIndex,
+        returnStep: returnIndex,
         label: summarizeNodeValue(node.returnValue, 16),
-        kind: 'return',
       },
     ];
   });
@@ -126,7 +125,7 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
     const node = idMap.get(nodeId);
     if (!node) return `Step ${time + 1}`;
 
-    const parent = trace.nodes.find((candidate) => candidate.children.some((child) => child.id === node.id));
+    const parent = parentById.get(node.id);
     const nodeLabel = `${node.functionName}(${labelizeArgs(node.arguments)})`;
     const parentLabel = parent ? `${parent.functionName}(${labelizeArgs(parent.arguments)})` : null;
 

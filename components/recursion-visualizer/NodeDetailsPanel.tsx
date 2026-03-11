@@ -47,14 +47,14 @@ export function NodeDetailsPanel({ node }: NodeDetailsPanelProps) {
 
         <div>
           <div className='mb-2 text-xs uppercase tracking-[0.18em] text-muted-foreground'>Arguments</div>
-          <code className='block rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-sm break-words'>
+          <code className='block rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-sm wrap-break-word'>
             {formatNodeValue(node.arguments)}
           </code>
         </div>
 
         <div>
           <div className='mb-2 text-xs uppercase tracking-[0.18em] text-muted-foreground'>Return Value</div>
-          <code className='block rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-sm break-words'>
+          <code className='block rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-sm wrap-break-word'>
             {node.returnValue !== null && node.returnValue !== undefined
               ? formatNodeValue(node.returnValue)
               : 'pending'}

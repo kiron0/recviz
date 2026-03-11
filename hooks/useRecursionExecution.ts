@@ -99,12 +99,14 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         setResult(result.result);
         setExecutionTime(result.executionTime);
         setCurrentStep(0);
+        setIsPlaying(executionTrace.totalSteps > 1);
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Execution failed');
         setTrace(null);
         setResult(null);
         setExecutionTime(0);
+        setIsPlaying(false);
       } finally {
         setIsLoading(false);
       }
