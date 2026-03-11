@@ -48,7 +48,6 @@ export function Header() {
               onClick={toggleTheme}
               variant="outline"
               size="sm"
-              className="p-0 w-10 h-10"
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
             >
               {isDark ? (
@@ -61,7 +60,7 @@ export function Header() {
         </div>
       </header>
 
-      {showHelp && <Help onClose={() => setShowHelp(false)} />}
+      <Help open={showHelp} onOpenChange={setShowHelp} />
     </>
   );
 }

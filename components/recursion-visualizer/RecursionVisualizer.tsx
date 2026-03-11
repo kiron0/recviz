@@ -10,6 +10,7 @@ import type { RecursionNode } from "@/lib/tree-builder";
 import { useEffect, useState } from "react";
 import { CodeEditor } from "./CodeEditor";
 import { ControlPanel } from "./ControlPanel";
+import { Header } from "./Header";
 import { NodeDetailsPanel } from "./NodeDetailsPanel";
 import { TemplateSelector } from "./TemplateSelector";
 import { VisualizationCanvas } from "./VisualizationCanvas";
@@ -17,7 +18,8 @@ import { VisualizationCanvas } from "./VisualizationCanvas";
 export function RecursionVisualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci");
   const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code);
-  const [enableStepByStepAnimation, setEnableStepByStepAnimation] = useState(true);
+  const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
+    useState(true);
   const [enableMemoization, setEnableMemoization] = useState(false);
   const [selectedNode, setSelectedNode] = useState<RecursionNode | null>(null);
 
@@ -52,6 +54,7 @@ export function RecursionVisualizer() {
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground lg:h-dvh lg:overflow-hidden">
+      <Header />
       <main className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5">
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
           <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">
@@ -73,7 +76,7 @@ export function RecursionVisualizer() {
           </div>
 
           <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
-            <Card className="flex h-full py-0 overflow-hidden border-white/10 bg-[#0b0e13] text-white shadow-2xl">
+            <Card className="flex h-full overflow-hidden border-border/70 bg-card py-0 shadow-2xl dark:border-white/10 dark:bg-[#0b0e13] dark:text-white">
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
                   {trace && treeRoot ? (
@@ -84,12 +87,12 @@ export function RecursionVisualizer() {
                       onStepChange={setCurrentStep}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_24%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] px-6 text-center text-white/70">
-                      <div className="max-w-md space-y-3 rounded-2xl border border-white/10 bg-white/3 px-6 py-8 shadow-lg backdrop-blur">
-                        <div className="text-lg font-semibold text-white">
+                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.16),transparent_24%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] px-6 text-center text-slate-600 dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_24%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] dark:text-white/70">
+                      <div className="max-w-md space-y-3 rounded-2xl border border-slate-200/80 bg-white/70 px-6 py-8 shadow-lg backdrop-blur dark:border-white/10 dark:bg-white/3">
+                        <div className="text-lg font-semibold text-slate-900 dark:text-white">
                           No execution yet
                         </div>
-                        <p className="text-sm text-white/60">
+                        <p className="text-sm text-slate-500 dark:text-white/60">
                           Run a template to render the recursive call tree on
                           the stage.
                         </p>

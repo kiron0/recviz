@@ -104,8 +104,13 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         setTrace(executionTrace);
         setResult(result.result);
         setExecutionTime(result.executionTime);
-        setCurrentStep(0);
-        setIsPlaying(options.enableStepByStepAnimation && executionTrace.totalSteps > 1);
+        if (options.enableStepByStepAnimation) {
+          setCurrentStep(0);
+          setIsPlaying(executionTrace.totalSteps > 1);
+        } else {
+          setCurrentStep(Math.max(executionTrace.totalSteps - 1, 0));
+          setIsPlaying(false);
+        }
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Execution failed');

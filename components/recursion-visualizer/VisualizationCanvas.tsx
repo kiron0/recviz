@@ -7,6 +7,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import {
@@ -33,8 +34,6 @@ interface VisualizationCanvasProps {
 
 const NODE_DIAMETER_MIN = 52;
 const NODE_DIAMETER_MAX = 86;
-const STEPPER_BUTTON_CLASS =
-  'text-white hover:bg-white/10 hover:text-white disabled:opacity-100 disabled:text-white/35 disabled:hover:bg-transparent';
 
 export function VisualizationCanvas({
   trace,
@@ -42,10 +41,36 @@ export function VisualizationCanvas({
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasProps) {
+  const { resolvedTheme } = useTheme();
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const activePointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    panStartX: number;
+    panStartY: number;
+  } | null>(null);
+  const pinchRef = useRef<{
+    distance: number;
+    zoom: number;
+    midX: number;
+    midY: number;
+    panStartX: number;
+    panStartY: number;
+  } | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const isCompactViewport = viewportSize.width > 0 && viewportSize.width < 640;
 
   const graph = buildViewerGraph(trace);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const element = viewportRef.current;
@@ -68,6 +93,15 @@ export function VisualizationCanvas({
     };
   }, []);
 
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setIsDragging(false);
+    activePointersRef.current.clear();
+    dragRef.current = null;
+    pinchRef.current = null;
+  }, [trace, isCompactViewport]);
+
   if (!graph) return null;
 
   const maxTime = Math.max(graph.maxTime, 0);
@@ -87,9 +121,57 @@ export function VisualizationCanvas({
     rootNode && rootReturnStep !== -1 && currentStep >= rootReturnStep
       ? `${rootCallLabel} returns ${formatNodeValue(rootNode.returnValue)}`
       : `${rootCallLabel} is running`;
-  const progress = maxTime === 0 ? 100 : ((currentStep + 1) / (maxTime + 1)) * 100;
   const totalOperations = maxTime + 1;
-  const isCompactViewport = viewportSize.width > 0 && viewportSize.width < 640;
+  const isDark = !mounted || resolvedTheme === 'dark';
+  const theme = isDark
+    ? {
+        stageBackground:
+          'radial-gradient(circle at top,rgba(59,130,246,0.18),transparent 22%),linear-gradient(180deg,#14181f 0%,#0b0e13 100%)',
+        headerBackground: 'rgba(0,0,0,0.15)',
+        border: 'rgba(255,255,255,0.1)',
+        primaryText: '#ffffff',
+        secondaryText: 'rgba(255,255,255,0.6)',
+        mutedText: 'rgba(255,255,255,0.35)',
+        callEdge: 'rgba(255,255,255,0.45)',
+        returnEdge: 'rgba(255,255,255,0.9)',
+        activeEdge: '#7dd3fc',
+        nodeBackground: '#20242b',
+        currentNodeBackground: '#0ea5e9',
+        memoizedBorder: 'rgba(110,231,183,0.9)',
+        baseBorder: 'rgba(248,250,252,0.95)',
+        recursiveBorder: 'rgba(255,255,255,0.9)',
+        hoverBorder: '#bae6fd',
+        nodeShadow: '0 20px 32px rgba(0, 0, 0, 0.45)',
+        activeNodeShadow:
+          '0 0 0 1px rgba(125, 211, 252, 0.2), 0 0 0 VAR_RING rgba(56, 189, 248, 0.35), 0 24px 36px rgba(14, 165, 233, 0.2)',
+        labelStroke: '#0b0e13',
+        buttonClass:
+          'text-white hover:bg-white/10 hover:text-white disabled:opacity-100 disabled:text-white/35 disabled:hover:bg-transparent',
+      }
+    : {
+        stageBackground:
+          'radial-gradient(circle at top,rgba(14,165,233,0.14),transparent 24%),linear-gradient(180deg,#f8fbff 0%,#e7efff 100%)',
+        headerBackground: 'rgba(255,255,255,0.6)',
+        border: 'rgba(15,23,42,0.12)',
+        primaryText: '#0f172a',
+        secondaryText: 'rgba(15,23,42,0.72)',
+        mutedText: 'rgba(15,23,42,0.5)',
+        callEdge: 'rgba(71,85,105,0.45)',
+        returnEdge: 'rgba(15,23,42,0.85)',
+        activeEdge: '#0284c7',
+        nodeBackground: '#ffffff',
+        currentNodeBackground: '#0ea5e9',
+        memoizedBorder: 'rgba(5,150,105,0.9)',
+        baseBorder: 'rgba(51,65,85,0.92)',
+        recursiveBorder: 'rgba(71,85,105,0.9)',
+        hoverBorder: '#0ea5e9',
+        nodeShadow: '0 18px 28px rgba(15, 23, 42, 0.18)',
+        activeNodeShadow:
+          '0 0 0 1px rgba(14, 165, 233, 0.18), 0 0 0 VAR_RING rgba(56, 189, 248, 0.22), 0 20px 30px rgba(14, 165, 233, 0.16)',
+        labelStroke: '#f8fafc',
+        buttonClass:
+          'text-slate-700 hover:bg-slate-900/8 hover:text-slate-900 disabled:opacity-100 disabled:text-slate-400 disabled:hover:bg-transparent',
+      };
   const responsiveNodeScale = clamp(
     Math.min(
       viewportSize.width > 0 ? viewportSize.width / 960 : 1,
@@ -107,18 +189,137 @@ export function VisualizationCanvas({
   const viewportPadding = isCompactViewport ? 12 : 32;
   const fitWidth = Math.max(viewportSize.width - viewportPadding * 2, 0);
   const fitHeight = Math.max(viewportSize.height - viewportPadding * 2, 0);
-  const scale =
+  const baseScale =
     fitWidth > 0 && fitHeight > 0
       ? Math.min(fitWidth / graph.bottomRight[0], fitHeight / graph.bottomRight[1], 1)
       : 1;
-  const scaledWidth = graph.bottomRight[0] * scale;
-  const scaledHeight = graph.bottomRight[1] * scale;
+  const effectiveScale = baseScale * zoom;
+  const scaledWidth = graph.bottomRight[0] * effectiveScale;
+  const scaledHeight = graph.bottomRight[1] * effectiveScale;
+
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const zoomDelta = event.deltaY < 0 ? 0.12 : -0.12;
+    setZoom((currentZoom) => clamp(currentZoom + zoomDelta, 0.7, 2.75));
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-node-button="true"]')) {
+      return;
+    }
+
+    activePointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    if (activePointersRef.current.size === 1) {
+      dragRef.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        panStartX: pan.x,
+        panStartY: pan.y,
+      };
+      pinchRef.current = null;
+      setIsDragging(true);
+      return;
+    }
+
+    if (activePointersRef.current.size === 2) {
+      const [firstPoint, secondPoint] = Array.from(activePointersRef.current.values());
+      pinchRef.current = {
+        distance: getDistance(firstPoint, secondPoint),
+        zoom,
+        midX: (firstPoint.x + secondPoint.x) / 2,
+        midY: (firstPoint.y + secondPoint.y) / 2,
+        panStartX: pan.x,
+        panStartY: pan.y,
+      };
+      dragRef.current = null;
+      setIsDragging(false);
+    }
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(event.pointerId)) return;
+
+    activePointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const [firstPoint, secondPoint] = Array.from(activePointersRef.current.values());
+      const distance = getDistance(firstPoint, secondPoint);
+      const midX = (firstPoint.x + secondPoint.x) / 2;
+      const midY = (firstPoint.y + secondPoint.y) / 2;
+
+      setZoom(clamp(pinchRef.current.zoom * (distance / pinchRef.current.distance), 0.7, 2.75));
+      setPan({
+        x: pinchRef.current.panStartX + (midX - pinchRef.current.midX),
+        y: pinchRef.current.panStartY + (midY - pinchRef.current.midY),
+      });
+      return;
+    }
+
+    if (dragRef.current?.pointerId === event.pointerId) {
+      setPan({
+        x: dragRef.current.panStartX + (event.clientX - dragRef.current.startX),
+        y: dragRef.current.panStartY + (event.clientY - dragRef.current.startY),
+      });
+    }
+  };
+
+  const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(event.pointerId);
+
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+
+    if (dragRef.current?.pointerId === event.pointerId) {
+      dragRef.current = null;
+    }
+
+    if (activePointersRef.current.size === 0) {
+      setIsDragging(false);
+      return;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      const [remainingPointerId, remainingPoint] = Array.from(activePointersRef.current.entries())[0];
+      dragRef.current = {
+        pointerId: remainingPointerId,
+        startX: remainingPoint.x,
+        startY: remainingPoint.y,
+        panStartX: pan.x,
+        panStartY: pan.y,
+      };
+      setIsDragging(true);
+    }
+  };
 
   return (
-    <div className='relative flex h-full flex-col overflow-hidden bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_22%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] text-white'>
-      <div className='border-b border-white/10 bg-black/15 px-3 py-3 backdrop-blur sm:px-5 sm:py-4'>
+    <div
+      className='relative flex h-full flex-col overflow-hidden transition-colors'
+      style={{
+        background: theme.stageBackground,
+        color: theme.primaryText,
+      }}
+    >
+      <div
+        className='border-b px-3 py-3 backdrop-blur sm:px-5 sm:py-4'
+        style={{
+          borderColor: theme.border,
+          backgroundColor: theme.headerBackground,
+        }}
+      >
         <div className='space-y-2 sm:space-y-0'>
-          <div className='flex items-center justify-between text-[11px] text-white/60 sm:hidden'>
+          <div className='flex items-center justify-between text-[11px] sm:hidden' style={{ color: theme.secondaryText }}>
             <span>Timeline</span>
             <span>
               {totalOperations} {totalOperations === 1 ? 'operation' : 'operations'} needed
@@ -139,7 +340,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={`h-9 w-full ${theme.buttonClass}`}
               onClick={() => onStepChange(0)}
               disabled={currentStep <= 0}
               aria-label='Go to first step'
@@ -150,7 +351,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={`h-9 w-full ${theme.buttonClass}`}
               onClick={() => onStepChange(Math.max(0, currentStep - 1))}
               disabled={currentStep <= 0}
               aria-label='Go to previous step'
@@ -161,7 +362,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={`h-9 w-full ${theme.buttonClass}`}
               onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
               disabled={currentStep >= maxTime}
               aria-label='Go to next step'
@@ -172,7 +373,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={`h-9 w-full ${theme.buttonClass}`}
               onClick={() => onStepChange(maxTime)}
               disabled={currentStep >= maxTime}
               aria-label='Go to last step'
@@ -186,7 +387,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={`size-8 ${theme.buttonClass}`}
               onClick={() => onStepChange(0)}
               disabled={currentStep <= 0}
               aria-label='Go to first step'
@@ -197,7 +398,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={`size-8 ${theme.buttonClass}`}
               onClick={() => onStepChange(Math.max(0, currentStep - 1))}
               disabled={currentStep <= 0}
               aria-label='Go to previous step'
@@ -218,7 +419,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={`size-8 ${theme.buttonClass}`}
               onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
               disabled={currentStep >= maxTime}
               aria-label='Go to next step'
@@ -229,7 +430,7 @@ export function VisualizationCanvas({
               type='button'
               variant='ghost'
               size='icon'
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={`size-8 ${theme.buttonClass}`}
               onClick={() => onStepChange(maxTime)}
               disabled={currentStep >= maxTime}
               aria-label='Go to last step'
@@ -240,39 +441,46 @@ export function VisualizationCanvas({
         </div>
 
         <div className='mt-4 space-y-2 text-center'>
-          <div className='wrap-break-word font-mono text-sm font-semibold text-white sm:text-base'>
+          <div className='wrap-break-word font-mono text-sm font-semibold sm:text-base'>
             {headline}
           </div>
-          <div className='text-[11px] text-white/60 sm:text-xs'>
+          <div className='text-[11px] sm:text-xs' style={{ color: theme.secondaryText }}>
             {currentLog} | {totalOperations} {totalOperations === 1 ? 'operation' : 'operations'} needed
           </div>
         </div>
       </div>
 
-      <div ref={viewportRef} className='relative flex-1 overflow-auto sm:overflow-hidden'>
-        <div
-          className='flex min-h-full min-w-full items-start justify-start p-3 sm:items-center sm:justify-center sm:p-8'
-          style={{
-            minHeight: viewportSize.height || undefined,
-            minWidth: viewportSize.width || undefined,
-          }}
-        >
+      <div
+        ref={viewportRef}
+        className={cn(
+          'relative flex-1 overflow-hidden touch-none',
+          isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        )}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+      >
+        <div className='absolute inset-0 overflow-hidden'>
           <div
-            className='relative mx-auto'
+            className='absolute'
             style={{
+              left: `calc(50% + ${pan.x}px)`,
+              top: isCompactViewport
+                ? `${viewportPadding + pan.y}px`
+                : `calc(50% + ${pan.y}px)`,
               width: scaledWidth,
               height: scaledHeight,
+              transform: isCompactViewport ? 'translateX(-50%)' : 'translate(-50%, -50%)',
             }}
           >
             <div
-              className={cn('absolute left-1/2', isCompactViewport ? 'top-0' : 'top-1/2')}
               style={{
                 width: graph.bottomRight[0],
                 height: graph.bottomRight[1],
-                transform: isCompactViewport
-                  ? `translateX(-50%) scale(${scale})`
-                  : `translate(-50%, -50%) scale(${scale})`,
-                transformOrigin: isCompactViewport ? 'top center' : 'center',
+                transform: `scale(${effectiveScale})`,
+                transformOrigin: 'top left',
               }}
             >
               <svg
@@ -319,7 +527,7 @@ export function VisualizationCanvas({
                   return (
                     <React.Fragment key={edge.id}>
                       {!resolved && (
-                        <g className={cn('text-white/45', isCurrentCall && 'text-sky-300')}>
+                        <g style={{ color: isCurrentCall ? theme.activeEdge : theme.callEdge }}>
                           <path
                             d={`M ${callGeometry.startX} ${callGeometry.startY} L ${callGeometry.endX} ${callGeometry.endY}`}
                             stroke='currentColor'
@@ -332,7 +540,7 @@ export function VisualizationCanvas({
                       )}
 
                       {resolved && (
-                        <g className={cn('text-white/90', isCurrentReturn && 'text-sky-300')}>
+                        <g style={{ color: isCurrentReturn ? theme.activeEdge : theme.returnEdge }}>
                           <path
                             d={`M ${returnGeometry.startX} ${returnGeometry.startY} L ${returnGeometry.endX} ${returnGeometry.endY}`}
                             stroke='currentColor'
@@ -348,7 +556,7 @@ export function VisualizationCanvas({
                               textAnchor='middle'
                               className='fill-current font-semibold'
                               paintOrder='stroke'
-                              stroke='#0b0e13'
+                              stroke={theme.labelStroke}
                               strokeWidth='6'
                               style={{ fontSize: `${edgeLabelSize}px` }}
                             >
@@ -381,17 +589,14 @@ export function VisualizationCanvas({
                     <Tooltip key={node.id}>
                       <TooltipTrigger asChild>
                         <button
+                          data-node-button='true'
                           type='button'
                           onClick={() => onNodeClick(node)}
                           className={cn(
                             'absolute flex items-center justify-center rounded-full transition-all duration-200',
-                            'bg-[#20242b] text-white',
-                            tone === 'memoized' && 'border-emerald-300/90',
-                            tone === 'base' && 'border-slate-100',
-                            tone === 'recursive' && 'border-white/90',
                             isCurrent
-                              ? 'z-10 scale-[1.04] bg-sky-500'
-                              : 'hover:scale-[1.03] hover:border-sky-200'
+                              ? 'z-10 scale-[1.04]'
+                              : 'hover:scale-[1.03]'
                           )}
                           style={{
                             left: graphNode.coord[0] - nodeRadius,
@@ -399,9 +604,19 @@ export function VisualizationCanvas({
                             width: nodeDiameter,
                             height: nodeDiameter,
                             borderWidth: nodeBorderWidth,
+                            color: isDark || isCurrent ? '#ffffff' : theme.primaryText,
+                            backgroundColor: isCurrent
+                              ? theme.currentNodeBackground
+                              : theme.nodeBackground,
+                            borderColor:
+                              tone === 'memoized'
+                                ? theme.memoizedBorder
+                                : tone === 'base'
+                                  ? theme.baseBorder
+                                  : theme.recursiveBorder,
                             boxShadow: isCurrent
-                              ? `0 0 0 1px rgba(125, 211, 252, 0.2), 0 0 0 ${nodeRingWidth}px rgba(56, 189, 248, 0.35), 0 24px 36px rgba(14, 165, 233, 0.2)`
-                              : '0 20px 32px rgba(0, 0, 0, 0.45)',
+                              ? theme.activeNodeShadow.replace('VAR_RING', `${nodeRingWidth}px`)
+                              : theme.nodeShadow,
                           }}
                         >
                           <span
@@ -456,6 +671,13 @@ function getEdgeGeometry(from: [number, number], to: [number, number], nodeRadiu
     labelX: midX - uy * 20,
     labelY: midY + ux * 20,
   };
+}
+
+function getDistance(
+  firstPoint: { x: number; y: number },
+  secondPoint: { x: number; y: number }
+) {
+  return Math.hypot(secondPoint.x - firstPoint.x, secondPoint.y - firstPoint.y);
 }
 
 function getNodeDisplayValue(node: RecursionNode) {
