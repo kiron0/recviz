@@ -1,50 +1,46 @@
-export type RecursionTemplateValueType = 'number' | 'string' | 'array';
+export type RecursionTemplateValueType = "number" | "string" | "array"
 
 export interface RecursionTemplateValue {
-  name: string;
-  type: RecursionTemplateValueType;
-  defaultValue: string | number;
+  name: string
+  type: RecursionTemplateValueType
+  defaultValue: string | number
 }
 
 export interface RecursionTemplate {
-  name: string;
-  description: string;
-  code: string;
-  globalVariables?: RecursionTemplateValue[];
-  parameters: RecursionTemplateValue[];
-  memoizable: boolean;
+  name: string
+  description: string
+  code: string
+  globalVariables?: RecursionTemplateValue[]
+  parameters: RecursionTemplateValue[]
+  memoizable: boolean
 }
 
 export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   fibonacci: {
-    name: 'Fibonacci',
-    description: 'Compute the nth Fibonacci number',
+    name: "Fibonacci",
+    description: "Compute the nth Fibonacci number",
     code: `function fibonacci(n) {
   if (n == 0 || n == 1) return n;
   return fibonacci(n - 1) + fibonacci(n - 2);
 }`,
-    parameters: [
-      { name: 'n', type: 'number', defaultValue: 5 }
-    ],
-    memoizable: true
+    parameters: [{ name: "n", type: "number", defaultValue: 5 }],
+    memoizable: true,
   },
 
   factorial: {
-    name: 'Factorial',
-    description: 'Calculate the factorial of n',
+    name: "Factorial",
+    description: "Calculate the factorial of n",
     code: `function factorial(n) {
   if (n <= 1) return 1;
   return n * factorial(n - 1);
 }`,
-    parameters: [
-      { name: 'n', type: 'number', defaultValue: 5 }
-    ],
-    memoizable: false
+    parameters: [{ name: "n", type: "number", defaultValue: 5 }],
+    memoizable: false,
   },
 
   binomialCoefficient: {
-    name: 'Binomial Coefficient',
-    description: 'Count subsets of size k chosen from n items',
+    name: "Binomial Coefficient",
+    description: "Count subsets of size k chosen from n items",
     code: `function binomial(n, k) {
   // given n items, how many different possible subsets of k items can be formed
 
@@ -52,15 +48,15 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return binomial(n - 1, k - 1) + binomial(n - 1, k);
 }`,
     parameters: [
-      { name: 'n', type: 'number', defaultValue: 5 },
-      { name: 'k', type: 'number', defaultValue: 2 }
+      { name: "n", type: "number", defaultValue: 5 },
+      { name: "k", type: "number", defaultValue: 2 },
     ],
-    memoizable: true
+    memoizable: true,
   },
 
   subsetSum: {
-    name: 'Subset Sum',
-    description: 'Count subsets whose sum reaches the target',
+    name: "Subset Sum",
+    description: "Count subsets whose sum reaches the target",
     code: `function subsetSum(i,s) {
   // i-th number of arr, missing s for the current subset to arrive at the target sum
 
@@ -70,18 +66,18 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return subsetSum(i+1, s) + subsetSum(i+1, s-arr[i])
 }`,
     globalVariables: [
-      { name: 'arr', type: 'array', defaultValue: '[1,3,4,5,2,10]' }
+      { name: "arr", type: "array", defaultValue: "[1,3,4,5,2,10]" },
     ],
     parameters: [
-      { name: 'i', type: 'number', defaultValue: 0 },
-      { name: 's', type: 'number', defaultValue: 7 }
+      { name: "i", type: "number", defaultValue: 0 },
+      { name: "s", type: "number", defaultValue: 7 },
     ],
-    memoizable: true
+    memoizable: true,
   },
 
   zeroOneKnapsack: {
-    name: '0-1 Knapsack',
-    description: 'Pick items to maximize value within capacity',
+    name: "0-1 Knapsack",
+    description: "Pick items to maximize value within capacity",
     code: `function knapsack(i,s) {
   // i-th item, knapsack with available capacity s
 
@@ -94,19 +90,19 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   )
 }`,
     globalVariables: [
-      { name: 'v', type: 'array', defaultValue: '[100,70,50,10]' },
-      { name: 'w', type: 'array', defaultValue: '[10,4,6,12]' }
+      { name: "v", type: "array", defaultValue: "[100,70,50,10]" },
+      { name: "w", type: "array", defaultValue: "[10,4,6,12]" },
     ],
     parameters: [
-      { name: 'i', type: 'number', defaultValue: 0 },
-      { name: 's', type: 'number', defaultValue: 12 }
+      { name: "i", type: "number", defaultValue: 0 },
+      { name: "s", type: "number", defaultValue: 12 },
     ],
-    memoizable: true
+    memoizable: true,
   },
 
   coinChange: {
-    name: 'Coin Change',
-    description: 'Minimum number of coins needed for a target value',
+    name: "Coin Change",
+    description: "Minimum number of coins needed for a target value",
     code: `function coinChange(v) {
   // remaining v cents
 
@@ -122,17 +118,15 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return ans
 }`,
     globalVariables: [
-      { name: 'coins', type: 'array', defaultValue: '[1,3,4,5]' }
+      { name: "coins", type: "array", defaultValue: "[1,3,4,5]" },
     ],
-    parameters: [
-      { name: 'v', type: 'number', defaultValue: 5 }
-    ],
-    memoizable: true
+    parameters: [{ name: "v", type: "number", defaultValue: 5 }],
+    memoizable: true,
   },
 
   longestCommonSubsequence: {
-    name: 'Longest Common Subsequence',
-    description: 'Find the LCS length using two string indices',
+    name: "Longest Common Subsequence",
+    description: "Find the LCS length using two string indices",
     code: `function lcs(i,j) {
   // i-th char of a, j-th char of b
 
@@ -147,19 +141,20 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   )
 }`,
     globalVariables: [
-      { name: 'a', type: 'string', defaultValue: "'AGTB'" },
-      { name: 'b', type: 'string', defaultValue: "'GTXAB'" }
+      { name: "a", type: "string", defaultValue: "'AGTB'" },
+      { name: "b", type: "string", defaultValue: "'GTXAB'" },
     ],
     parameters: [
-      { name: 'i', type: 'number', defaultValue: 0 },
-      { name: 'j', type: 'number', defaultValue: 0 }
+      { name: "i", type: "number", defaultValue: 0 },
+      { name: "j", type: "number", defaultValue: 0 },
     ],
-    memoizable: true
+    memoizable: true,
   },
 
   travelingSalesman: {
-    name: 'Traveling Salesman Problem',
-    description: 'Compute the minimum Hamiltonian cycle cost with bitmask recursion',
+    name: "Traveling Salesman Problem",
+    description:
+      "Compute the minimum Hamiltonian cycle cost with bitmask recursion",
     code: `function tsp(u,mask) {
   // current city u, set of visited cities mask (including u)
 
@@ -180,23 +175,23 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return ans
 }`,
     globalVariables: [
-      { name: 'cities', type: 'number', defaultValue: 4 },
+      { name: "cities", type: "number", defaultValue: 4 },
       {
-        name: 'adjMat',
-        type: 'array',
-        defaultValue: '[[0,20,42,35],[20,0,30,34],[42,30,0,12],[35,34,12,0]]'
-      }
+        name: "adjMat",
+        type: "array",
+        defaultValue: "[[0,20,42,35],[20,0,30,34],[42,30,0,12],[35,34,12,0]]",
+      },
     ],
     parameters: [
-      { name: 'u', type: 'number', defaultValue: 0 },
-      { name: 'mask', type: 'number', defaultValue: 1 }
+      { name: "u", type: "number", defaultValue: 0 },
+      { name: "mask", type: "number", defaultValue: 1 },
     ],
-    memoizable: true
+    memoizable: true,
   },
 
   fastPower: {
-    name: 'Fast Power',
-    description: 'Exponentiation by squaring',
+    name: "Fast Power",
+    description: "Exponentiation by squaring",
     code: `function fastPower(a,n) {
   if (n == 0)
     return 1
@@ -207,15 +202,15 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return a * fastPower(a*a, (n-1)/2)
 }`,
     parameters: [
-      { name: 'a', type: 'number', defaultValue: 2 },
-      { name: 'n', type: 'number', defaultValue: 5 }
+      { name: "a", type: "number", defaultValue: 2 },
+      { name: "n", type: "number", defaultValue: 5 },
     ],
-    memoizable: false
+    memoizable: false,
   },
 
   stringPermutations: {
-    name: 'String Permutations',
-    description: 'Generate all permutations of a string',
+    name: "String Permutations",
+    description: "Generate all permutations of a string",
     code: `function permute(str, prefix = '') {
   if (str.length === 0) {
     console.log(prefix);
@@ -228,28 +223,24 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
     permute(remaining, prefix + char);
   }
 }`,
-    parameters: [
-      { name: 'str', type: 'string', defaultValue: 'ABC' }
-    ],
-    memoizable: false
+    parameters: [{ name: "str", type: "string", defaultValue: "ABC" }],
+    memoizable: false,
   },
 
   sumArray: {
-    name: 'Sum Array',
-    description: 'Recursively sum all elements in an array',
+    name: "Sum Array",
+    description: "Recursively sum all elements in an array",
     code: `function sumArray(arr) {
   if (arr.length === 0) return 0;
   return arr[0] + sumArray(arr.slice(1));
 }`,
-    parameters: [
-      { name: 'arr', type: 'array', defaultValue: '[1,2,3,4,5]' }
-    ],
-    memoizable: false
+    parameters: [{ name: "arr", type: "array", defaultValue: "[1,2,3,4,5]" }],
+    memoizable: false,
   },
 
   binarySearch: {
-    name: 'Binary Search',
-    description: 'Search for an element in sorted array',
+    name: "Binary Search",
+    description: "Search for an element in sorted array",
     code: `function binarySearch(arr, target, left = 0, right = arr.length - 1) {
   if (left > right) return -1;
 
@@ -259,15 +250,15 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return binarySearch(arr, target, mid + 1, right);
 }`,
     parameters: [
-      { name: 'arr', type: 'array', defaultValue: '[1,3,5,7,9,11]' },
-      { name: 'target', type: 'number', defaultValue: 7 }
+      { name: "arr", type: "array", defaultValue: "[1,3,5,7,9,11]" },
+      { name: "target", type: "number", defaultValue: 7 },
     ],
-    memoizable: false
+    memoizable: false,
   },
 
   nQueens: {
-    name: 'N-Queens (Count Solutions)',
-    description: 'Count valid N-Queens placements',
+    name: "N-Queens (Count Solutions)",
+    description: "Count valid N-Queens placements",
     code: `function countNQueens(n) {
   let count = 0;
   const board = Array(n).fill(-1);
@@ -298,11 +289,11 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   solve(0);
   return count;
 }`,
-    parameters: [
-      { name: 'n', type: 'number', defaultValue: 4 }
-    ],
-    memoizable: false
-  }
-};
+    parameters: [{ name: "n", type: "number", defaultValue: 4 }],
+    memoizable: false,
+  },
+}
 
-export const TEMPLATE_NAMES = Object.keys(RECURSION_TEMPLATES) as Array<keyof typeof RECURSION_TEMPLATES>;
+export const TEMPLATE_NAMES = Object.keys(RECURSION_TEMPLATES) as Array<
+  keyof typeof RECURSION_TEMPLATES
+>

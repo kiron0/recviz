@@ -1,112 +1,125 @@
-import type { ExecutionTrace, RecursionNode } from '@/lib/tree-builder';
+import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 
-export type NodeTone = 'recursive' | 'base' | 'memoized';
-export type GraphPoint = [number, number];
+export type NodeTone = "recursive" | "base" | "memoized"
+export type GraphPoint = [number, number]
 
 type LayoutTreeNode = {
-  id: string;
-  parent: LayoutTreeNode | null;
-  children: LayoutTreeNode[];
-  x: number;
-  y: number;
-  mod: number;
-  thread?: LayoutTreeNode;
-};
+  id: string
+  parent: LayoutTreeNode | null
+  children: LayoutTreeNode[]
+  x: number
+  y: number
+  mod: number
+  thread?: LayoutTreeNode
+}
 
 export type ViewerNodeData = {
-  id: string;
-  coord: GraphPoint;
-  argsLabel: string;
-  returnLabel: string;
-  memoized: boolean;
-  tone: NodeTone;
-  times: number[];
-};
+  id: string
+  coord: GraphPoint
+  argsLabel: string
+  returnLabel: string
+  memoized: boolean
+  tone: NodeTone
+  times: number[]
+}
 
 export type ViewerEdgeData = {
-  id: string;
-  fromId: string;
-  toId: string;
-  callStep: number;
-  returnStep: number;
-  label?: string;
-};
+  id: string
+  fromId: string
+  toId: string
+  callStep: number
+  returnStep: number
+  label?: string
+}
 
 export type ViewerGraphData = {
-  nodes: Record<string, ViewerNodeData>;
-  edges: ViewerEdgeData[];
-  logs: string[];
-  maxTime: number;
-  bottomRight: GraphPoint;
-};
+  nodes: Record<string, ViewerNodeData>
+  edges: ViewerEdgeData[]
+  logs: string[]
+  maxTime: number
+  bottomRight: GraphPoint
+}
 
-const TRANSLATED_BY: GraphPoint = [120, 120];
+const TRANSLATED_BY: GraphPoint = [120, 120]
 
-export function getNodeTone(node: Pick<RecursionNode, 'isBaseCase' | 'isMemoized'>): NodeTone {
-  if (node.isMemoized) return 'memoized';
-  if (node.isBaseCase) return 'base';
-  return 'recursive';
+export function getNodeTone(
+  node: Pick<RecursionNode, "isBaseCase" | "isMemoized">
+): NodeTone {
+  if (node.isMemoized) return "memoized"
+  if (node.isBaseCase) return "base"
+  return "recursive"
 }
 
 export function formatNodeValue(value: unknown) {
-  if (value === undefined) return 'pending';
-  if (typeof value === 'string') return `"${value}"`;
+  if (value === undefined) return "pending"
+  if (typeof value === "string") return `"${value}"`
 
   try {
-    return JSON.stringify(value);
+    return JSON.stringify(value)
   } catch {
-    return String(value);
+    return String(value)
   }
 }
 
 export function summarizeNodeValue(value: unknown, maxLength = 32) {
-  const formatted = formatNodeValue(value);
-  return formatted.length > maxLength ? `${formatted.slice(0, maxLength - 3)}...` : formatted;
+  const formatted = formatNodeValue(value)
+  return formatted.length > maxLength
+    ? `${formatted.slice(0, maxLength - 3)}...`
+    : formatted
 }
 
-export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData | null {
-  if (!trace || trace.nodes.length === 0) return null;
+export function buildViewerGraph(
+  trace: ExecutionTrace | null
+): ViewerGraphData | null {
+  if (!trace || trace.nodes.length === 0) return null
 
-  const root = trace.nodes.find((node) => node.depth === 0);
-  if (!root) return null;
+  const root = trace.nodes.find((node) => node.depth === 0)
+  if (!root) return null
 
-  const idMap = new Map(trace.nodes.map((node) => [node.id, node]));
-  const parentById = new Map<string, RecursionNode>();
+  const idMap = new Map(trace.nodes.map((node) => [node.id, node]))
+  const parentById = new Map<string, RecursionNode>()
   trace.nodes.forEach((node) => {
     node.children.forEach((child) => {
-      parentById.set(child.id, node);
-    });
-  });
-  const rawCoords = layoutTree(root);
-  const [minX, maxX, maxY] = getLayoutBounds(rawCoords);
-  const scaledBy = getLayoutScale(trace);
+      parentById.set(child.id, node)
+    })
+  })
+  const rawCoords = layoutTree(root)
+  const [minX, maxX, maxY] = getLayoutBounds(rawCoords)
+  const scaledBy = getLayoutScale(trace)
 
-  const nodes = trace.nodes.reduce<Record<string, ViewerNodeData>>((acc, node) => {
-    const rawCoord = rawCoords[node.id] ?? [0, 0];
-    const normalized: GraphPoint = [rawCoord[0] - minX, rawCoord[1]];
+  const nodes = trace.nodes.reduce<Record<string, ViewerNodeData>>(
+    (acc, node) => {
+      const rawCoord = rawCoords[node.id] ?? [0, 0]
+      const normalized: GraphPoint = [rawCoord[0] - minX, rawCoord[1]]
 
-    acc[node.id] = {
-      id: node.id,
-      coord: [
-        normalized[0] * scaledBy[0] + TRANSLATED_BY[0],
-        normalized[1] * scaledBy[1] + TRANSLATED_BY[1],
-      ],
-      argsLabel: labelizeArgs(node.arguments),
-      returnLabel: summarizeNodeValue(node.returnValue, 20),
-      memoized: node.isMemoized,
-      tone: getNodeTone(node),
-      times: [],
-    };
+      acc[node.id] = {
+        id: node.id,
+        coord: [
+          normalized[0] * scaledBy[0] + TRANSLATED_BY[0],
+          normalized[1] * scaledBy[1] + TRANSLATED_BY[1],
+        ],
+        argsLabel: labelizeArgs(node.arguments),
+        returnLabel: summarizeNodeValue(node.returnValue, 20),
+        memoized: node.isMemoized,
+        tone: getNodeTone(node),
+        times: [],
+      }
 
-    return acc;
-  }, {});
+      return acc
+    },
+    {}
+  )
 
   const edges = trace.nodes.flatMap<ViewerEdgeData>((node) => {
-    const parent = parentById.get(node.id);
-    if (!parent) return [];
+    const parent = parentById.get(node.id)
+    if (!parent) return []
 
-    const callIndex = trace.executionSequence.findIndex((event) => event === `call-${node.id}`);
-    const returnIndex = trace.executionSequence.findIndex((event) => event === `return-${node.id}`);
+    const callIndex = trace.executionSequence.findIndex(
+      (event) => event === `call-${node.id}`
+    )
+    const returnIndex = trace.executionSequence.findIndex(
+      (event) => event === `return-${node.id}`
+    )
 
     return [
       {
@@ -117,33 +130,36 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
         returnStep: returnIndex,
         label: summarizeNodeValue(node.returnValue, 16),
       },
-    ];
-  });
+    ]
+  })
 
   const logs = trace.executionSequence.map((event, time) => {
-    const nodeId = event.replace(/^(call|return)-/, '');
-    const node = idMap.get(nodeId);
-    if (!node) return `Step ${time + 1}`;
+    const nodeId = event.replace(/^(call|return)-/, "")
+    const node = idMap.get(nodeId)
+    if (!node) return `Step ${time + 1}`
 
-    const parent = parentById.get(node.id);
-    const nodeLabel = `${node.functionName}(${labelizeArgs(node.arguments)})`;
-    const parentLabel = parent ? `${parent.functionName}(${labelizeArgs(parent.arguments)})` : null;
+    const parent = parentById.get(node.id)
+    const nodeLabel = `${node.functionName}(${labelizeArgs(node.arguments)})`
+    const parentLabel = parent
+      ? `${parent.functionName}(${labelizeArgs(parent.arguments)})`
+      : null
 
-    if (event.startsWith('call-')) {
-      if (!parentLabel) return `${nodeLabel} starts running`;
-      return `${parentLabel} calls ${nodeLabel}`;
+    if (event.startsWith("call-")) {
+      if (!parentLabel) return `${nodeLabel} starts running`
+      return `${parentLabel} calls ${nodeLabel}`
     }
 
-    const returnLabel = formatNodeValue(node.returnValue);
-    if (!parentLabel) return `${nodeLabel} returns ${returnLabel}`;
-    if (node.isMemoized) return `${nodeLabel} gets ${returnLabel} from memory and returns it to ${parentLabel}`;
-    return `${nodeLabel} returns ${returnLabel} to ${parentLabel}`;
-  });
+    const returnLabel = formatNodeValue(node.returnValue)
+    if (!parentLabel) return `${nodeLabel} returns ${returnLabel}`
+    if (node.isMemoized)
+      return `${nodeLabel} gets ${returnLabel} from memory and returns it to ${parentLabel}`
+    return `${nodeLabel} returns ${returnLabel} to ${parentLabel}`
+  })
 
   trace.executionSequence.forEach((event, time) => {
-    const nodeId = event.replace(/^(call|return)-/, '');
-    nodes[nodeId]?.times.push(time);
-  });
+    const nodeId = event.replace(/^(call|return)-/, "")
+    nodes[nodeId]?.times.push(time)
+  })
 
   return {
     nodes,
@@ -154,51 +170,51 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
       (maxX - minX) * scaledBy[0] + TRANSLATED_BY[0] * 2,
       maxY * scaledBy[1] + TRANSLATED_BY[1] * 2,
     ],
-  };
+  }
 }
 
 function labelizeArgs(args: unknown[]) {
-  return args.map((value) => summarizeNodeValue(value, 18)).join(', ');
+  return args.map((value) => summarizeNodeValue(value, 18)).join(", ")
 }
 
 function getLayoutBounds(rawCoords: Record<string, GraphPoint>) {
-  const coords = Object.values(rawCoords);
-  const xs = coords.map(([x]) => x);
-  const ys = coords.map(([, y]) => y);
-  return [Math.min(...xs), Math.max(...xs), Math.max(...ys)] as const;
+  const coords = Object.values(rawCoords)
+  const xs = coords.map(([x]) => x)
+  const ys = coords.map(([, y]) => y)
+  return [Math.min(...xs), Math.max(...xs), Math.max(...ys)] as const
 }
 
 function getLayoutScale(trace: ExecutionTrace): GraphPoint {
-  const depthCounts = new Map<number, number>();
-  let maxBreadth = 1;
-  let branchingNodes = 0;
+  const depthCounts = new Map<number, number>()
+  let maxBreadth = 1
+  let branchingNodes = 0
 
   trace.nodes.forEach((node) => {
-    const nextCount = (depthCounts.get(node.depth) || 0) + 1;
-    depthCounts.set(node.depth, nextCount);
-    maxBreadth = Math.max(maxBreadth, nextCount);
+    const nextCount = (depthCounts.get(node.depth) || 0) + 1
+    depthCounts.set(node.depth, nextCount)
+    maxBreadth = Math.max(maxBreadth, nextCount)
 
     if (node.children.length > 1) {
-      branchingNodes++;
+      branchingNodes++
     }
-  });
+  })
 
   // Linear or near-linear recursion should not be stretched like a wide recursion tree.
   if (branchingNodes <= 1 && maxBreadth <= 2 && trace.maxDepth >= 4) {
-    return [120, 118];
+    return [120, 118]
   }
 
   // Wider trees need tighter horizontal spacing to keep animation/layout balanced.
-  if (maxBreadth >= 20) return [78, 132];
-  if (maxBreadth >= 12) return [92, 142];
-  if (maxBreadth >= 8) return [106, 150];
-  if (maxBreadth >= 5) return [116, 160];
+  if (maxBreadth >= 20) return [78, 132]
+  if (maxBreadth >= 12) return [92, 142]
+  if (maxBreadth >= 8) return [106, 150]
+  if (maxBreadth >= 5) return [116, 160]
 
-  return [128, 170];
+  return [128, 170]
 }
 
 function layoutTree(root: RecursionNode) {
-  const rawCoords: Record<string, GraphPoint> = {};
+  const rawCoords: Record<string, GraphPoint> = {}
 
   const layoutRoot: LayoutTreeNode = {
     id: root.id,
@@ -207,16 +223,20 @@ function layoutTree(root: RecursionNode) {
     x: 0,
     y: 0,
     mod: 0,
-  };
+  }
 
-  initNodes(layoutRoot, root);
-  firstTraversal(layoutRoot);
-  lastTraversal(layoutRoot, rawCoords);
+  initNodes(layoutRoot, root)
+  firstTraversal(layoutRoot)
+  lastTraversal(layoutRoot, rawCoords)
 
-  return rawCoords;
+  return rawCoords
 }
 
-function initNodes(layoutNode: LayoutTreeNode, sourceNode: RecursionNode, depth = 0) {
+function initNodes(
+  layoutNode: LayoutTreeNode,
+  sourceNode: RecursionNode,
+  depth = 0
+) {
   sourceNode.children.forEach((child) => {
     const nextNode: LayoutTreeNode = {
       id: child.id,
@@ -225,47 +245,48 @@ function initNodes(layoutNode: LayoutTreeNode, sourceNode: RecursionNode, depth 
       x: 0,
       y: depth + 1,
       mod: 0,
-    };
+    }
 
-    layoutNode.children.push(nextNode);
-    initNodes(nextNode, child, depth + 1);
-  });
+    layoutNode.children.push(nextNode)
+    initNodes(nextNode, child, depth + 1)
+  })
 }
 
 function firstTraversal(node: LayoutTreeNode): LayoutTreeNode {
-  if (node.children.length === 0) return node;
+  if (node.children.length === 0) return node
   if (node.children.length === 1) {
-    node.x = firstTraversal(node.children[0]).x;
-    return node;
+    node.x = firstTraversal(node.children[0]).x
+    return node
   }
 
-  const [firstChild, ...children] = node.children;
-  let leftChild = firstTraversal(firstChild);
+  const [firstChild, ...children] = node.children
+  let leftChild = firstTraversal(firstChild)
 
   children.forEach((child) => {
-    const rightChild = firstTraversal(child);
-    shiftRightSubtree(leftChild, rightChild);
-    leftChild = rightChild;
-  });
+    const rightChild = firstTraversal(child)
+    shiftRightSubtree(leftChild, rightChild)
+    leftChild = rightChild
+  })
 
-  node.x = centralX(node.children);
-  return node;
+  node.x = centralX(node.children)
+  return node
 }
 
 function shiftRightSubtree(left: LayoutTreeNode, right: LayoutTreeNode) {
-  const { li, ri, lo, ro, diff, leftOffset, rightOffset } = contour(left, right);
+  const { li, ri, lo, ro, diff, leftOffset, rightOffset } = contour(left, right)
 
-  right.x += diff;
-  right.mod += diff;
+  right.x += diff
+  right.mod += diff
 
-  const adjustedRightOffset = right.children.length > 0 ? rightOffset + diff : rightOffset;
+  const adjustedRightOffset =
+    right.children.length > 0 ? rightOffset + diff : rightOffset
 
   if (ri && !li) {
-    lo.thread = ri;
-    lo.mod = adjustedRightOffset - leftOffset;
+    lo.thread = ri
+    lo.mod = adjustedRightOffset - leftOffset
   } else if (li && !ri) {
-    ro.thread = li;
-    ro.mod = leftOffset - adjustedRightOffset + (li.parent?.mod || 0);
+    ro.thread = li
+    ro.mod = leftOffset - adjustedRightOffset + (li.parent?.mod || 0)
   }
 }
 
@@ -278,21 +299,21 @@ function contour(
   leftOffset = 0,
   rightOffset = 0
 ): {
-  li: LayoutTreeNode | null;
-  ri: LayoutTreeNode | null;
-  lo: LayoutTreeNode;
-  ro: LayoutTreeNode;
-  diff: number;
-  leftOffset: number;
-  rightOffset: number;
+  li: LayoutTreeNode | null
+  ri: LayoutTreeNode | null
+  lo: LayoutTreeNode
+  ro: LayoutTreeNode
+  diff: number
+  leftOffset: number
+  rightOffset: number
 } {
-  const currentDiff = left.x + leftOffset - (right.x + rightOffset) + 1;
-  maxDiff = Math.max(maxDiff || currentDiff, currentDiff);
+  const currentDiff = left.x + leftOffset - (right.x + rightOffset) + 1
+  maxDiff = Math.max(maxDiff || currentDiff, currentDiff)
 
-  const li = nextRight(left);
-  const ri = nextLeft(right);
-  let lo = nextLeft(leftOuter || left);
-  let ro = nextRight(rightOuter || right);
+  const li = nextRight(left)
+  const ri = nextLeft(right)
+  let lo = nextLeft(leftOuter || left)
+  let ro = nextRight(rightOuter || right)
 
   if (li && ri) {
     return contour(
@@ -303,30 +324,36 @@ function contour(
       maxDiff,
       leftOffset + left.mod,
       rightOffset + right.mod
-    );
+    )
   }
 
-  lo = leftOuter || left;
-  ro = rightOuter || right;
-  return { li, ri, lo, ro, diff: maxDiff, leftOffset, rightOffset };
+  lo = leftOuter || left
+  ro = rightOuter || right
+  return { li, ri, lo, ro, diff: maxDiff, leftOffset, rightOffset }
 }
 
-function lastTraversal(node: LayoutTreeNode, rawCoords: Record<string, GraphPoint>, accMod = 0) {
-  node.x += accMod;
-  rawCoords[node.id] = [node.x, node.y];
-  node.children.forEach((child) => lastTraversal(child, rawCoords, accMod + node.mod));
+function lastTraversal(
+  node: LayoutTreeNode,
+  rawCoords: Record<string, GraphPoint>,
+  accMod = 0
+) {
+  node.x += accMod
+  rawCoords[node.id] = [node.x, node.y]
+  node.children.forEach((child) =>
+    lastTraversal(child, rawCoords, accMod + node.mod)
+  )
 }
 
 function nextRight(node: LayoutTreeNode) {
-  return node.thread || node.children[node.children.length - 1] || null;
+  return node.thread || node.children[node.children.length - 1] || null
 }
 
 function nextLeft(node: LayoutTreeNode) {
-  return node.thread || node.children[0] || null;
+  return node.thread || node.children[0] || null
 }
 
 function centralX(nodes: LayoutTreeNode[]) {
   return nodes.length % 2 === 0
     ? (nodes[0].x + nodes[nodes.length - 1].x) / 2
-    : nodes[(nodes.length - 1) / 2].x;
+    : nodes[(nodes.length - 1) / 2].x
 }

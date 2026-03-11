@@ -1,6 +1,7 @@
 "use client"
 
 import { formatNodeValue } from "@/lib/recursion-visualizer"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
@@ -75,7 +76,7 @@ export function ControlPanel({
             </Label>
             <Badge variant="secondary">{executionSpeed.toFixed(1)}x</Badge>
           </div>
-          <div className={enableStepByStepAnimation ? "" : "opacity-50"}>
+          <div className={cn(!enableStepByStepAnimation && "opacity-50")}>
             <Slider
               value={[executionSpeed]}
               min={0.5}

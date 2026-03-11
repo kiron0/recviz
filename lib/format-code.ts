@@ -1,16 +1,16 @@
-const INDENT = '  '
+const INDENT = "  "
 
 export function formatRecursiveCode(code: string) {
-  let normalized = code.replace(/\r\n/g, '\n').trim()
+  let normalized = code.replace(/\r\n/g, "\n").trim()
 
-  if (!normalized.includes('\n')) {
+  if (!normalized.includes("\n")) {
     normalized = normalized
-      .replace(/\{/g, '{\n')
-      .replace(/\}/g, '\n}\n')
-      .replace(/;/g, ';\n')
+      .replace(/\{/g, "{\n")
+      .replace(/\}/g, "\n}\n")
+      .replace(/;/g, ";\n")
   }
 
-  const lines = normalized.split('\n')
+  const lines = normalized.split("\n")
   const formatted: string[] = []
   let indentLevel = 0
   let lastLineBlank = false
@@ -20,7 +20,7 @@ export function formatRecursiveCode(code: string) {
 
     if (!trimmed) {
       if (!lastLineBlank && formatted.length > 0) {
-        formatted.push('')
+        formatted.push("")
       }
       lastLineBlank = true
       continue
@@ -34,8 +34,11 @@ export function formatRecursiveCode(code: string) {
 
     const openCount = (trimmed.match(/\{/g) ?? []).length
     const closeCount = (trimmed.match(/\}/g) ?? []).length
-    indentLevel = Math.max(currentIndent + openCount - Math.max(closeCount - leadingClosers, 0), 0)
+    indentLevel = Math.max(
+      currentIndent + openCount - Math.max(closeCount - leadingClosers, 0),
+      0
+    )
   }
 
-  return formatted.join('\n').trim()
+  return formatted.join("\n").trim()
 }

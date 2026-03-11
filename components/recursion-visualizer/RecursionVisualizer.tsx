@@ -1,29 +1,31 @@
-"use client";
+"use client"
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { useRecursionExecution } from "@/hooks/useRecursionExecution";
-import { DEFAULT_MAX_STEPS } from "@/lib/executor";
-import { RECURSION_TEMPLATES } from "@/lib/templates";
-import type { RecursionNode } from "@/lib/tree-builder";
-import { useState } from "react";
-import { CodeEditor } from "./CodeEditor";
-import { ControlPanel } from "./ControlPanel";
-import { Header } from "./Header";
-import { NodeDetailsPanel } from "./NodeDetailsPanel";
-import { TemplateSelector } from "./TemplateSelector";
-import { VisualizationCanvas } from "./VisualizationCanvas";
+import { useState } from "react"
+
+import { DEFAULT_MAX_STEPS } from "@/lib/executor"
+import { RECURSION_TEMPLATES } from "@/lib/templates"
+import type { RecursionNode } from "@/lib/tree-builder"
+import { useRecursionExecution } from "@/hooks/useRecursionExecution"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
+
+import { CodeEditor } from "./CodeEditor"
+import { ControlPanel } from "./ControlPanel"
+import { Header } from "./Header"
+import { NodeDetailsPanel } from "./NodeDetailsPanel"
+import { TemplateSelector } from "./TemplateSelector"
+import { VisualizationCanvas } from "./VisualizationCanvas"
 
 export function RecursionVisualizer() {
-  const [selectedTemplate, setSelectedTemplate] = useState("fibonacci");
-  const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code);
+  const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
+  const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code)
   const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
-    useState(true);
-  const [enableMemoization, setEnableMemoization] = useState(false);
-  const [selectedNode, setSelectedNode] = useState<RecursionNode | null>(null);
+    useState(true)
+  const [enableMemoization, setEnableMemoization] = useState(false)
+  const [selectedNode, setSelectedNode] = useState<RecursionNode | null>(null)
 
-  const template = RECURSION_TEMPLATES[selectedTemplate];
+  const template = RECURSION_TEMPLATES[selectedTemplate]
 
   const {
     trace,
@@ -44,16 +46,16 @@ export function RecursionVisualizer() {
     enableStepByStepAnimation,
     enableMemoization,
     maxSteps: DEFAULT_MAX_STEPS,
-  });
-  const treeRoot = getTreeRoot();
+  })
+  const treeRoot = getTreeRoot()
   const handleTemplateSelect = (templateName: string) => {
-    setSelectedTemplate(templateName);
-    setCode(RECURSION_TEMPLATES[templateName].code);
-    setSelectedNode(null);
-  };
+    setSelectedTemplate(templateName)
+    setCode(RECURSION_TEMPLATES[templateName].code)
+    setSelectedNode(null)
+  }
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground lg:h-dvh lg:overflow-hidden">
+    <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
       <Header />
       <main className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5">
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
@@ -78,7 +80,7 @@ export function RecursionVisualizer() {
           </div>
 
           <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
-            <Card className="flex h-full overflow-hidden rounded-xl border border-border/70 bg-card/40 py-0 shadow-sm backdrop-blur-sm">
+            <Card className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm">
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
                   {trace && treeRoot ? (
@@ -127,13 +129,13 @@ export function RecursionVisualizer() {
                 {selectedNode ? (
                   <NodeDetailsPanel node={selectedNode} />
                 ) : (
-                  <div className="space-y-1 rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-sm">
+                  <div className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
                     <Label>Node Details</Label>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-muted-foreground text-sm">
                       Click any node in the graph to inspect its arguments and
                       return value.
                     </p>
-                    <div className="flex min-h-55 items-center justify-center rounded-lg border border-dashed border-border/60 bg-muted/15 px-4 text-center text-sm text-muted-foreground">
+                    <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
                       Select a node from the graph after running the
                       visualization.
                     </div>
@@ -145,5 +147,5 @@ export function RecursionVisualizer() {
         </div>
       </main>
     </div>
-  );
+  )
 }

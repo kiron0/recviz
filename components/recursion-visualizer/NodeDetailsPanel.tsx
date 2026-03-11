@@ -2,6 +2,7 @@
 
 import { formatNodeValue, getNodeTone } from "@/lib/recursion-visualizer"
 import type { RecursionNode } from "@/lib/tree-builder"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -26,13 +27,14 @@ export function NodeDetailsPanel({ node }: NodeDetailsPanelProps) {
         <Badge variant="outline">{node.functionName}</Badge>
         <Badge
           variant="outline"
-          className={
-            tone === "memoized"
-              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
-              : tone === "base"
-                ? "border-violet-400/40 bg-violet-500/15 text-violet-200"
-                : "border-sky-400/40 bg-sky-500/15 text-sky-200"
-          }
+          className={cn(
+            tone === "memoized" &&
+              "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
+            tone === "base" &&
+              "border-violet-400/40 bg-violet-500/15 text-violet-200",
+            tone === "recursive" &&
+              "border-sky-400/40 bg-sky-500/15 text-sky-200"
+          )}
         >
           {tone === "memoized"
             ? "Memoized"

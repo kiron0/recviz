@@ -367,7 +367,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(0)}
               disabled={currentStep <= 0}
               aria-label="Go to first step"
@@ -378,7 +378,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(Math.max(0, currentStep - 1))}
               disabled={currentStep <= 0}
               aria-label="Go to previous step"
@@ -389,7 +389,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
               disabled={currentStep >= maxTime}
               aria-label="Go to next step"
@@ -400,7 +400,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`h-9 w-full ${STEPPER_BUTTON_CLASS}`}
+              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(maxTime)}
               disabled={currentStep >= maxTime}
               aria-label="Go to last step"
@@ -414,7 +414,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={cn("size-8", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(0)}
               disabled={currentStep <= 0}
               aria-label="Go to first step"
@@ -425,7 +425,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={cn("size-8", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(Math.max(0, currentStep - 1))}
               disabled={currentStep <= 0}
               aria-label="Go to previous step"
@@ -446,7 +446,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={cn("size-8", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
               disabled={currentStep >= maxTime}
               aria-label="Go to next step"
@@ -457,7 +457,7 @@ function VisualizationCanvasView({
               type="button"
               variant="ghost"
               size="icon"
-              className={`size-8 ${STEPPER_BUTTON_CLASS}`}
+              className={cn("size-8", STEPPER_BUTTON_CLASS)}
               onClick={() => onStepChange(maxTime)}
               disabled={currentStep >= maxTime}
               aria-label="Go to last step"

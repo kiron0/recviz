@@ -1,7 +1,7 @@
-'use client';
+"use client"
 
-import { RecursionVisualizer } from '@/components/recursion-visualizer/RecursionVisualizer';
+import { RecursionVisualizer } from "@/components/recursion-visualizer/RecursionVisualizer"
 
 export default function Home() {
-  return <RecursionVisualizer />;
+  return <RecursionVisualizer />
 }
