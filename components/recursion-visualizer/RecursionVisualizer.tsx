@@ -7,7 +7,7 @@ import { useRecursionExecution } from "@/hooks/useRecursionExecution";
 import { DEFAULT_MAX_STEPS } from "@/lib/executor";
 import { RECURSION_TEMPLATES } from "@/lib/templates";
 import type { RecursionNode } from "@/lib/tree-builder";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CodeEditor } from "./CodeEditor";
 import { ControlPanel } from "./ControlPanel";
 import { Header } from "./Header";
@@ -27,6 +27,7 @@ export function RecursionVisualizer() {
 
   const {
     trace,
+    executionId,
     currentStep,
     isLoading,
     error,
@@ -44,13 +45,12 @@ export function RecursionVisualizer() {
     enableMemoization,
     maxSteps: DEFAULT_MAX_STEPS,
   });
-
-  useEffect(() => {
-    setCode(template.code);
-    setSelectedNode(null);
-  }, [selectedTemplate, template]);
-
   const treeRoot = getTreeRoot();
+  const handleTemplateSelect = (templateName: string) => {
+    setSelectedTemplate(templateName);
+    setCode(RECURSION_TEMPLATES[templateName].code);
+    setSelectedNode(null);
+  };
 
   return (
     <div className="flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground lg:h-dvh lg:overflow-hidden">
@@ -61,10 +61,11 @@ export function RecursionVisualizer() {
             <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
               <TemplateSelector
                 selectedTemplate={selectedTemplate}
-                onTemplateSelect={setSelectedTemplate}
+                onTemplateSelect={handleTemplateSelect}
               />
 
               <CodeEditor
+                key={selectedTemplate}
                 code={code}
                 onCodeChange={setCode}
                 globalVariables={template.globalVariables}
@@ -82,6 +83,7 @@ export function RecursionVisualizer() {
                 <CardContent className="min-h-0 flex-1 p-0">
                   {trace && treeRoot ? (
                     <VisualizationCanvas
+                      executionId={executionId}
                       trace={trace}
                       currentStep={currentStep}
                       onNodeClick={(node) => setSelectedNode(node)}
@@ -109,7 +111,6 @@ export function RecursionVisualizer() {
             <ScrollArea className="lg:h-full">
               <div className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col">
                 <ControlPanel
-                  currentStep={currentStep}
                   totalSteps={trace?.totalSteps || 0}
                   executionSpeed={executionSpeed}
                   onSpeedChange={setExecutionSpeed}

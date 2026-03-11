@@ -5,6 +5,7 @@ import type { RecursionNode, ExecutionTrace } from '@/lib/tree-builder';
 import { buildExecutionTree } from '@/lib/tree-builder';
 import {
   DEFAULT_MAX_STEPS,
+  type GlobalVariableInput,
   executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
@@ -21,12 +22,13 @@ export interface UseRecursionExecutionOptions {
 
 export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   const [trace, setTrace] = useState<ExecutionTrace | null>(null);
+  const [executionId, setExecutionId] = useState(0);
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [executionSpeed, setExecutionSpeed] = useState(1);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<unknown>(null);
   const [executionTime, setExecutionTime] = useState(0);
   const animationRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -68,7 +70,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   }, [isPlaying, trace, currentStep, executionSpeed]);
 
   const execute = useCallback(
-    async (args: any[], globalVariables: Array<{ name: string; value: unknown }> = []) => {
+    async (args: unknown[], globalVariables: GlobalVariableInput[] = []) => {
       setIsLoading(true);
       setError(null);
       setIsPlaying(false);
@@ -104,6 +106,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         // Build tree from trace
         const executionTrace = buildExecutionTree(result.trace);
         setTrace(executionTrace);
+        setExecutionId((prev) => prev + 1);
         setResult(result.result);
         setExecutionTime(result.executionTime);
         if (options.enableStepByStepAnimation) {
@@ -188,6 +191,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   return {
     // State
     trace,
+    executionId,
     currentStep,
     isPlaying,
     isLoading,

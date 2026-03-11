@@ -1,14 +1,16 @@
+export type ExecutionEvent = {
+  type: 'call' | 'return';
+  functionName: string;
+  arguments?: unknown[];
+  returnValue?: unknown;
+  isBaseCase?: boolean;
+  isMemoized?: boolean;
+};
+
 export interface ExecutionResult {
   success: boolean;
-  trace: Array<{
-    type: 'call' | 'return';
-    functionName: string;
-    arguments?: any[];
-    returnValue?: any;
-    isBaseCase?: boolean;
-    isMemoized?: boolean;
-  }>;
-  result: any;
+  trace: ExecutionEvent[];
+  result: unknown;
   error?: string;
   executionTime: number;
 }
@@ -24,7 +26,7 @@ export const DEFAULT_MAX_STEPS = 177;
 export async function executeRecursiveFunction(
   code: string,
   functionName: string,
-  args: any[],
+  args: unknown[],
   globalVariables: GlobalVariableInput[] = [],
   enableMemoization: boolean = false,
   maxSteps: number = DEFAULT_MAX_STEPS
@@ -129,7 +131,10 @@ export async function executeRecursiveFunction(
   }
 }
 
-export function parseArguments(rawValues: string[], types: Array<'number' | 'string' | 'array'>): any[] {
+export function parseArguments(
+  rawValues: string[],
+  types: Array<'number' | 'string' | 'array'>
+): unknown[] {
   try {
     return rawValues.map((rawValue, index) => {
       const type = types[index];

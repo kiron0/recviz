@@ -1,8 +1,10 @@
+import type { ExecutionEvent } from '@/lib/executor';
+
 export interface RecursionNode {
   id: string;
   functionName: string;
-  arguments: any[];
-  returnValue: any;
+  arguments: unknown[];
+  returnValue: unknown;
   isMemoized: boolean;
   isBaseCase: boolean;
   children: RecursionNode[];
@@ -31,7 +33,7 @@ export function resetCounters() {
 
 export function createRecursionNode(
   functionName: string,
-  args: any[],
+  args: unknown[],
   depth: number,
   memoized: boolean = false,
   isBaseCase: boolean = false
@@ -51,16 +53,7 @@ export function createRecursionNode(
   };
 }
 
-export function buildExecutionTree(
-  trace: Array<{
-    type: 'call' | 'return';
-    functionName: string;
-    arguments?: any[];
-    returnValue?: any;
-    isBaseCase?: boolean;
-    isMemoized?: boolean;
-  }>
-): ExecutionTrace {
+export function buildExecutionTree(trace: ExecutionEvent[]): ExecutionTrace {
   resetCounters();
   const stack: RecursionNode[] = [];
   const allNodes: RecursionNode[] = [];

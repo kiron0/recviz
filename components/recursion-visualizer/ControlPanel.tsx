@@ -8,11 +8,10 @@ import { Switch } from '@/components/ui/switch';
 import { formatNodeValue } from '@/lib/recursion-visualizer';
 
 interface ControlPanelProps {
-  currentStep: number;
   totalSteps: number;
   executionSpeed: number;
   onSpeedChange: (speed: number) => void;
-  result: any;
+  result: unknown;
   executionTime: number;
   memoHits: number;
   totalCalls: number;
@@ -24,7 +23,6 @@ interface ControlPanelProps {
 }
 
 export function ControlPanel({
-  currentStep,
   totalSteps,
   executionSpeed,
   onSpeedChange,

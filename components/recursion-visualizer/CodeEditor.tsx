@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatRecursiveCode } from "@/lib/format-code";
 import type { RecursionTemplateValue } from "@/lib/templates";
 import { Play, WandSparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface GlobalVariableRow {
   id: string;
@@ -28,41 +28,23 @@ interface CodeEditorProps {
   error: string | null;
 }
 
+const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = [];
+
 export function CodeEditor({
   code,
   onCodeChange,
-  globalVariables = [],
+  globalVariables = EMPTY_GLOBAL_VARIABLES,
   parameters,
   onExecute,
   isLoading,
   error,
 }: CodeEditorProps) {
-  const [parameterValues, setParameterValues] = useState<
-    Record<string, string>
-  >({});
-  const [globalVariableRows, setGlobalVariableRows] = useState<GlobalVariableRow[]>([]);
-
-  useEffect(() => {
-    setParameterValues(
-      parameters.reduce(
-        (acc, param) => {
-          acc[param.name] = String(param.defaultValue);
-          return acc;
-        },
-        {} as Record<string, string>,
-      ),
-    );
-  }, [parameters]);
-
-  useEffect(() => {
-    const templateRows = globalVariables.map((variable, index) => ({
-      id: `template-${variable.name}-${index}`,
-      name: variable.name,
-      value: String(variable.defaultValue),
-    }));
-
-    setGlobalVariableRows([...templateRows, createEmptyGlobalVariableRow()]);
-  }, [globalVariables]);
+  const [parameterValues, setParameterValues] = useState<Record<string, string>>(
+    () => buildParameterValues(parameters),
+  );
+  const [globalVariableRows, setGlobalVariableRows] = useState<GlobalVariableRow[]>(
+    () => buildGlobalVariableRows(globalVariables),
+  );
 
   const handleParameterChange = (name: string, value: string) => {
     setParameterValues((prev) => ({
@@ -86,7 +68,7 @@ export function CodeEditor({
       );
 
       if (!hasTrailingEmptyGlobalVariableRow(updatedRows)) {
-        return [...updatedRows, createEmptyGlobalVariableRow()];
+        return [...updatedRows, createEmptyGlobalVariableRow(updatedRows.length)];
       }
 
       return updatedRows;
@@ -212,9 +194,33 @@ export function CodeEditor({
   );
 }
 
-function createEmptyGlobalVariableRow(): GlobalVariableRow {
+function getTemplateGlobalVariableRowId(name: string, index: number) {
+  return `template-${name}-${index}`;
+}
+
+function buildParameterValues(parameters: RecursionTemplateValue[]) {
+  return parameters.reduce(
+    (acc, param) => {
+      acc[param.name] = String(param.defaultValue);
+      return acc;
+    },
+    {} as Record<string, string>,
+  );
+}
+
+function buildGlobalVariableRows(globalVariables: RecursionTemplateValue[]) {
+  const templateRows = globalVariables.map((variable, index) => ({
+    id: getTemplateGlobalVariableRowId(variable.name, index),
+    name: variable.name,
+    value: String(variable.defaultValue),
+  }));
+
+  return [...templateRows, createEmptyGlobalVariableRow(templateRows.length)];
+}
+
+function createEmptyGlobalVariableRow(index: number): GlobalVariableRow {
   return {
-    id: `global-${Math.random().toString(36).slice(2, 10)}`,
+    id: `global-empty-${index}`,
     name: "",
     value: "",
   };

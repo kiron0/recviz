@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/tooltip"
 
 interface VisualizationCanvasProps {
+  executionId: number
   trace: ExecutionTrace
   currentStep: number
   onNodeClick: (node: RecursionNode) => void
@@ -37,12 +38,79 @@ const STEPPER_BUTTON_CLASS =
   "text-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:hover:bg-transparent"
 
 export function VisualizationCanvas({
+  executionId,
   trace,
   currentStep,
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasProps) {
-  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(
+    null
+  )
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
+  const isCompactViewport = viewportSize.width > 0 && viewportSize.width < 640
+
+  useEffect(() => {
+    if (!viewportElement) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      setViewportSize((prev) => {
+        const next = {
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        }
+
+        return prev.width === next.width && prev.height === next.height
+          ? prev
+          : next
+      })
+    })
+    observer.observe(viewportElement)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [viewportElement])
+
+  return (
+    <VisualizationCanvasView
+      key={`${executionId}-${isCompactViewport ? "compact" : "regular"}`}
+      viewportElement={viewportElement}
+      onViewportElementChange={setViewportElement}
+      viewportSize={viewportSize}
+      isCompactViewport={isCompactViewport}
+      trace={trace}
+      currentStep={currentStep}
+      onNodeClick={onNodeClick}
+      onStepChange={onStepChange}
+    />
+  )
+}
+
+interface VisualizationCanvasViewProps {
+  viewportElement: HTMLDivElement | null
+  onViewportElementChange: (element: HTMLDivElement | null) => void
+  viewportSize: {
+    width: number
+    height: number
+  }
+  isCompactViewport: boolean
+  trace: ExecutionTrace
+  currentStep: number
+  onNodeClick: (node: RecursionNode) => void
+  onStepChange: (step: number) => void
+}
+
+function VisualizationCanvasView({
+  viewportElement,
+  onViewportElementChange,
+  viewportSize,
+  isCompactViewport,
+  trace,
+  currentStep,
+  onNodeClick,
+  onStepChange,
+}: VisualizationCanvasViewProps) {
   const activePointersRef = useRef(new Map<number, { x: number; y: number }>())
   const dragRef = useRef<{
     pointerId: number
@@ -59,54 +127,9 @@ export function VisualizationCanvas({
     panStartX: number
     panStartY: number
   } | null>(null)
-  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
-  const isCompactViewport = viewportSize.width > 0 && viewportSize.width < 640
-
-  const graph = buildViewerGraph(trace)
-
-  useEffect(() => {
-    const element = viewportRef.current
-    if (!element) return
-
-    const updateSize = () => {
-      setViewportSize({
-        width: element.clientWidth,
-        height: element.clientHeight,
-      })
-    }
-
-    updateSize()
-
-    const observer = new ResizeObserver(() => updateSize())
-    observer.observe(element)
-
-    return () => {
-      observer.disconnect()
-    }
-  }, [])
-
-  useEffect(() => {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
-    setIsDragging(false)
-    activePointersRef.current.clear()
-    dragRef.current = null
-    pinchRef.current = null
-  }, [trace, isCompactViewport])
-
-  if (!graph) return null
-
-  const maxTime = Math.max(graph.maxTime, 0)
-  const visibleNodeIds = new Set(
-    Object.values(graph.nodes)
-      .filter((node) => node.times.some((time) => time <= currentStep))
-      .map((node) => node.id)
-  )
-  const currentLog =
-    graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
   const canvasTheme = {
     stageBackground:
       "radial-gradient(circle at top, rgb(14 165 233 / 0.18), transparent 22%), linear-gradient(180deg, color-mix(in oklab, var(--card) 88%, var(--background)) 0%, var(--background) 100%)",
@@ -148,10 +171,11 @@ export function VisualizationCanvas({
   const nodeBorderWidth = Math.max(2, Math.round(nodeDiameter * 0.045))
   const nodeRingWidth = Math.max(2, Math.round(nodeDiameter * 0.045))
   const viewportPadding = isCompactViewport ? 12 : 32
+  const graph = buildViewerGraph(trace)
   const fitWidth = Math.max(viewportSize.width - viewportPadding * 2, 0)
   const fitHeight = Math.max(viewportSize.height - viewportPadding * 2, 0)
   const baseScale =
-    fitWidth > 0 && fitHeight > 0
+    graph && fitWidth > 0 && fitHeight > 0
       ? Math.min(
           fitWidth / graph.bottomRight[0],
           fitHeight / graph.bottomRight[1],
@@ -159,14 +183,40 @@ export function VisualizationCanvas({
         )
       : 1
   const effectiveScale = baseScale * zoom
-  const scaledWidth = graph.bottomRight[0] * effectiveScale
-  const scaledHeight = graph.bottomRight[1] * effectiveScale
+  const graphBottomRight = graph?.bottomRight ?? [0, 0]
+  const scaledWidth = graphBottomRight[0] * effectiveScale
+  const scaledHeight = graphBottomRight[1] * effectiveScale
 
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+  const handleWheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault()
     const zoomDelta = event.deltaY < 0 ? 0.12 : -0.12
     setZoom((currentZoom) => clamp(currentZoom + zoomDelta, 0.7, 2.75))
-  }
+  })
+
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      handleWheel(event)
+    }
+
+    if (!viewportElement) return
+
+    viewportElement.addEventListener("wheel", onWheel, { passive: false })
+
+    return () => {
+      viewportElement.removeEventListener("wheel", onWheel)
+    }
+  }, [viewportElement])
+
+  if (!graph) return null
+
+  const maxTime = Math.max(graph.maxTime, 0)
+  const visibleNodeIds = new Set(
+    Object.values(graph.nodes)
+      .filter((node) => node.times.some((time) => time <= currentStep))
+      .map((node) => node.id)
+  )
+  const currentLog =
+    graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement
@@ -418,22 +468,18 @@ export function VisualizationCanvas({
         </div>
 
         <div className="mt-4 space-y-2 text-center">
-          <div
-            className="font-mono text-sm font-semibold wrap-break-word sm:text-base"
-            style={{ color: canvasTheme.secondaryText }}
-          >
+          <div className="font-mono text-xs font-semibold wrap-break-word sm:text-sm">
             {currentLog}
           </div>
         </div>
       </div>
 
       <div
-        ref={viewportRef}
+        ref={onViewportElementChange}
         className={cn(
           "relative flex-1 touch-none overflow-hidden",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}

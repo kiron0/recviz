@@ -253,19 +253,19 @@ function firstTraversal(node: LayoutTreeNode): LayoutTreeNode {
 }
 
 function shiftRightSubtree(left: LayoutTreeNode, right: LayoutTreeNode) {
-  let { li, ri, lo, ro, diff, leftOffset, rightOffset } = contour(left, right);
+  const { li, ri, lo, ro, diff, leftOffset, rightOffset } = contour(left, right);
 
   right.x += diff;
   right.mod += diff;
 
-  if (right.children.length > 0) rightOffset += diff;
+  const adjustedRightOffset = right.children.length > 0 ? rightOffset + diff : rightOffset;
 
   if (ri && !li) {
     lo.thread = ri;
-    lo.mod = rightOffset - leftOffset;
+    lo.mod = adjustedRightOffset - leftOffset;
   } else if (li && !ri) {
     ro.thread = li;
-    ro.mod = leftOffset - rightOffset + (li.parent?.mod || 0);
+    ro.mod = leftOffset - adjustedRightOffset + (li.parent?.mod || 0);
   }
 }
 

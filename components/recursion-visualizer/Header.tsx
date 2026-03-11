@@ -3,23 +3,18 @@
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
 import { HelpCircle as HelpIcon, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Help } from "./Help";
 
 export function Header() {
   const [showHelp, setShowHelp] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const toggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
-  const isDark = mounted && resolvedTheme === "dark";
+  const isDark = resolvedTheme === "dark";
 
   return (
     <>
@@ -50,11 +45,8 @@ export function Header() {
               size="sm"
               aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
             >
-              {isDark ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
+              <Sun className="hidden h-4 w-4 dark:block" />
+              <Moon className="h-4 w-4 dark:hidden" />
             </Button>
           </div>
         </div>

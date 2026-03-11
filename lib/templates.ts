@@ -213,19 +213,6 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
     memoizable: false
   },
 
-  factorial: {
-    name: 'Factorial',
-    description: 'Calculate the factorial of n',
-    code: `function factorial(n) {
-  if (n <= 1) return 1;
-  return n * factorial(n - 1);
-}`,
-    parameters: [
-      { name: 'n', type: 'number', defaultValue: 5 }
-    ],
-    memoizable: false
-  },
-
   stringPermutations: {
     name: 'String Permutations',
     description: 'Generate all permutations of a string',
