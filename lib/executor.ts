@@ -13,46 +13,47 @@ export interface ExecutionResult {
   executionTime: number;
 }
 
+// Naive fibonacci(10) performs 177 recursive calls, which is the baseline limit we support by default.
+export const DEFAULT_MAX_STEPS = 177;
+
 export async function executeRecursiveFunction(
   code: string,
   functionName: string,
   args: any[],
   enableMemoization: boolean = false,
-  maxSteps: number = 10000
+  maxSteps: number = DEFAULT_MAX_STEPS
 ): Promise<ExecutionResult> {
   const startTime = performance.now();
   const trace: ExecutionResult['trace'] = [];
-  let stepCount = 0;
 
   try {
-    // Wrap code with tracing mechanism
     const wrappedCode = `
       const __trace = [];
       let __stepCount = 0;
       const memo = {};
-      
+
       ${code}
-      
+
       // Get the original function
       const __originalFunc = ${functionName};
-      
+
       // Create instrumented version
       const __instrumentedFunc = function __instrumented(...args) {
         if (__stepCount >= ${maxSteps}) {
           throw new Error('Maximum execution steps exceeded');
         }
         __stepCount++;
-        
+
         const memoKey = JSON.stringify(args);
         const isMemoized = ${enableMemoization} && memo.hasOwnProperty(memoKey);
-        
+
         __trace.push({
           type: 'call',
           functionName: '${functionName}',
           arguments: args,
           isMemoized: isMemoized
         });
-        
+
         let result;
         try {
           if (isMemoized) {
@@ -71,22 +72,22 @@ export async function executeRecursiveFunction(
           });
           throw e;
         }
-        
+
         __trace.push({
           type: 'return',
           functionName: '${functionName}',
           returnValue: result
         });
-        
+
         return result;
       };
-      
+
       // Replace original with instrumented
       ${functionName} = __instrumentedFunc;
-      
+
       // Execute
       const __result = __instrumentedFunc(...__args);
-      
+
       return ({ result: __result, trace: __trace, stepCount: __stepCount });
     `;
 

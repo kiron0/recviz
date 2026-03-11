@@ -23,17 +23,17 @@ export function Header() {
 
   return (
     <>
-      <header className="border-b border-border bg-card px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Recursion Tree Visualizer</h1>
-            <p className="text-sm text-muted-foreground mt-1">
+      <header className="border-b border-border bg-card px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold sm:text-2xl">Recursion Tree Visualizer</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               Understand recursive function execution through interactive
               visualization
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2 self-start sm:self-auto">
             <Button
               onClick={() => setShowHelp(true)}
               variant="outline"

@@ -3,12 +3,18 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { RecursionNode, ExecutionTrace } from '@/lib/tree-builder';
 import { buildExecutionTree } from '@/lib/tree-builder';
-import { executeRecursiveFunction, extractFunctionName, parseArguments } from '@/lib/executor';
+import {
+  DEFAULT_MAX_STEPS,
+  executeRecursiveFunction,
+  extractFunctionName,
+  parseArguments,
+} from '@/lib/executor';
 
 export interface UseRecursionExecutionOptions {
   code: string;
   argumentTypes: Array<'number' | 'string' | 'array'>;
   enableMemoization: boolean;
+  enableStepByStepAnimation: boolean;
   maxSteps?: number;
 }
 
@@ -74,7 +80,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
           functionName,
           args,
           options.enableMemoization,
-          options.maxSteps || 10000
+          options.maxSteps || DEFAULT_MAX_STEPS
         );
 
         if (!result.success) {
@@ -99,7 +105,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         setResult(result.result);
         setExecutionTime(result.executionTime);
         setCurrentStep(0);
-        setIsPlaying(executionTrace.totalSteps > 1);
+        setIsPlaying(options.enableStepByStepAnimation && executionTrace.totalSteps > 1);
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Execution failed');

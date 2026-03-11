@@ -20,7 +20,7 @@ export function TemplateSelector({
   onTemplateSelect,
 }: TemplateSelectorProps) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-sm">
       <Label htmlFor="template-selector">Template</Label>
       <Select value={selectedTemplate} onValueChange={onTemplateSelect}>
         <SelectTrigger id="template-selector" className="w-full">
