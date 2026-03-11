@@ -468,7 +468,7 @@ function VisualizationCanvasView({
         </div>
 
         <div className="mt-4 space-y-2 text-center">
-          <div className="font-mono text-xs font-semibold wrap-break-word sm:text-sm">
+          <div className="text-xs font-semibold wrap-break-word sm:text-sm">
             {currentLog}
           </div>
         </div>
@@ -674,7 +674,7 @@ function VisualizationCanvasView({
                           }}
                         >
                           <span
-                            className="leading-none font-semibold tracking-tight"
+                            className="leading-none font-semibold"
                             style={{
                               fontSize:
                                 displayLength <= 2

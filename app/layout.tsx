@@ -1,31 +1,34 @@
-import type { Metadata } from 'next'
-import { Geist } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
-import { ThemeProvider } from '@/components/theme-provider'
+import type { Metadata } from "next"
+import { Space_Grotesk } from "next/font/google"
+import { Analytics } from "@vercel/analytics/next"
 
-import '@/styles/globals.css'
+import { cn } from "@/lib/utils"
+import { ThemeProvider } from "@/components/theme-provider"
 
-const geist = Geist({ subsets: ["latin"] });
+import "@/styles/globals.css"
+
+const space_grotesk = Space_Grotesk({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: 'Recursion Tree Visualizer',
-  description: 'Interactive tool to visualize and understand recursive function execution with step-by-step animation and memoization support',
+  title: "Recursion Tree Visualizer",
+  description:
+    "Interactive tool to visualize and understand recursive function execution with step-by-step animation and memoization support",
   icons: {
     icon: [
       {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
+        url: "/icon-light-32x32.png",
+        media: "(prefers-color-scheme: light)",
       },
       {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
+        url: "/icon-dark-32x32.png",
+        media: "(prefers-color-scheme: dark)",
       },
       {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
+        url: "/icon.svg",
+        type: "image/svg+xml",
       },
     ],
-    apple: '/apple-icon.png',
+    apple: "/apple-icon.png",
   },
 }
 
@@ -36,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geist.className} font-sans antialiased`}>
+      <body className={cn(space_grotesk.className, "antialiased")}>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
