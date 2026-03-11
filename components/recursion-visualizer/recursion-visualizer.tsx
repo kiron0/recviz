@@ -12,7 +12,6 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
-import { Header } from "./header"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationCanvas } from "./visualization-canvas"
@@ -71,7 +70,6 @@ export function RecursionVisualizer() {
 
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
-      <Header />
       <main className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5">
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
           <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">

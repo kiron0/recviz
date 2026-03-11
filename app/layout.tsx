@@ -1,13 +1,9 @@
 import type { Metadata } from "next"
-import { Space_Grotesk } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 
-import { cn } from "@/lib/utils"
 import { ThemeProvider } from "@/components/theme-provider"
 
 import "@/styles/globals.css"
-
-const space_grotesk = Space_Grotesk({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "Recursion Tree Visualizer",
@@ -42,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn(space_grotesk.className, "antialiased")}>
+      <body className="antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

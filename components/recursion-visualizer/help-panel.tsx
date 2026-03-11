@@ -7,7 +7,7 @@ interface HelpProps {
   onOpenChange: (open: boolean) => void
 }
 
-export function Help({ open, onOpenChange }: HelpProps) {
+export function HelpPanel({ open, onOpenChange }: HelpProps) {
   return (
     <DialogHelper
       open={open}
@@ -140,7 +140,7 @@ export function Help({ open, onOpenChange }: HelpProps) {
             automatically trace all function calls, including nested recursions.
             Make sure your function handles base cases to prevent infinite
             recursion. You can also switch between light and dark theme from the
-            header while exploring the visualization.
+            right sidebar options while exploring the visualization.
           </p>
         </section>
       </div>
