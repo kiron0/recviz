@@ -11,8 +11,11 @@ const space_grotesk = Space_Grotesk({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "Recursion Tree Visualizer",
+  applicationName: "Recviz",
   description:
     "Interactive tool to visualize and understand recursive function execution with step-by-step animation and memoization support",
+  authors: [{ name: "Toufiq Hasan Kiron" }],
+  creator: "Toufiq Hasan Kiron",
   icons: {
     icon: [
       {

@@ -168,6 +168,22 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     setIsPlaying(false)
   }, [])
 
+  const clearExecution = useCallback(() => {
+    if (animationRef.current) {
+      clearTimeout(animationRef.current)
+      animationRef.current = null
+    }
+
+    setTrace(null)
+    setExecutionId((prev) => prev + 1)
+    setCurrentStep(0)
+    setIsPlaying(false)
+    setIsLoading(false)
+    setError(null)
+    setResult(null)
+    setExecutionTime(0)
+  }, [])
+
   const getCurrentNodes = useCallback((): RecursionNode[] => {
     if (!trace || trace.nodes.length === 0) return []
 
@@ -220,6 +236,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     executeWithArgs,
     togglePlayPause,
     reset,
+    clearExecution,
     setCurrentStep,
     setExecutionSpeed,
 

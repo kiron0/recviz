@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Play, WandSparkles } from "lucide-react"
+import { Eraser, Play, WandSparkles } from "lucide-react"
 
 import { formatRecursiveCode } from "@/lib/format-code"
 import type { RecursionTemplateValue } from "@/lib/templates"
@@ -25,6 +25,8 @@ interface CodeEditorProps {
     args: string[],
     globalVariables: Array<{ name: string; value: string }>
   ) => void
+  onClear: () => void
+  canClear: boolean
   isLoading: boolean
   error: string | null
 }
@@ -37,6 +39,8 @@ export function CodeEditor({
   globalVariables = EMPTY_GLOBAL_VARIABLES,
   parameters,
   onExecute,
+  onClear,
+  canClear,
   isLoading,
   error,
 }: CodeEditorProps) {
@@ -181,16 +185,29 @@ export function CodeEditor({
       </div>
 
       <div className="border-border/70 bg-card/60 mt-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm lg:mt-0">
-        <Button
-          type="button"
-          onClick={handleExecute}
-          disabled={isLoading}
-          className="shadow-primary/20 w-full py-6 font-semibold shadow-lg"
-          size="lg"
-        >
-          <Play className="size-4" />
-          {isLoading ? "Executing..." : "Execute"}
-        </Button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClear}
+            disabled={isLoading || !canClear}
+            className="w-full sm:flex-1"
+            size="lg"
+          >
+            <Eraser className="size-4" />
+            Clear
+          </Button>
+          <Button
+            type="button"
+            onClick={handleExecute}
+            disabled={isLoading}
+            className="shadow-primary/20 w-full shadow-lg sm:flex-1"
+            size="lg"
+          >
+            <Play className="size-4" />
+            {isLoading ? "Executing..." : "Execute"}
+          </Button>
+        </div>
       </div>
     </div>
   )

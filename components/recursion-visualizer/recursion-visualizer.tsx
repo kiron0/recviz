@@ -16,6 +16,7 @@ import { Header } from "./header"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationCanvas } from "./visualization-canvas"
+import Image from "next/image"
 
 export function RecursionVisualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
@@ -37,6 +38,7 @@ export function RecursionVisualizer() {
     result,
     executionTime,
     executeWithArgs,
+    clearExecution,
     setCurrentStep,
     setExecutionSpeed,
     getTreeRoot,
@@ -52,6 +54,19 @@ export function RecursionVisualizer() {
     setSelectedTemplate(templateName)
     setCode(RECURSION_TEMPLATES[templateName].code)
     setSelectedNode(null)
+  }
+
+  const handleExecute = (
+    args: string[],
+    globalVariables: Array<{ name: string; value: string }>
+  ) => {
+    setSelectedNode(null)
+    executeWithArgs(args, globalVariables)
+  }
+
+  const handleClear = () => {
+    setSelectedNode(null)
+    clearExecution()
   }
 
   return (
@@ -72,7 +87,9 @@ export function RecursionVisualizer() {
                 onCodeChange={setCode}
                 globalVariables={template.globalVariables}
                 parameters={template.parameters}
-                onExecute={executeWithArgs}
+                onExecute={handleExecute}
+                onClear={handleClear}
+                canClear={Boolean(trace)}
                 isLoading={isLoading}
                 error={error}
               />
@@ -93,13 +110,30 @@ export function RecursionVisualizer() {
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.16),transparent_24%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] px-6 text-center text-slate-600 dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_24%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] dark:text-white/70">
-                      <div className="max-w-md space-y-3 rounded-2xl border border-slate-200/80 bg-white/70 px-6 py-8 shadow-lg backdrop-blur dark:border-white/10 dark:bg-white/3">
-                        <div className="text-lg font-semibold text-slate-900 dark:text-white">
-                          No execution yet
+                      <div className="max-w-xl space-y-4 rounded-2xl border border-slate-200/80 bg-white/70 px-6 py-8 shadow-lg backdrop-blur dark:border-white/10 dark:bg-white/3">
+                        <div className="mx-auto flex size-18 items-center justify-center rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/5">
+                          <Image
+                            src="/icon.svg"
+                            alt="Recviz icon"
+                            width={512}
+                            height={512}
+                            className="size-12"
+                          />
                         </div>
-                        <p className="text-sm text-slate-500 dark:text-white/60">
-                          Run a template to render the recursive call tree on
-                          the stage.
+                        <div className="space-y-2">
+                          <div className="text-lg font-semibold text-slate-900 dark:text-white">
+                            Recviz
+                          </div>
+                          <p className="text-sm text-slate-500 dark:text-white/60">
+                            Interactive recursion tree visualizer for exploring
+                            recursive calls, step-by-step execution, and
+                            memoization behavior.
+                          </p>
+                        </div>
+                        <p className="text-xs font-semibold tracking-[0.2em]">
+                          By <a href="https://kiron.dev" target="_blank" rel="noopener noreferrer" className="text-sky-500 hover:underline">
+                            Toufiq Hasan Kiron
+                          </a>
                         </p>
                       </div>
                     </div>
