@@ -91,7 +91,7 @@ export function Help({ open, onOpenChange }: HelpProps) {
               </li>
               <li>
                 <strong className="text-foreground">Status text</strong> shows
-                the current event log and total operations needed for the run
+                the current event log for the active timeline step
               </li>
             </ul>
           </section>

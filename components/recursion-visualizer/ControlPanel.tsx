@@ -3,7 +3,6 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { formatNodeValue } from '@/lib/recursion-visualizer';
@@ -39,8 +38,6 @@ export function ControlPanel({
   enableMemoization,
   onMemoizationToggle
 }: ControlPanelProps) {
-  const progress = totalSteps > 0 ? ((currentStep + 1) / totalSteps) * 100 : 0;
-
   return (
     <div className='flex flex-col gap-4'>
       <div className='space-y-5 rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-sm'>
@@ -104,6 +101,12 @@ export function ControlPanel({
           </div>
 
           <div className='grid grid-cols-2 gap-3 text-sm'>
+            <div className='rounded-lg border border-border/60 bg-muted/25 p-3'>
+              <div className='text-xs tracking-[0.18em] text-muted-foreground'>
+                Operations Needed
+              </div>
+              <div className='mt-2 text-xl font-semibold'>{totalSteps}</div>
+            </div>
             <div className='rounded-lg border border-border/60 bg-muted/25 p-3'>
               <div className='text-xs tracking-[0.18em] text-muted-foreground'>Total Calls</div>
               <div className='mt-2 text-xl font-semibold'>{totalCalls}</div>

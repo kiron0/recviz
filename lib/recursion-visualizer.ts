@@ -41,7 +41,6 @@ export type ViewerGraphData = {
 };
 
 const TRANSLATED_BY: GraphPoint = [120, 120];
-const SCALED_BY: GraphPoint = [128, 170];
 
 export function getNodeTone(node: Pick<RecursionNode, 'isBaseCase' | 'isMemoized'>): NodeTone {
   if (node.isMemoized) return 'memoized';
@@ -80,6 +79,7 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
   });
   const rawCoords = layoutTree(root);
   const [minX, maxX, maxY] = getLayoutBounds(rawCoords);
+  const scaledBy = getLayoutScale(trace);
 
   const nodes = trace.nodes.reduce<Record<string, ViewerNodeData>>((acc, node) => {
     const rawCoord = rawCoords[node.id] ?? [0, 0];
@@ -88,8 +88,8 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
     acc[node.id] = {
       id: node.id,
       coord: [
-        normalized[0] * SCALED_BY[0] + TRANSLATED_BY[0],
-        normalized[1] * SCALED_BY[1] + TRANSLATED_BY[1],
+        normalized[0] * scaledBy[0] + TRANSLATED_BY[0],
+        normalized[1] * scaledBy[1] + TRANSLATED_BY[1],
       ],
       argsLabel: labelizeArgs(node.arguments),
       returnLabel: summarizeNodeValue(node.returnValue, 20),
@@ -151,8 +151,8 @@ export function buildViewerGraph(trace: ExecutionTrace | null): ViewerGraphData 
     logs,
     maxTime: Math.max(trace.totalSteps - 1, 0),
     bottomRight: [
-      (maxX - minX) * SCALED_BY[0] + TRANSLATED_BY[0] * 2,
-      maxY * SCALED_BY[1] + TRANSLATED_BY[1] * 2,
+      (maxX - minX) * scaledBy[0] + TRANSLATED_BY[0] * 2,
+      maxY * scaledBy[1] + TRANSLATED_BY[1] * 2,
     ],
   };
 }
@@ -166,6 +166,35 @@ function getLayoutBounds(rawCoords: Record<string, GraphPoint>) {
   const xs = coords.map(([x]) => x);
   const ys = coords.map(([, y]) => y);
   return [Math.min(...xs), Math.max(...xs), Math.max(...ys)] as const;
+}
+
+function getLayoutScale(trace: ExecutionTrace): GraphPoint {
+  const depthCounts = new Map<number, number>();
+  let maxBreadth = 1;
+  let branchingNodes = 0;
+
+  trace.nodes.forEach((node) => {
+    const nextCount = (depthCounts.get(node.depth) || 0) + 1;
+    depthCounts.set(node.depth, nextCount);
+    maxBreadth = Math.max(maxBreadth, nextCount);
+
+    if (node.children.length > 1) {
+      branchingNodes++;
+    }
+  });
+
+  // Linear or near-linear recursion should not be stretched like a wide recursion tree.
+  if (branchingNodes <= 1 && maxBreadth <= 2 && trace.maxDepth >= 4) {
+    return [120, 118];
+  }
+
+  // Wider trees need tighter horizontal spacing to keep animation/layout balanced.
+  if (maxBreadth >= 20) return [78, 132];
+  if (maxBreadth >= 12) return [92, 142];
+  if (maxBreadth >= 8) return [106, 150];
+  if (maxBreadth >= 5) return [116, 160];
+
+  return [128, 170];
 }
 
 function layoutTree(root: RecursionNode) {

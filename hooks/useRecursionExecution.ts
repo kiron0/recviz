@@ -8,6 +8,7 @@ import {
   executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
+  parseGlobalVariables,
 } from '@/lib/executor';
 
 export interface UseRecursionExecutionOptions {
@@ -67,7 +68,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   }, [isPlaying, trace, currentStep, executionSpeed]);
 
   const execute = useCallback(
-    async (args: any[]) => {
+    async (args: any[], globalVariables: Array<{ name: string; value: unknown }> = []) => {
       setIsLoading(true);
       setError(null);
       setIsPlaying(false);
@@ -79,6 +80,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
           options.code,
           functionName,
           args,
+          globalVariables,
           options.enableMemoization,
           options.maxSteps || DEFAULT_MAX_STEPS
         );
@@ -126,15 +128,17 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   );
 
   const executeWithArgs = useCallback(
-    async (rawArgs: string[]) => {
+    async (rawArgs: string[], rawGlobalVariables: Array<{ name: string; value: string }> = []) => {
       try {
+        const functionName = extractFunctionName(options.code);
         const args = parseArguments(rawArgs, options.argumentTypes);
-        await execute(args);
+        const globalVariables = parseGlobalVariables(rawGlobalVariables, functionName);
+        await execute(args, globalVariables);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to parse arguments');
       }
     },
-    [execute, options.argumentTypes]
+    [execute, options.argumentTypes, options.code]
   );
 
   const togglePlayPause = useCallback(() => {

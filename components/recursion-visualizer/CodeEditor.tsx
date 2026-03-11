@@ -5,18 +5,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRecursiveCode } from "@/lib/format-code";
+import type { RecursionTemplateValue } from "@/lib/templates";
 import { Play, WandSparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+
+interface GlobalVariableRow {
+  id: string;
+  name: string;
+  value: string;
+}
 
 interface CodeEditorProps {
   code: string;
   onCodeChange: (code: string) => void;
-  parameters: Array<{
-    name: string;
-    type: "number" | "string" | "array";
-    defaultValue: string | number;
-  }>;
-  onExecute: (args: string[]) => void;
+  globalVariables?: RecursionTemplateValue[];
+  parameters: RecursionTemplateValue[];
+  onExecute: (
+    args: string[],
+    globalVariables: Array<{ name: string; value: string }>,
+  ) => void;
   isLoading: boolean;
   error: string | null;
 }
@@ -24,6 +31,7 @@ interface CodeEditorProps {
 export function CodeEditor({
   code,
   onCodeChange,
+  globalVariables = [],
   parameters,
   onExecute,
   isLoading,
@@ -32,6 +40,7 @@ export function CodeEditor({
   const [parameterValues, setParameterValues] = useState<
     Record<string, string>
   >({});
+  const [globalVariableRows, setGlobalVariableRows] = useState<GlobalVariableRow[]>([]);
 
   useEffect(() => {
     setParameterValues(
@@ -45,6 +54,16 @@ export function CodeEditor({
     );
   }, [parameters]);
 
+  useEffect(() => {
+    const templateRows = globalVariables.map((variable, index) => ({
+      id: `template-${variable.name}-${index}`,
+      name: variable.name,
+      value: String(variable.defaultValue),
+    }));
+
+    setGlobalVariableRows([...templateRows, createEmptyGlobalVariableRow()]);
+  }, [globalVariables]);
+
   const handleParameterChange = (name: string, value: string) => {
     setParameterValues((prev) => ({
       ...prev,
@@ -56,13 +75,75 @@ export function CodeEditor({
     onCodeChange(formatRecursiveCode(code));
   };
 
+  const handleGlobalVariableChange = (
+    rowId: string,
+    field: "name" | "value",
+    nextValue: string,
+  ) => {
+    setGlobalVariableRows((prev) => {
+      const updatedRows = prev.map((row) =>
+        row.id === rowId ? { ...row, [field]: nextValue } : row,
+      );
+
+      if (!hasTrailingEmptyGlobalVariableRow(updatedRows)) {
+        return [...updatedRows, createEmptyGlobalVariableRow()];
+      }
+
+      return updatedRows;
+    });
+  };
+
   const handleExecute = () => {
-    onExecute(parameters.map((param) => parameterValues[param.name] || ""));
+    onExecute(
+      parameters.map((param) => parameterValues[param.name] || ""),
+      globalVariableRows
+        .filter((row) => row.name.trim() || row.value.trim())
+        .map((row) => ({
+          name: row.name,
+          value: row.value,
+        })),
+    );
   };
 
   return (
     <div className="flex flex-col lg:min-h-0 lg:flex-1">
       <div className="space-y-4 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+        <div className="space-y-4 rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-sm">
+          <div className="space-y-1">
+            <Label>Global read-only variables</Label>
+            <p className="text-sm text-muted-foreground">
+              Injected as immutable bindings before your recursive function runs.
+            </p>
+          </div>
+          <div className="space-y-3">
+            {globalVariableRows.map((row) => (
+              <div key={row.id} className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2">
+                <Input
+                  type="text"
+                  value={row.name}
+                  onChange={(e) =>
+                    handleGlobalVariableChange(row.id, "name", e.target.value)
+                  }
+                  className="font-mono text-sm"
+                  placeholder="name"
+                />
+                <div className="flex items-center justify-center text-sm text-muted-foreground">
+                  =
+                </div>
+                <Input
+                  type="text"
+                  value={row.value}
+                  onChange={(e) =>
+                    handleGlobalVariableChange(row.id, "value", e.target.value)
+                  }
+                  className="font-mono text-sm"
+                  placeholder='[1, 3, 4]'
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="space-y-2 rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-sm">
           <Label htmlFor="function-code">Function Code</Label>
           <div className="relative">
@@ -129,4 +210,17 @@ export function CodeEditor({
       </div>
     </div>
   );
+}
+
+function createEmptyGlobalVariableRow(): GlobalVariableRow {
+  return {
+    id: `global-${Math.random().toString(36).slice(2, 10)}`,
+    name: "",
+    value: "",
+  };
+}
+
+function hasTrailingEmptyGlobalVariableRow(rows: GlobalVariableRow[]) {
+  const lastRow = rows[rows.length - 1];
+  return Boolean(lastRow) && !lastRow.name.trim() && !lastRow.value.trim();
 }

@@ -67,6 +67,7 @@ export function RecursionVisualizer() {
               <CodeEditor
                 code={code}
                 onCodeChange={setCode}
+                globalVariables={template.globalVariables}
                 parameters={template.parameters}
                 onExecute={executeWithArgs}
                 isLoading={isLoading}
@@ -76,7 +77,7 @@ export function RecursionVisualizer() {
           </div>
 
           <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
-            <Card className="flex h-full overflow-hidden border-border/70 bg-card py-0 shadow-2xl dark:border-white/10 dark:bg-[#0b0e13] dark:text-white">
+            <Card className="flex h-full overflow-hidden rounded-xl border border-border/70 bg-card/40 py-0 shadow-sm backdrop-blur-sm">
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
                   {trace && treeRoot ? (
