@@ -10,12 +10,12 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
-import { CodeEditor } from "./CodeEditor"
-import { ControlPanel } from "./ControlPanel"
-import { Header } from "./Header"
-import { NodeDetailsPanel } from "./NodeDetailsPanel"
-import { TemplateSelector } from "./TemplateSelector"
-import { VisualizationCanvas } from "./VisualizationCanvas"
+import { CodeEditor } from "./code-editor"
+import { ControlPanel } from "./control-panel"
+import { Header } from "./header"
+import { NodeDetailsPanel } from "./node-details-panel"
+import { TemplateSelector } from "./template-selector"
+import { VisualizationCanvas } from "./visualization-canvas"
 
 export function RecursionVisualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")

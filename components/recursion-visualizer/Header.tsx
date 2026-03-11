@@ -6,7 +6,7 @@ import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
 
-import { Help } from "./Help"
+import { Help } from "./help"
 
 export function Header() {
   const [showHelp, setShowHelp] = useState(false)

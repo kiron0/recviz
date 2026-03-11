@@ -52,6 +52,11 @@ export function getNodeTone(
 
 export function formatNodeValue(value: unknown) {
   if (value === undefined) return "pending"
+  if (typeof value === "number") {
+    if (Number.isNaN(value)) return "NaN"
+    if (value === Infinity) return "∞"
+    if (value === -Infinity) return "-∞"
+  }
   if (typeof value === "string") return `"${value}"`
 
   try {
