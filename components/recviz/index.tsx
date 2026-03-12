@@ -17,11 +17,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
+import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
-import { VisualizationCanvas } from "./visualization-canvas"
 
 const LS_CUSTOM_CODE = "recviz_custom_code"
 const LS_CUSTOM_PARAMS = "recviz_custom_params"

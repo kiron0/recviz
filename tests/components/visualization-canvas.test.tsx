@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { buildExecutionTree } from "@/lib/tree-builder"
-import { VisualizationCanvas } from "@/components/recviz/visualization-canvas"
+import { VisualizationCanvas } from "@/components/recviz/canvas"
 
 vi.mock("@/components/ui/slider", () => ({
   Slider: ({

@@ -130,7 +130,6 @@ export function ControlPanel({
                     ) : (
                       <Sun className="h-4 w-4" />
                     )}
-                    {isDark ? "Dark" : "Light"}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="left" sideOffset={8}>
