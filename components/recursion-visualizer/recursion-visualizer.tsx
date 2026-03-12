@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Image from "next/image"
 
 import { DEFAULT_MAX_STEPS } from "@/lib/executor"
 import { RECURSION_TEMPLATES } from "@/lib/templates"
@@ -15,7 +16,6 @@ import { ControlPanel } from "./control-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationCanvas } from "./visualization-canvas"
-import Image from "next/image"
 
 export function RecursionVisualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
@@ -129,7 +129,13 @@ export function RecursionVisualizer() {
                           </p>
                         </div>
                         <p className="text-xs font-semibold tracking-[0.2em]">
-                          By <a href="https://kiron.dev" target="_blank" rel="noopener noreferrer" className="text-sky-500 hover:underline">
+                          By{" "}
+                          <a
+                            href="https://kiron.dev"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sky-500 hover:underline"
+                          >
                             Toufiq Hasan Kiron
                           </a>
                         </p>

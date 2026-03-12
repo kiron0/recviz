@@ -82,7 +82,7 @@ export function ControlPanel({
             </div>
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="theme-toggle" className="text-sm font-medium">
-               Enable Dark theme
+                Enable Dark theme
               </Label>
               <Switch
                 id="theme-toggle"
