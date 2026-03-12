@@ -112,7 +112,7 @@ export function RecursionVisualizer() {
                         <div className="mx-auto flex size-18 items-center justify-center rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/5">
                           <Image
                             src="/icon.svg"
-                            alt="Recviz icon"
+                            alt="RecViz icon"
                             width={512}
                             height={512}
                             className="size-12"
@@ -120,12 +120,12 @@ export function RecursionVisualizer() {
                         </div>
                         <div className="space-y-2">
                           <div className="text-lg font-semibold text-slate-900 dark:text-white">
-                            Recviz
+                            RecViz
                           </div>
                           <p className="text-sm text-slate-500 dark:text-white/60">
-                            Interactive recursion tree visualizer for exploring
-                            recursive calls, step-by-step execution, and
-                            memoization behavior.
+                            Interactive tool to visualize and understand
+                            recursive function execution with step-by-step
+                            animation and memoization support.
                           </p>
                         </div>
                         <p className="text-xs font-semibold tracking-[0.2em]">

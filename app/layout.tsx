@@ -6,8 +6,8 @@ import { ThemeProvider } from "@/components/theme-provider"
 import "@/styles/globals.css"
 
 export const metadata: Metadata = {
-  title: "Recursion Tree Visualizer",
-  applicationName: "Recviz",
+  title: "RecViz - Recursion Tree Visualizer",
+  applicationName: "RecViz",
   description:
     "Interactive tool to visualize and understand recursive function execution with step-by-step animation and memoization support",
   authors: [{ name: "Toufiq Hasan Kiron" }],
