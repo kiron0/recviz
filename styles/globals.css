@@ -147,4 +147,38 @@
     background: rgb(11 14 19);
     box-shadow: 0 0 0 3px rgb(56 189 248 / 0.18);
   }
+
+  /* Flowing dash animation for active tree edges */
+  @keyframes recviz-edge-flow {
+    from {
+      stroke-dashoffset: 36;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .recviz-edge-flow {
+    animation: recviz-edge-flow 0.7s linear infinite;
+    opacity: 0.55;
+  }
+
+  /* Subtle pulse ring on the currently-active node */
+  @keyframes recviz-node-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 rgb(14 165 233 / 0.45),
+        0 8px 24px rgb(14 165 233 / 0.25);
+    }
+    50% {
+      box-shadow:
+        0 0 0 6px rgb(14 165 233 / 0),
+        0 8px 24px rgb(14 165 233 / 0.35);
+    }
+  }
+
+  .recviz-node-active {
+    animation: recviz-node-pulse 1.4s ease-in-out infinite;
+  }
 }

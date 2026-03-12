@@ -10,6 +10,7 @@ import {
 
 import {
   buildViewerGraph,
+  formatNodeValue,
   getNodeTone,
   summarizeNodeValue,
 } from "@/lib/recursion-visualizer"
@@ -36,6 +37,21 @@ const NODE_DIAMETER_MIN = 52
 const NODE_DIAMETER_MAX = 86
 const STEPPER_BUTTON_CLASS =
   "text-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:hover:bg-transparent"
+
+/**
+ * Returns a cubic-bezier SVG path string between two points.
+ * Control points are pulled vertically to the midpoint, producing the
+ * classic smooth S-curve used in modern graph/flow tools.
+ */
+function getBezierPath(
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number
+): string {
+  const midY = (startY + endY) / 2
+  return `M ${startX} ${startY} C ${startX} ${midY} ${endX} ${midY} ${endX} ${endY}`
+}
 
 export function VisualizationCanvas({
   executionId,
@@ -131,14 +147,12 @@ function VisualizationCanvasView({
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const canvasTheme = {
-    stageBackground:
-      "radial-gradient(circle at top, rgb(14 165 233 / 0.18), transparent 22%), linear-gradient(180deg, color-mix(in oklab, var(--card) 88%, var(--background)) 0%, var(--background) 100%)",
-    headerBackground: "color-mix(in oklab, var(--card) 76%, transparent)",
+    headerBackground: "color-mix(in oklab, var(--card) 80%, transparent)",
     border: "color-mix(in oklab, var(--border) 88%, transparent)",
     primaryText: "var(--foreground)",
     secondaryText: "color-mix(in oklab, var(--foreground) 62%, transparent)",
-    callEdge: "color-mix(in oklab, var(--foreground) 42%, transparent)",
-    returnEdge: "color-mix(in oklab, var(--foreground) 82%, transparent)",
+    callEdge: "color-mix(in oklab, var(--foreground) 28%, transparent)",
+    returnEdge: "color-mix(in oklab, var(--foreground) 70%, transparent)",
     activeEdge: "rgb(14 165 233)",
     nodeBackground: "color-mix(in oklab, var(--card) 82%, var(--background))",
     currentNodeBackground: "rgb(14 165 233)",
@@ -147,10 +161,11 @@ function VisualizationCanvasView({
     recursiveBorder:
       "color-mix(in oklab, var(--foreground) 56%, var(--background))",
     nodeShadow:
-      "0 18px 28px color-mix(in oklab, var(--foreground) 14%, transparent)",
+      "0 4px 12px color-mix(in oklab, var(--foreground) 8%, transparent), 0 1px 3px color-mix(in oklab, var(--foreground) 12%, transparent)",
     activeNodeShadow:
-      "0 0 0 1px color-mix(in oklab, rgb(14 165 233) 22%, transparent), 0 0 0 VAR_RING rgb(14 165 233 / 0.24), 0 20px 30px rgb(14 165 233 / 0.18)",
+      "0 0 0 1px color-mix(in oklab, rgb(14 165 233) 22%, transparent), 0 0 0 VAR_RING rgb(14 165 233 / 0.28), 0 8px 24px rgb(14 165 233 / 0.25), 0 20px 30px rgb(14 165 233 / 0.12)",
     labelStroke: "var(--background)",
+    dotGridColor: "color-mix(in oklab, var(--foreground) 6%, transparent)",
   }
   const responsiveNodeScale = clamp(
     Math.min(
@@ -334,10 +349,10 @@ function VisualizationCanvasView({
     <div
       className="relative flex h-full flex-col overflow-hidden transition-colors"
       style={{
-        background: canvasTheme.stageBackground,
         color: canvasTheme.primaryText,
       }}
     >
+      {/* ── Header: stepper + log ─────────────────────────────────── */}
       <div
         className="border-b px-3 py-3 backdrop-blur sm:px-5 sm:py-4"
         style={{
@@ -467,19 +482,41 @@ function VisualizationCanvasView({
           </div>
         </div>
 
-        <div className="mt-4 space-y-2 text-center">
-          <div className="text-xs font-semibold wrap-break-word sm:text-sm">
-            {currentLog}
+        {/* Log chip */}
+        <div className="mt-3 flex justify-center">
+          <div
+            className="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium"
+            style={{
+              borderColor:
+                "color-mix(in oklab, var(--border) 60%, transparent)",
+              backgroundColor:
+                "color-mix(in oklab, var(--card) 60%, transparent)",
+              color: canvasTheme.primaryText,
+            }}
+          >
+            <span
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: canvasTheme.activeEdge }}
+            />
+            <span className="truncate font-mono text-[11px] sm:text-xs">
+              {currentLog}
+            </span>
           </div>
         </div>
       </div>
 
+      {/* ── Canvas viewport ───────────────────────────────────────── */}
       <div
         ref={onViewportElementChange}
         className={cn(
           "relative flex-1 touch-none overflow-hidden",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
+        style={{
+          /* Subtle dot-grid to give it a canvas/whiteboard feel */
+          backgroundImage: `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
+          backgroundSize: "28px 28px",
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
@@ -527,6 +564,24 @@ function VisualizationCanvasView({
                   >
                     <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
                   </marker>
+                  <marker
+                    id="tree-arrow-active"
+                    markerWidth="10"
+                    markerHeight="10"
+                    refX="8"
+                    refY="5"
+                    orient="auto"
+                    markerUnits="strokeWidth"
+                  >
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="rgb(14 165 233)" />
+                  </marker>
+                  <filter id="edge-glow">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
                 </defs>
 
                 {graph.edges.map((edge) => {
@@ -557,57 +612,127 @@ function VisualizationCanvasView({
                     parent.coord,
                     nodeRadius
                   )
+                  const callPath = getBezierPath(
+                    callGeometry.startX,
+                    callGeometry.startY,
+                    callGeometry.endX,
+                    callGeometry.endY
+                  )
+                  const returnPath = getBezierPath(
+                    returnGeometry.startX,
+                    returnGeometry.startY,
+                    returnGeometry.endX,
+                    returnGeometry.endY
+                  )
 
                   return (
                     <React.Fragment key={edge.id}>
                       {!resolved && (
-                        <g
-                          style={{
-                            color: isCurrentCall
-                              ? canvasTheme.activeEdge
-                              : canvasTheme.callEdge,
-                          }}
-                        >
+                        <g>
+                          {/* Base call edge */}
                           <path
-                            d={`M ${callGeometry.startX} ${callGeometry.startY} L ${callGeometry.endX} ${callGeometry.endY}`}
-                            stroke="currentColor"
-                            strokeWidth={isCurrentCall ? 3.5 : 2.5}
+                            d={callPath}
+                            stroke={
+                              isCurrentCall
+                                ? canvasTheme.activeEdge
+                                : canvasTheme.callEdge
+                            }
+                            strokeWidth={isCurrentCall ? 3 : 2}
                             strokeLinecap="round"
                             fill="none"
-                            markerEnd="url(#tree-arrow)"
+                            markerEnd={
+                              isCurrentCall
+                                ? "url(#tree-arrow-active)"
+                                : "url(#tree-arrow)"
+                            }
+                            style={{
+                              color: isCurrentCall
+                                ? canvasTheme.activeEdge
+                                : canvasTheme.callEdge,
+                            }}
                           />
+                          {/* Animated flow overlay for active call edge */}
+                          {isCurrentCall && (
+                            <path
+                              d={callPath}
+                              stroke="rgb(14 165 233)"
+                              strokeWidth={3}
+                              strokeLinecap="round"
+                              fill="none"
+                              strokeDasharray="10 8"
+                              className="recviz-edge-flow"
+                              filter="url(#edge-glow)"
+                            />
+                          )}
                         </g>
                       )}
 
                       {resolved && (
-                        <g
-                          style={{
-                            color: isCurrentReturn
-                              ? canvasTheme.activeEdge
-                              : canvasTheme.returnEdge,
-                          }}
-                        >
+                        <g>
+                          {/* Base return edge */}
                           <path
-                            d={`M ${returnGeometry.startX} ${returnGeometry.startY} L ${returnGeometry.endX} ${returnGeometry.endY}`}
-                            stroke="currentColor"
-                            strokeWidth={isCurrentReturn ? 3.5 : 2.5}
+                            d={returnPath}
+                            stroke={
+                              isCurrentReturn
+                                ? canvasTheme.activeEdge
+                                : canvasTheme.returnEdge
+                            }
+                            strokeWidth={isCurrentReturn ? 3 : 2}
                             strokeLinecap="round"
                             fill="none"
-                            markerEnd="url(#tree-arrow)"
+                            markerEnd={
+                              isCurrentReturn
+                                ? "url(#tree-arrow-active)"
+                                : "url(#tree-arrow)"
+                            }
+                            style={{
+                              color: isCurrentReturn
+                                ? canvasTheme.activeEdge
+                                : canvasTheme.returnEdge,
+                            }}
                           />
+                          {/* Animated flow overlay for active return edge */}
+                          {isCurrentReturn && (
+                            <path
+                              d={returnPath}
+                              stroke="rgb(14 165 233)"
+                              strokeWidth={3}
+                              strokeLinecap="round"
+                              fill="none"
+                              strokeDasharray="10 8"
+                              className="recviz-edge-flow"
+                              filter="url(#edge-glow)"
+                            />
+                          )}
                           {edge.label && (
-                            <text
-                              x={returnGeometry.labelX}
-                              y={returnGeometry.labelY}
-                              textAnchor="middle"
-                              className="fill-current font-semibold"
-                              paintOrder="stroke"
-                              stroke={canvasTheme.labelStroke}
-                              strokeWidth="6"
-                              style={{ fontSize: `${edgeLabelSize}px` }}
-                            >
-                              {edge.label}
-                            </text>
+                            <g>
+                              {/* Label pill background */}
+                              <rect
+                                x={returnGeometry.labelX - edgeLabelSize * 1.2}
+                                y={returnGeometry.labelY - edgeLabelSize * 0.75}
+                                width={edgeLabelSize * 2.4}
+                                height={edgeLabelSize * 1.4}
+                                rx={edgeLabelSize * 0.35}
+                                fill="color-mix(in oklab, var(--card) 90%, transparent)"
+                                stroke="color-mix(in oklab, var(--border) 60%, transparent)"
+                                strokeWidth="1"
+                              />
+                              <text
+                                x={returnGeometry.labelX}
+                                y={returnGeometry.labelY + edgeLabelSize * 0.05}
+                                textAnchor="middle"
+                                dominantBaseline="middle"
+                                className="fill-current font-semibold"
+                                style={{
+                                  fontSize: `${edgeLabelSize * 0.85}px`,
+                                  fill: isCurrentReturn
+                                    ? canvasTheme.activeEdge
+                                    : canvasTheme.returnEdge,
+                                }}
+                              >
+                                {edge.label}
+                              </text>
+                            </g>
                           )}
                         </g>
                       )}
@@ -628,11 +753,19 @@ function VisualizationCanvasView({
                     graphNode.argsLabel
                   )
                   const displayLength = displayValue.length
-                  const tooltipText = `${node.functionName}(${graphNode.argsLabel}) -> ${
-                    node.returnValue !== null && node.returnValue !== undefined
-                      ? summarizeNodeValue(node.returnValue, 24)
-                      : "pending"
-                  }`
+                  const toneLabel =
+                    tone === "memoized"
+                      ? "Memoized"
+                      : tone === "base"
+                        ? "Base case"
+                        : "Recursive call"
+
+                  const borderColor =
+                    tone === "memoized"
+                      ? canvasTheme.memoizedBorder
+                      : tone === "base"
+                        ? canvasTheme.baseBorder
+                        : canvasTheme.recursiveBorder
 
                   return (
                     <Tooltip key={node.id}>
@@ -644,8 +777,8 @@ function VisualizationCanvasView({
                           className={cn(
                             "absolute flex items-center justify-center rounded-full transition-all duration-200",
                             isCurrent
-                              ? "z-10 scale-[1.04]"
-                              : "hover:scale-[1.03]"
+                              ? "recviz-node-active z-10 scale-[1.06]"
+                              : "hover:scale-[1.04]"
                           )}
                           style={{
                             left: graphNode.coord[0] - nodeRadius,
@@ -659,18 +792,13 @@ function VisualizationCanvasView({
                             backgroundColor: isCurrent
                               ? canvasTheme.currentNodeBackground
                               : canvasTheme.nodeBackground,
-                            borderColor:
-                              tone === "memoized"
-                                ? canvasTheme.memoizedBorder
-                                : tone === "base"
-                                  ? canvasTheme.baseBorder
-                                  : canvasTheme.recursiveBorder,
+                            borderColor,
                             boxShadow: isCurrent
                               ? canvasTheme.activeNodeShadow.replace(
                                   "VAR_RING",
                                   `${nodeRingWidth}px`
                                 )
-                              : canvasTheme.nodeShadow,
+                              : `0 4px 12px color-mix(in oklab, ${borderColor} 20%, transparent), ${canvasTheme.nodeShadow}`,
                           }}
                         >
                           <span
@@ -688,8 +816,60 @@ function VisualizationCanvasView({
                           </span>
                         </button>
                       </TooltipTrigger>
-                      <TooltipContent side="top" sideOffset={8}>
-                        {tooltipText}
+                      <TooltipContent
+                        side="top"
+                        className="bg-background dark:bg-foreground dark:text-background text-foreground border shadow-lg"
+                        arrowClassName="bg-background dark:bg-foreground dark:fill-foreground fill-background"
+                      >
+                        <div className="space-y-2.5 p-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold">
+                              {node.functionName}
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded border px-1.5 py-0.5 text-[10px] font-medium",
+                                tone === "memoized" &&
+                                  "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
+                                tone === "base" &&
+                                  "bg-secondary text-secondary-foreground",
+                                tone === "recursive" &&
+                                  "bg-muted/25 border-muted-foreground/25"
+                              )}
+                            >
+                              {toneLabel}
+                            </span>
+                          </div>
+                          <div className="space-y-1 text-xs">
+                            <div>
+                              Arguments:{" "}
+                              <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+                                {formatNodeValue(node.arguments)}
+                              </code>
+                            </div>
+                            <div>
+                              Return:{" "}
+                              <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+                                {node.returnValue !== null &&
+                                node.returnValue !== undefined
+                                  ? formatNodeValue(node.returnValue)
+                                  : "pending"}
+                              </code>
+                            </div>
+                          </div>
+                          <div className="border-border/60 grid grid-cols-2 gap-1.5 border-t pt-2 text-[10px]">
+                            <p>Depth</p>
+                            <p className="font-medium">{node.depth}</p>
+                            <p>Execution</p>
+                            <div className="font-medium">
+                              {node.executionOrder + 1}
+                            </div>
+                            <p>Child calls</p>
+                            <p className="font-medium">
+                              {node.children.length}
+                            </p>
+                          </div>
+                        </div>
                       </TooltipContent>
                     </Tooltip>
                   )

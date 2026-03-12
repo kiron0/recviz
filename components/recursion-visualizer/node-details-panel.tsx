@@ -24,16 +24,14 @@ export function NodeDetailsPanel({ node }: NodeDetailsPanelProps) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Badge variant="outline">{node.functionName}</Badge>
+        <Badge variant="default">{node.functionName}</Badge>
         <Badge
           variant="outline"
           className={cn(
             tone === "memoized" &&
-              "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
-            tone === "base" &&
-              "border-violet-400/40 bg-violet-500/15 text-violet-200",
-            tone === "recursive" &&
-              "border-sky-400/40 bg-sky-500/15 text-sky-200"
+              "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
+            tone === "base" && "bg-secondary text-secondary-foreground",
+            tone === "recursive" && "bg-muted/25 border-muted-foreground/25"
           )}
         >
           {tone === "memoized"
@@ -73,16 +71,10 @@ export function NodeDetailsPanel({ node }: NodeDetailsPanelProps) {
             {node.executionOrder + 1}
           </div>
         </div>
-        <div className="border-border/60 bg-muted/25 rounded-lg border p-3">
+        <div className="border-border/60 bg-muted/25 col-span-full rounded-lg border p-3">
           <div className="text-muted-foreground text-xs">Child Calls</div>
           <div className="mt-2 text-lg font-semibold">
             {node.children.length}
-          </div>
-        </div>
-        <div className="border-border/60 bg-muted/25 rounded-lg border p-3">
-          <div className="text-muted-foreground text-xs">Status</div>
-          <div className="mt-2 text-lg font-semibold capitalize">
-            {node.status}
           </div>
         </div>
       </div>

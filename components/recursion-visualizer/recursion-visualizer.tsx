@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Loader2 } from "lucide-react"
 import Image from "next/image"
 
 import { DEFAULT_MAX_STEPS } from "@/lib/executor"
@@ -98,7 +99,17 @@ export function RecursionVisualizer() {
             <Card className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm">
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
-                  {trace && treeRoot ? (
+                  {isLoading ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)]">
+                      <Loader2 className="text-primary size-8 animate-spin" />
+                      <p className="text-muted-foreground text-sm font-medium">
+                        Processing recursion…
+                      </p>
+                      <p className="text-muted-foreground/80 text-xs">
+                        Building execution trace
+                      </p>
+                    </div>
+                  ) : trace && treeRoot ? (
                     <VisualizationCanvas
                       executionId={executionId}
                       trace={trace}
