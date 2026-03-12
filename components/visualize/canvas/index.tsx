@@ -168,6 +168,7 @@ function VisualizationCanvasView({
   const scaledHeight = graphBottomRight[1] * effectiveScale
   const timelineLabelId = "recviz-timeline-label"
   const canvasDescriptionId = "recviz-canvas-description"
+  const canvasKeyboardHelpId = "recviz-canvas-keyboard-help"
 
   const handleWheel = React.useEffectEvent((event: WheelEvent) => {
     event.preventDefault()
@@ -336,6 +337,36 @@ function VisualizationCanvasView({
     URL.revokeObjectURL(url)
   }
 
+  const handleKeyboardNavigation = (
+    event: React.KeyboardEvent<HTMLDivElement>
+  ) => {
+    const target = event.target as HTMLElement
+    if (target.closest('[data-node-button="true"]')) {
+      return
+    }
+
+    switch (event.key) {
+      case "ArrowLeft":
+        event.preventDefault()
+        onStepChange(Math.max(0, currentStep - 1))
+        break
+      case "ArrowRight":
+        event.preventDefault()
+        onStepChange(Math.min(maxTime, currentStep + 1))
+        break
+      case "Home":
+        event.preventDefault()
+        onStepChange(0)
+        break
+      case "End":
+        event.preventDefault()
+        onStepChange(maxTime)
+        break
+      default:
+        break
+    }
+  }
+
   return (
     <div
       role="region"
@@ -357,15 +388,18 @@ function VisualizationCanvasView({
 
       <div
         ref={onViewportElementChange}
-        aria-describedby={canvasDescriptionId}
+        aria-describedby={`${canvasDescriptionId} ${canvasKeyboardHelpId}`}
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+        tabIndex={0}
         className={cn(
-          "relative flex-1 touch-none overflow-hidden",
+          "relative flex-1 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
         style={{
           backgroundImage: `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
           backgroundSize: "28px 28px",
         }}
+        onKeyDown={handleKeyboardNavigation}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
@@ -375,6 +409,11 @@ function VisualizationCanvasView({
           Interactive recursion graph. Use the timeline controls to move through
           execution steps. Focus a node button to hear its call details, then
           press Enter or Space to inspect it in the details panel.
+        </p>
+        <p id={canvasKeyboardHelpId} className="sr-only">
+          When the canvas is focused, press Left Arrow for the previous step,
+          Right Arrow for the next step, Home for the first step, or End for
+          the last step.
         </p>
         <div className="absolute inset-0 overflow-hidden">
           <div

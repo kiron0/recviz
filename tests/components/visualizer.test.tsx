@@ -110,11 +110,15 @@ vi.mock("@/components/visualize/code-editor", () => ({
     isCustomMode,
     parameters,
     onClear,
+    error,
+    diagnostic,
   }: {
     code: string
     isCustomMode: boolean
     parameters: Array<{ name: string }>
     onClear: () => void
+    error?: string | null
+    diagnostic?: { title: string; message: string } | null
   }) => (
     <div>
       <div data-testid="editor-code">{code}</div>
@@ -124,6 +128,14 @@ vi.mock("@/components/visualize/code-editor", () => ({
       <div data-testid="editor-params">
         {parameters.map((parameter) => parameter.name).join(",")}
       </div>
+      {diagnostic ? (
+        <div>
+          <div>{diagnostic.title}</div>
+          <div>{diagnostic.message}</div>
+        </div>
+      ) : error ? (
+        <div>{error}</div>
+      ) : null}
       <button type="button" onClick={onClear}>
         Clear Execution
       </button>
@@ -469,5 +481,48 @@ describe("Visualizer", () => {
       )
     )
     expect(componentMocks.state.executeWithArgs).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the mobile collapsible panels and lets them toggle", async () => {
+    const user = userEvent.setup()
+
+    render(<Visualizer />)
+
+    expect(
+      screen.getByRole("button", { name: /code and inputs/i })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /controls and insights/i })
+    ).toBeInTheDocument()
+    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: /controls and insights/i })
+    )
+    expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: /controls and insights/i })
+    )
+    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
+  })
+
+  it("renders execution diagnostics in the editor area when a run fails", () => {
+    componentMocks.state.error = "Execution failed"
+    componentMocks.state.diagnostic = {
+      code: "runtime_error",
+      title: "Execution failed at runtime",
+      message: "The function threw an error while the sandbox was building the recursion trace.",
+      suggestions: [],
+    }
+
+    render(<Visualizer />)
+
+    expect(screen.getByText("Execution failed at runtime")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /The function threw an error while the sandbox was building the recursion trace/i
+      )
+    ).toBeInTheDocument()
   })
 })

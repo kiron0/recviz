@@ -168,6 +168,93 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
     memoizable: true,
   },
 
+  editDistance: {
+    name: "Edit Distance",
+    description: "Compute the Levenshtein distance between two strings",
+    code: `function editDistance(i,j) {
+  if (i == source.length) return target.length - j
+  if (j == target.length) return source.length - i
+
+  if (source[i] == target[j])
+    return editDistance(i+1, j+1)
+
+  return 1 + Math.min(
+    editDistance(i+1, j),
+    editDistance(i, j+1),
+    editDistance(i+1, j+1)
+  )
+}`,
+    globalVariables: [
+      { name: "source", type: "string", defaultValue: "'kitten'" },
+      { name: "target", type: "string", defaultValue: "'sitting'" },
+    ],
+    parameters: [
+      { name: "i", type: "number", defaultValue: 0 },
+      { name: "j", type: "number", defaultValue: 0 },
+    ],
+    memoizable: true,
+  },
+
+  mergeSort: {
+    name: "Merge Sort",
+    description: "Sort an array by splitting and merging recursively",
+    code: `function mergeSort(values) {
+  if (values.length <= 1)
+    return values
+
+  const mid = Math.floor(values.length / 2)
+  const left = mergeSort(values.slice(0, mid))
+  const right = mergeSort(values.slice(mid))
+  const merged = []
+  let i = 0
+  let j = 0
+
+  while (i < left.length && j < right.length) {
+    if (left[i] <= right[j]) {
+      merged.push(left[i])
+      i++
+    } else {
+      merged.push(right[j])
+      j++
+    }
+  }
+
+  return merged
+    .concat(left.slice(i))
+    .concat(right.slice(j))
+}`,
+    parameters: [
+      {
+        name: "values",
+        type: "array",
+        defaultValue: "[9,4,7,3,1,8,2,6,5]",
+      },
+    ],
+    memoizable: false,
+  },
+
+  depthFirstTraversal: {
+    name: "DFS Traversal",
+    description: "Traverse an adjacency list recursively in depth-first order",
+    code: `function dfs(node) {
+  const order = [node]
+
+  for (const neighbor of graph[node])
+    if (!visited.includes(neighbor)) {
+      visited.push(neighbor)
+      order.push(...dfs(neighbor))
+    }
+
+  return order
+}`,
+    globalVariables: [
+      { name: "graph", type: "array", defaultValue: "[[1,2],[3,4],[5],[],[],[]]" },
+      { name: "visited", type: "array", defaultValue: "[0]" },
+    ],
+    parameters: [{ name: "node", type: "number", defaultValue: 0 }],
+    memoizable: false,
+  },
+
   travelingSalesman: {
     name: "Traveling Salesman Problem",
     description:
@@ -221,6 +308,34 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
     parameters: [
       { name: "a", type: "number", defaultValue: 2 },
       { name: "n", type: "number", defaultValue: 5 },
+    ],
+    memoizable: false,
+  },
+
+  binarySearch: {
+    name: "Binary Search",
+    description: "Divide and conquer search on a sorted array",
+    code: `function binarySearch(left,right,target) {
+  if (left > right)
+    return -1
+
+  const mid = Math.floor((left + right) / 2)
+
+  if (values[mid] == target)
+    return mid
+
+  if (values[mid] > target)
+    return binarySearch(left, mid - 1, target)
+
+  return binarySearch(mid + 1, right, target)
+}`,
+    globalVariables: [
+      { name: "values", type: "array", defaultValue: "[1,4,7,9,12,15,19]" },
+    ],
+    parameters: [
+      { name: "left", type: "number", defaultValue: 0 },
+      { name: "right", type: "number", defaultValue: 6 },
+      { name: "target", type: "number", defaultValue: 12 },
     ],
     memoizable: false,
   },

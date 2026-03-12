@@ -3,9 +3,16 @@
 import * as React from "react"
 import Link from "next/link"
 import { Config } from "@/config"
-import { Home, Loader2, RefreshCw } from "lucide-react"
+import { ChevronDown, Home, Loader2, RefreshCw } from "lucide-react"
 
-import { DEFAULT_MAX_STEPS } from "@/lib/executor"
+import {
+  DEFAULT_MAX_STEPS,
+  executeRecursiveFunction,
+  extractFunctionName,
+  parseArguments,
+  parseGlobalVariables,
+} from "@/lib/executor"
+import { buildExecutionTree } from "@/lib/tree-builder"
 import type { RecursionTemplateValue } from "@/lib/templates"
 import {
   CUSTOM_BOILERPLATE_CODE,
@@ -26,6 +33,7 @@ import {
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/lib/visualization-session"
+import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -33,9 +41,14 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
+import {
+  ComparisonPanel,
+  type ComparisonSnapshot,
+} from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
 import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
+import { StateAnalysisPanel } from "./state-analysis-panel"
 import { TemplateSelector } from "./template-selector"
 import { WorkspacePanel } from "./workspace-panel"
 
@@ -52,6 +65,15 @@ interface PendingWorkspaceExecution {
   globals: Array<{ name: string; value: string }>
   animate: boolean
   source: "shared" | "import" | "saved"
+}
+
+type ComparisonState = {
+  isLoading: boolean
+  error: string | null
+  comparison: {
+    memoized: ComparisonSnapshot
+    plain: ComparisonSnapshot
+  } | null
 }
 
 function loadCustomCode(): string {
@@ -168,7 +190,15 @@ export function Visualizer() {
   const [activeSavedSessionId, setActiveSavedSessionId] = React.useState<
     string | null
   >(null)
+  const [comparisonState, setComparisonState] = React.useState<ComparisonState>({
+    isLoading: false,
+    error: null,
+    comparison: null,
+  })
+  const [isEditorPanelOpen, setIsEditorPanelOpen] = React.useState(true)
+  const [isInsightsPanelOpen, setIsInsightsPanelOpen] = React.useState(true)
   const hasHydratedRef = React.useRef(false)
+  const isDesktopViewport = useMediaQuery("(min-width: 1024px)")
   const lastCustomDraftRef = React.useRef<{
     code: string
     customParams: RecursionTemplateValue[]
@@ -188,6 +218,13 @@ export function Visualizer() {
   const template = isCustomMode
     ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
     : RECURSION_TEMPLATES[selectedTemplate]
+  const resetComparisonState = React.useCallback(() => {
+    setComparisonState({
+      isLoading: false,
+      error: null,
+      comparison: null,
+    })
+  }, [])
 
   const {
     trace,
@@ -292,8 +329,9 @@ export function Visualizer() {
       setEditorSeedVersion((value) => value + 1)
       setSelectedNode(null)
       clearExecution()
+      resetComparisonState()
     },
-    [clearExecution, setExecutionSpeed]
+    [clearExecution, resetComparisonState, setExecutionSpeed]
   )
 
   React.useEffect(() => {
@@ -415,6 +453,7 @@ export function Visualizer() {
     setEditorInputs(nextInputs)
     setEditorSeedVersion((value) => value + 1)
     setActiveSavedSessionId(null)
+    resetComparisonState()
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
@@ -433,11 +472,13 @@ export function Visualizer() {
       globals: globalVariables.length > 0 ? globalVariables : current.globals,
     }))
     setSelectedNode(null)
+    resetComparisonState()
     executeWithArgs(args, globalVariables)
   }
 
   const handleClear = () => {
     setSelectedNode(null)
+    resetComparisonState()
     clearExecution()
   }
 
@@ -540,6 +581,185 @@ export function Visualizer() {
     [applySession]
   )
 
+  const handleRunComparison = React.useCallback(async () => {
+    try {
+      setComparisonState({
+        isLoading: true,
+        error: null,
+        comparison: null,
+      })
+
+      const functionName = extractFunctionName(code)
+      const args = parseArguments(
+        editorInputs.parameters.map((parameter) => parameter.value),
+        template.parameters.map((parameter) => parameter.type)
+      )
+      const globalVariables = parseGlobalVariables(
+        editorInputs.globals
+          .filter((row) => row.name.trim() || row.value.trim())
+          .map((row) => ({
+            name: row.name,
+            value: row.value,
+          })),
+        functionName
+      )
+
+      const [plainResult, memoizedResult] = await Promise.all([
+        executeRecursiveFunction(
+          code,
+          functionName,
+          args,
+          globalVariables,
+          false,
+          DEFAULT_MAX_STEPS
+        ),
+        executeRecursiveFunction(
+          code,
+          functionName,
+          args,
+          globalVariables,
+          true,
+          DEFAULT_MAX_STEPS
+        ),
+      ])
+
+      if (!plainResult.success) {
+        throw new Error(
+          plainResult.error || "Plain execution failed during comparison."
+        )
+      }
+
+      if (!memoizedResult.success) {
+        throw new Error(
+          memoizedResult.error || "Memoized execution failed during comparison."
+        )
+      }
+
+      setComparisonState({
+        isLoading: false,
+        error: null,
+        comparison: {
+          plain: summarizeComparisonSnapshot(plainResult, false),
+          memoized: summarizeComparisonSnapshot(memoizedResult, true),
+        },
+      })
+    } catch (error) {
+      setComparisonState({
+        isLoading: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to compare memoized and plain runs.",
+        comparison: null,
+      })
+    }
+  }, [code, editorInputs.globals, editorInputs.parameters, template.parameters])
+
+  const editorColumnContent = (
+    <>
+      {isDesktopViewport && (
+        <div className="hidden items-center justify-start lg:flex">
+          <Link
+            href="/"
+            className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
+            aria-label="Back to home"
+          >
+            <Home className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Back to home</span>
+          </Link>
+        </div>
+      )}
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+        <TemplateSelector
+          selectedTemplate={selectedTemplate}
+          onTemplateSelect={handleTemplateSelect}
+        />
+
+        <CodeEditor
+          key={selectedTemplate}
+          code={code}
+          onCodeChange={setCode}
+          globalVariables={template.globalVariables}
+          parameters={template.parameters}
+          initialParameterValues={editorInputs.parameters}
+          initialGlobalValues={editorInputs.globals}
+          seedVersion={editorSeedVersion}
+          onEditorStateChange={handleEditorStateChange}
+          onExecute={handleExecute}
+          onClear={handleClear}
+          canClear={Boolean(trace)}
+          isLoading={isBusy}
+          error={error}
+          diagnostic={diagnostic}
+          isCustomMode={isCustomMode}
+          onCustomParametersChange={handleCustomParametersChange}
+        />
+      </div>
+    </>
+  )
+
+  const insightPanelsContent = (
+    <div className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col">
+      <ControlPanel
+        executionSpeed={executionSpeed}
+        onSpeedChange={setExecutionSpeed}
+        enableStepByStepAnimation={enableStepByStepAnimation}
+        onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+        enableMemoization={enableMemoization}
+        onMemoizationToggle={setEnableMemoization}
+      />
+      <ComparisonPanel
+        canCompare={template.memoizable}
+        hasVisualization={hasVisualization}
+        isLoading={comparisonState.isLoading}
+        error={comparisonState.error}
+        comparison={comparisonState.comparison}
+        onRunComparison={handleRunComparison}
+      />
+      <WorkspacePanel
+        editorState={editorInputs}
+        hasVisualization={hasVisualization}
+        isLoading={isBusy}
+        savedSessions={savedSessions}
+        selectedSavedSessionId={activeSavedSessionId}
+        onSelectedSavedSessionIdChange={setActiveSavedSessionId}
+        onSaveSession={handleSaveSession}
+        onLoadSession={handleLoadSession}
+        onDeleteSession={handleDeleteSession}
+        onCreateShareUrl={handleCreateShareUrl}
+        onExportSession={handleExportSession}
+        onImportSession={handleImportSession}
+      />
+      <ExecutionStatsPanel
+        totalSteps={trace?.totalSteps || 0}
+        result={result}
+        executionTime={executionTime}
+        memoHits={trace?.memoHits || 0}
+        totalCalls={trace?.totalCalls || 0}
+        maxDepth={trace?.maxDepth || 0}
+      />
+      <StateAnalysisPanel
+        trace={trace}
+        currentStep={currentStep}
+        enableMemoization={enableMemoization}
+      />
+      {selectedNode ? (
+        <NodeDetailsPanel node={selectedNode} />
+      ) : (
+        <div className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+          <Label>Node Details</Label>
+          <p className="text-muted-foreground text-sm">
+            Click any node in the graph to inspect its arguments and return
+            value.
+          </p>
+          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+            Select a node from the graph after running the visualization.
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
       <main
@@ -561,42 +781,20 @@ export function Visualizer() {
         </div>
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
           <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">
-            <div className="hidden items-center justify-start lg:flex">
-              <Link
-                href="/"
-                className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
-                aria-label="Back to home"
+            {isDesktopViewport ? (
+              editorColumnContent
+            ) : (
+              <MobilePanel
+                title="Code and Inputs"
+                description="Open the editor, template picker, and parameter inputs."
+                open={isEditorPanelOpen}
+                onOpenChange={setIsEditorPanelOpen}
               >
-                <Home className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Back to home</span>
-              </Link>
-            </div>
-            <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-              <TemplateSelector
-                selectedTemplate={selectedTemplate}
-                onTemplateSelect={handleTemplateSelect}
-              />
-
-              <CodeEditor
-                key={selectedTemplate}
-                code={code}
-                onCodeChange={setCode}
-                globalVariables={template.globalVariables}
-                parameters={template.parameters}
-                initialParameterValues={editorInputs.parameters}
-                initialGlobalValues={editorInputs.globals}
-                seedVersion={editorSeedVersion}
-                onEditorStateChange={handleEditorStateChange}
-                onExecute={handleExecute}
-                onClear={handleClear}
-                canClear={Boolean(trace)}
-                isLoading={isBusy}
-                error={error}
-                diagnostic={diagnostic}
-                isCustomMode={isCustomMode}
-                onCustomParametersChange={handleCustomParametersChange}
-              />
-            </div>
+                <div className="mt-4 flex flex-col gap-4">
+                  {editorColumnContent}
+                </div>
+              </MobilePanel>
+            )}
           </div>
 
           <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
@@ -665,58 +863,100 @@ export function Visualizer() {
           </div>
 
           <div className="order-3 lg:min-h-0 lg:pl-1">
-            <ScrollArea className="lg:h-full">
-              <div className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col">
-                <ControlPanel
-                  executionSpeed={executionSpeed}
-                  onSpeedChange={setExecutionSpeed}
-                  enableStepByStepAnimation={enableStepByStepAnimation}
-                  onStepByStepAnimationToggle={setEnableStepByStepAnimation}
-                  enableMemoization={enableMemoization}
-                  onMemoizationToggle={setEnableMemoization}
-                />
-                <WorkspacePanel
-                  editorState={editorInputs}
-                  hasVisualization={hasVisualization}
-                  isLoading={isBusy}
-                  savedSessions={savedSessions}
-                  selectedSavedSessionId={activeSavedSessionId}
-                  onSelectedSavedSessionIdChange={setActiveSavedSessionId}
-                  onSaveSession={handleSaveSession}
-                  onLoadSession={handleLoadSession}
-                  onDeleteSession={handleDeleteSession}
-                  onCreateShareUrl={handleCreateShareUrl}
-                  onExportSession={handleExportSession}
-                  onImportSession={handleImportSession}
-                />
-                <ExecutionStatsPanel
-                  totalSteps={trace?.totalSteps || 0}
-                  result={result}
-                  executionTime={executionTime}
-                  memoHits={trace?.memoHits || 0}
-                  totalCalls={trace?.totalCalls || 0}
-                  maxDepth={trace?.maxDepth || 0}
-                />
-                {selectedNode ? (
-                  <NodeDetailsPanel node={selectedNode} />
-                ) : (
-                  <div className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
-                    <Label>Node Details</Label>
-                    <p className="text-muted-foreground text-sm">
-                      Click any node in the graph to inspect its arguments and
-                      return value.
-                    </p>
-                    <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-                      Select a node from the graph after running the
-                      visualization.
-                    </div>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
+            {isDesktopViewport ? (
+              <ScrollArea className="lg:h-full">
+                {insightPanelsContent}
+              </ScrollArea>
+            ) : (
+              <MobilePanel
+                title="Controls and Insights"
+                description="Open playback controls, comparison mode, stats, and saved workspace tools."
+                open={isInsightsPanelOpen}
+                onOpenChange={setIsInsightsPanelOpen}
+              >
+                <div className="mt-4">{insightPanelsContent}</div>
+              </MobilePanel>
+            )}
           </div>
         </div>
       </main>
     </div>
+  )
+}
+
+function summarizeComparisonSnapshot(result: {
+  trace: import("@/lib/executor").ExecutionEvent[]
+  result: unknown
+  executionTime: number
+}, memoizationEnabled: boolean): ComparisonSnapshot {
+  const trace = buildExecutionTree(result.trace)
+
+  return {
+    memoizationEnabled,
+    totalCalls: trace.totalCalls,
+    totalSteps: trace.totalSteps,
+    maxDepth: trace.maxDepth,
+    memoHits: trace.memoHits,
+    executionTime: result.executionTime,
+    result: result.result,
+  }
+}
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = React.useState(false)
+
+  React.useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return
+    }
+
+    const mediaQuery = window.matchMedia(query)
+    const update = () => setMatches(mediaQuery.matches)
+    update()
+
+    mediaQuery.addEventListener("change", update)
+    return () => mediaQuery.removeEventListener("change", update)
+  }, [query])
+
+  return matches
+}
+
+function MobilePanel({
+  title,
+  description,
+  open,
+  onOpenChange,
+  children,
+}: {
+  title: string
+  description: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: React.ReactNode
+}) {
+  return (
+    <section className="border-border/70 bg-card/40 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+      <button
+        type="button"
+        className="flex w-full items-start justify-between gap-4 text-left"
+        onClick={() => onOpenChange(!open)}
+        aria-expanded={open}
+      >
+        <div className="space-y-1">
+          <div className="text-sm font-semibold">{title}</div>
+          <p className="text-muted-foreground text-xs">{description}</p>
+        </div>
+        <ChevronDown
+          className={cn(
+            "text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform",
+            open && "rotate-180"
+          )}
+        />
+      </button>
+      {open && children}
+    </section>
   )
 }

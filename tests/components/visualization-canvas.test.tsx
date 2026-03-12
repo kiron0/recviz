@@ -94,4 +94,40 @@ describe("VisualizationCanvas", () => {
     },
     10_000
   )
+
+  it("supports keyboard timeline shortcuts from the canvas viewport", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [3] },
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+      { type: "return", functionName: "factorial", returnValue: 6 },
+    ])
+    const onStepChange = vi.fn()
+
+    const { container } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={1}
+        onNodeClick={vi.fn()}
+        onStepChange={onStepChange}
+      />
+    )
+
+    const viewport = container.querySelector(
+      '[aria-keyshortcuts="ArrowLeft ArrowRight Home End"]'
+    ) as HTMLDivElement | null
+
+    expect(viewport).not.toBeNull()
+
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "ArrowLeft" })
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "ArrowRight" })
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "Home" })
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "End" })
+
+    expect(onStepChange).toHaveBeenNthCalledWith(1, 0)
+    expect(onStepChange).toHaveBeenNthCalledWith(2, 2)
+    expect(onStepChange).toHaveBeenNthCalledWith(3, 0)
+    expect(onStepChange).toHaveBeenNthCalledWith(4, trace.totalSteps - 1)
+  })
 })

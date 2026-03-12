@@ -21,6 +21,13 @@ describe("template metadata", () => {
     )
   })
 
+  it("includes the expanded P2 recursion templates", () => {
+    expect(RECURSION_TEMPLATES.mergeSort).toBeDefined()
+    expect(RECURSION_TEMPLATES.depthFirstTraversal).toBeDefined()
+    expect(RECURSION_TEMPLATES.editDistance).toBeDefined()
+    expect(RECURSION_TEMPLATES.binarySearch).toBeDefined()
+  })
+
   it("defines valid shape for every template", () => {
     for (const [key, template] of Object.entries(RECURSION_TEMPLATES)) {
       expect(template.name.length).toBeGreaterThan(0)

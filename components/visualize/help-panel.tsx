@@ -127,9 +127,10 @@ export function HelpPanel({ open, onOpenChange }: HelpProps) {
           <h3 className="mb-2 text-base font-semibold">Stats and Details</h3>
           <p className="text-muted-foreground">
             The right sidebar shows execution stats such as total calls, memo
-            hits, depth, execution time, and final result. Selecting a node
-            reveals its arguments, return value, depth, execution order, child
-            calls, and status.
+            hits, depth, execution time, and final result. The state analysis
+            panel shows the current call stack and memo table for the active
+            timeline step. Selecting a node reveals its arguments, return
+            value, depth, execution order, child calls, and status.
           </p>
         </section>
 
