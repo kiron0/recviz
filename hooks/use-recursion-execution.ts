@@ -28,6 +28,13 @@ interface ExecutionRunOptions {
 }
 
 export function useRecursionExecution(options: UseRecursionExecutionOptions) {
+  const {
+    code,
+    argumentTypes,
+    enableMemoization,
+    enableStepByStepAnimation,
+    maxSteps = DEFAULT_MAX_STEPS,
+  } = options
   const [trace, setTrace] = useState<ExecutionTrace | null>(null)
   const [executionId, setExecutionId] = useState(0)
   const [currentStep, setCurrentStep] = useState(0)
@@ -87,14 +94,14 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
       setCurrentStep(0)
 
       try {
-        const functionName = extractFunctionName(options.code)
+        const functionName = extractFunctionName(code)
         const result = await executeRecursiveFunction(
-          options.code,
+          code,
           functionName,
           args,
           globalVariables,
-          options.enableMemoization,
-          options.maxSteps || DEFAULT_MAX_STEPS
+          enableMemoization,
+          maxSteps
         )
 
         if (!result.success) {
@@ -122,7 +129,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
 
         const executionTrace = buildExecutionTree(result.trace)
         const shouldAnimate =
-          runOptions?.animate ?? options.enableStepByStepAnimation
+          runOptions?.animate ?? enableStepByStepAnimation
         setTrace(executionTrace)
         setExecutionId((prev) => prev + 1)
         setResult(result.result)
@@ -148,7 +155,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         setIsLoading(false)
       }
     },
-    [options]
+    [code, enableMemoization, enableStepByStepAnimation, maxSteps]
   )
 
   const executeWithArgs = useCallback(
@@ -158,8 +165,8 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
       runOptions?: ExecutionRunOptions
     ) => {
       try {
-        const functionName = extractFunctionName(options.code)
-        const args = parseArguments(rawArgs, options.argumentTypes)
+        const functionName = extractFunctionName(code)
+        const args = parseArguments(rawArgs, argumentTypes)
         const globalVariables = parseGlobalVariables(
           rawGlobalVariables,
           functionName
@@ -172,7 +179,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         setDiagnostic(createExecutionDiagnostic(message, "validation_error"))
       }
     },
-    [execute, options.argumentTypes, options.code]
+    [argumentTypes, code, execute]
   )
 
   const togglePlayPause = useCallback(() => {

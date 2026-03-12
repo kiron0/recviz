@@ -211,11 +211,16 @@ export function Visualizer() {
     enableMemoization,
     maxSteps: DEFAULT_MAX_STEPS,
   })
+  const executeWithArgsRef = React.useRef(executeWithArgs)
 
   const treeRoot = getTreeRoot()
   const hasVisualization = Boolean(trace && treeRoot)
   const isRestoringSession = restoreSource !== null
   const isBusy = isLoading || isRestoringSession
+
+  React.useEffect(() => {
+    executeWithArgsRef.current = executeWithArgs
+  }, [executeWithArgs])
 
   const buildDraft = React.useCallback(
     (inputs: EditorInputsState): VisualizationSessionDraftInput => ({
@@ -297,30 +302,22 @@ export function Visualizer() {
     const nextExecution = pendingWorkspaceExecution
     setPendingWorkspaceExecution(null)
 
-    let cancelled = false
-
     const runRestore = async () => {
       setSelectedNode(null)
 
       try {
-        await executeWithArgs(
+        await executeWithArgsRef.current(
           nextExecution.args,
           nextExecution.globals,
           { animate: nextExecution.animate }
         )
       } finally {
-        if (!cancelled) {
-          setRestoreSource(null)
-        }
+        setRestoreSource(null)
       }
     }
 
     void runRestore()
-
-    return () => {
-      cancelled = true
-    }
-  }, [executeWithArgs, pendingWorkspaceExecution])
+  }, [pendingWorkspaceExecution])
 
   React.useEffect(() => {
     try {

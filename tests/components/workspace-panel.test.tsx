@@ -223,7 +223,7 @@ describe("WorkspacePanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
 
-    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib 2")
+    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib-2")
   })
 
   it("increments the numeric suffix when similar workspace names already exist", () => {
@@ -233,7 +233,7 @@ describe("WorkspacePanel", () => {
       {
         ...props.savedSessions[0],
         id: "session-2",
-        name: "Saved fib 2",
+        name: "Saved fib-2",
       },
     ]
 
@@ -241,7 +241,7 @@ describe("WorkspacePanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
 
-    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib 3")
+    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib-3")
   })
 
   it("loads and deletes the selected workspace", async () => {

@@ -80,16 +80,19 @@ function getSuggestedWorkspaceName(
   preferredName: string
 ) {
   const fallbackName = preferredName.trim() || "recursion-run"
-  const suffixMatch = fallbackName.match(/^(.*?)(?:\s+(\d+))?$/)
+  const suffixMatch = fallbackName.match(/^(.*?)(?:\s*-(\d+)|\s+(\d+))?$/)
   const baseName = suffixMatch?.[1]?.trim() || fallbackName
-  const pattern = new RegExp(`^${escapeRegExp(baseName)}(?:\\s+(\\d+))?$`, "i")
+  const pattern = new RegExp(
+    `^${escapeRegExp(baseName)}(?:\\s*-(\\d+)|\\s+(\\d+))?$`,
+    "i"
+  )
   const usedSuffixes = new Set<number>()
 
   for (const session of savedSessions) {
     const match = session.name.trim().match(pattern)
     if (!match) continue
 
-    usedSuffixes.add(match[1] ? Number(match[1]) : 1)
+    usedSuffixes.add(match[1] || match[2] ? Number(match[1] ?? match[2]) : 1)
   }
 
   if (!usedSuffixes.has(1)) {
@@ -101,7 +104,7 @@ function getSuggestedWorkspaceName(
     nextSuffix += 1
   }
 
-  return `${baseName} ${nextSuffix}`
+  return `${baseName}-${nextSuffix}`
 }
 
 async function copyToClipboard(value: string) {
