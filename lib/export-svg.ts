@@ -1,6 +1,5 @@
+import { buildViewerGraph, getNodeTone } from "@/lib/recursion-visualizer"
 import type { ExecutionTrace } from "@/lib/tree-builder"
-import { buildViewerGraph } from "@/lib/recursion-visualizer"
-import { getNodeTone } from "@/lib/recursion-visualizer"
 
 import {
   getBezierPath,
@@ -8,7 +7,7 @@ import {
   getNodeDisplayValue,
   isNearlyStraightEdge,
   type NodeFontSize,
-} from "./helpers"
+} from "../components/visualize/canvas/helpers"
 
 export const SVG_EXPORT_THEME = {
   background: "#ffffff",
@@ -78,8 +77,16 @@ export function buildExportSvg({
       const resolved = edge.returnStep !== -1 && currentStep >= edge.returnStep
       const isCurrentCall = currentStep === edge.callStep
       const isCurrentReturn = currentStep === edge.returnStep
-      const callGeometry = getEdgeGeometry(parent.coord, child.coord, nodeRadius)
-      const returnGeometry = getEdgeGeometry(child.coord, parent.coord, nodeRadius)
+      const callGeometry = getEdgeGeometry(
+        parent.coord,
+        child.coord,
+        nodeRadius
+      )
+      const returnGeometry = getEdgeGeometry(
+        child.coord,
+        parent.coord,
+        nodeRadius
+      )
       const callPath = getBezierPath(
         callGeometry.startX,
         callGeometry.startY,
@@ -177,4 +184,3 @@ export function escapeXml(value: string) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;")
 }
-

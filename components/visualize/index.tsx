@@ -1,35 +1,35 @@
 "use client"
 
+import * as React from "react"
+import Link from "next/link"
 import { Config } from "@/config"
 import { Home, Loader2, RefreshCw } from "lucide-react"
-import Link from "next/link"
-import * as React from "react"
 
-import { Card, CardContent } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 import { DEFAULT_MAX_STEPS } from "@/lib/executor"
 import type { RecursionTemplateValue } from "@/lib/templates"
 import {
-          CUSTOM_BOILERPLATE_CODE,
-          CUSTOM_TEMPLATE_KEY,
-          RECURSION_TEMPLATES,
+  CUSTOM_BOILERPLATE_CODE,
+  CUSTOM_TEMPLATE_KEY,
+  RECURSION_TEMPLATES,
 } from "@/lib/templates"
 import type { RecursionNode } from "@/lib/tree-builder"
 import {
-          buildVisualizationSession,
-          decodeVisualizationSession,
-          encodeVisualizationSession,
-          getSavedVisualizationSessionsStorageKey,
-          parseSavedVisualizationSessions,
-          parseVisualizationSession,
-          removeSavedVisualizationSession,
-          upsertSavedVisualizationSession,
-          type SavedVisualizationSession,
-          type VisualizationSession,
-          type VisualizationSessionDraftInput,
+  buildVisualizationSession,
+  decodeVisualizationSession,
+  encodeVisualizationSession,
+  getSavedVisualizationSessionsStorageKey,
+  parseSavedVisualizationSessions,
+  parseVisualizationSession,
+  removeSavedVisualizationSession,
+  upsertSavedVisualizationSession,
+  type SavedVisualizationSession,
+  type VisualizationSession,
+  type VisualizationSessionDraftInput,
 } from "@/lib/visualization-session"
+import { useRecursionExecution } from "@/hooks/use-recursion-execution"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
@@ -414,9 +414,7 @@ export function Visualizer() {
     setSelectedTemplate(templateName)
     setEditorInputs(nextInputs)
     setEditorSeedVersion((value) => value + 1)
-    setSelectedNode(null)
     setActiveSavedSessionId(null)
-    clearExecution()
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
@@ -638,7 +636,7 @@ export function Visualizer() {
                   ) : (
                     <div className="flex h-full items-center justify-center px-6 text-center">
                       <div className="bg-card max-w-xl space-y-4 rounded-2xl border px-6 py-8 shadow-lg backdrop-blur">
-                        <div className="bg-card mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm">
+                        <div className="bg-muted mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm backdrop-blur">
                           <RefreshCw className="size-10" />
                         </div>
                         <div className="space-y-2">

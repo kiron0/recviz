@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import * as React from "react"
 import { HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
@@ -35,7 +35,7 @@ export function ControlPanel({
   enableMemoization,
   onMemoizationToggle,
 }: ControlPanelProps) {
-  const [showHelp, setShowHelp] = useState(false)
+  const [showHelp, setShowHelp] = React.useState(false)
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
   const optionsHeadingId = "recviz-options-heading"
@@ -56,91 +56,69 @@ export function ControlPanel({
         </div>
 
         <div className="border-border/60 bg-muted/30 space-y-2 rounded-lg border p-3">
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="step-animation" className="text-sm font-medium">
-              Enable step-by-step animation
-            </Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Switch
-                    id="step-animation"
-                    checked={enableStepByStepAnimation}
-                    onCheckedChange={onStepByStepAnimationToggle}
-                    aria-label="Toggle step-by-step animation"
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="left" sideOffset={8}>
-                Plays the execution trace one step at a time.
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="memoization" className="text-sm font-medium">
-              Enable memoization
-            </Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Switch
-                    id="memoization"
-                    checked={enableMemoization}
-                    onCheckedChange={onMemoizationToggle}
-                    aria-label="Toggle memoization"
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="left" sideOffset={8}>
-                Caches repeated calls to skip recomputation.
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label className="text-sm font-medium">Theme</Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  onClick={() => setTheme(isDark ? "light" : "dark")}
-                  aria-label={
-                    isDark ? "Switch to light theme" : "Switch to dark theme"
-                  }
-                >
-                  {isDark ? (
-                    <Moon className="h-4 w-4" />
-                  ) : (
-                    <Sun className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left" sideOffset={8}>
-                Switch between light and dark mode.
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label className="text-sm font-medium">Help</Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={() => setShowHelp(true)}
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  aria-label="Open help"
-                >
-                  <HelpIcon className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left" sideOffset={8}>
-                Opens quick instructions and examples.
-              </TooltipContent>
-            </Tooltip>
-          </div>
+          <ControlPanelRow
+            label="Enable step-by-step animation"
+            htmlFor="step-animation"
+          >
+            <TooltipControl tooltip="Plays the execution trace one step at a time.">
+              <span className="inline-flex">
+                <Switch
+                  id="step-animation"
+                  checked={enableStepByStepAnimation}
+                  onCheckedChange={onStepByStepAnimationToggle}
+                  aria-label="Toggle step-by-step animation"
+                />
+              </span>
+            </TooltipControl>
+          </ControlPanelRow>
+          <ControlPanelRow
+            label="Enable memoization"
+            htmlFor="memoization"
+          >
+            <TooltipControl tooltip="Caches repeated calls to skip recomputation.">
+              <span className="inline-flex">
+                <Switch
+                  id="memoization"
+                  checked={enableMemoization}
+                  onCheckedChange={onMemoizationToggle}
+                  aria-label="Toggle memoization"
+                />
+              </span>
+            </TooltipControl>
+          </ControlPanelRow>
+          <ControlPanelRow label="Theme">
+            <TooltipControl tooltip="Switch between light and dark mode.">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => setTheme(isDark ? "light" : "dark")}
+                aria-label={
+                  isDark ? "Switch to light theme" : "Switch to dark theme"
+                }
+              >
+                {isDark ? (
+                  <Moon className="h-4 w-4" />
+                ) : (
+                  <Sun className="h-4 w-4" />
+                )}
+              </Button>
+            </TooltipControl>
+          </ControlPanelRow>
+          <ControlPanelRow label="Help">
+            <TooltipControl tooltip="Opens quick instructions and examples.">
+              <Button
+                onClick={() => setShowHelp(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Open help"
+              >
+                <HelpIcon className="h-4 w-4" />
+              </Button>
+            </TooltipControl>
+          </ControlPanelRow>
         </div>
 
         <div className="space-y-3">
@@ -174,5 +152,41 @@ export function ControlPanel({
       </section>
       <HelpPanel open={showHelp} onOpenChange={setShowHelp} />
     </>
+  )
+}
+
+function ControlPanelRow({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string
+  htmlFor?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <Label htmlFor={htmlFor} className="text-sm font-medium">
+        {label}
+      </Label>
+      {children}
+    </div>
+  )
+}
+
+function TooltipControl({
+  tooltip,
+  children,
+}: {
+  tooltip: string
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="left" sideOffset={8}>
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
   )
 }

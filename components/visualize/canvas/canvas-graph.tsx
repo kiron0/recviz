@@ -1,0 +1,402 @@
+import * as React from "react"
+
+import {
+  formatNodeValue,
+  getNodeTone,
+  type ViewerGraphData,
+} from "@/lib/recursion-visualizer"
+import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import { cn } from "@/lib/utils"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
+import {
+  getBezierPath,
+  getEdgeGeometry,
+  getNodeAriaLabel,
+  getNodeDisplayValue,
+  isNearlyStraightEdge,
+  type NodeFontSize,
+} from "./helpers"
+
+export interface CanvasGraphTheme {
+  primaryText: string
+  callEdge: string
+  returnEdge: string
+  activeEdge: string
+  nodeBackground: string
+  currentNodeBackground: string
+  memoizedBorder: string
+  baseBorder: string
+  recursiveBorder: string
+  nodeShadow: string
+  activeNodeShadow: string
+}
+
+interface CanvasGraphProps {
+  graph: ViewerGraphData
+  trace: ExecutionTrace
+  currentStep: number
+  visibleNodeIds: Set<string>
+  nodeRadius: number
+  nodeDiameter: number
+  nodeBorderWidth: number
+  edgeLabelSize: number
+  nodeFontSize: NodeFontSize
+  canvasTheme: CanvasGraphTheme
+  onNodeClick: (node: RecursionNode) => void
+}
+
+export function CanvasGraph({
+  graph,
+  trace,
+  currentStep,
+  visibleNodeIds,
+  nodeRadius,
+  nodeDiameter,
+  nodeBorderWidth,
+  edgeLabelSize,
+  nodeFontSize,
+  canvasTheme,
+  onNodeClick,
+}: CanvasGraphProps) {
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-visible"
+        width={graph.bottomRight[0]}
+        height={graph.bottomRight[1]}
+        viewBox={`0 0 ${graph.bottomRight[0]} ${graph.bottomRight[1]}`}
+        fill="none"
+      >
+        <defs>
+          <marker
+            id="tree-arrow"
+            markerWidth="10"
+            markerHeight="10"
+            refX="8"
+            refY="5"
+            orient="auto"
+            markerUnits="strokeWidth"
+          >
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+          </marker>
+          <marker
+            id="tree-arrow-active"
+            markerWidth="10"
+            markerHeight="10"
+            refX="8"
+            refY="5"
+            orient="auto"
+            markerUnits="strokeWidth"
+          >
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="rgb(14 165 233)" />
+          </marker>
+          <filter id="edge-glow">
+            <feGaussianBlur stdDeviation="2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {graph.edges.map((edge) => {
+          if (currentStep < edge.callStep) return null
+
+          const child = graph.nodes[edge.fromId]
+          const parent = graph.nodes[edge.toId]
+          if (
+            !child ||
+            !parent ||
+            !visibleNodeIds.has(edge.fromId) ||
+            !visibleNodeIds.has(edge.toId)
+          ) {
+            return null
+          }
+
+          const resolved =
+            edge.returnStep !== -1 && currentStep >= edge.returnStep
+          const isCurrentCall = currentStep === edge.callStep
+          const isCurrentReturn = currentStep === edge.returnStep
+          const callGeometry = getEdgeGeometry(
+            parent.coord,
+            child.coord,
+            nodeRadius
+          )
+          const returnGeometry = getEdgeGeometry(
+            child.coord,
+            parent.coord,
+            nodeRadius
+          )
+          const callPath = getBezierPath(
+            callGeometry.startX,
+            callGeometry.startY,
+            callGeometry.endX,
+            callGeometry.endY
+          )
+          const returnPath = getBezierPath(
+            returnGeometry.startX,
+            returnGeometry.startY,
+            returnGeometry.endX,
+            returnGeometry.endY
+          )
+          const isStraightEdge = isNearlyStraightEdge(
+            parent.coord,
+            child.coord,
+            nodeRadius
+          )
+          const baseEdgeStrokeWidth = isStraightEdge ? 3 : 2
+          const activeEdgeStrokeWidth = isStraightEdge ? 4 : 3
+
+          return (
+            <React.Fragment key={edge.id}>
+              {!resolved && (
+                <g>
+                  <path
+                    d={callPath}
+                    stroke={
+                      isCurrentCall
+                        ? canvasTheme.activeEdge
+                        : canvasTheme.callEdge
+                    }
+                    strokeWidth={
+                      isCurrentCall
+                        ? activeEdgeStrokeWidth
+                        : baseEdgeStrokeWidth
+                    }
+                    strokeLinecap="round"
+                    fill="none"
+                    markerEnd={
+                      isCurrentCall
+                        ? "url(#tree-arrow-active)"
+                        : "url(#tree-arrow)"
+                    }
+                    style={{
+                      color: isCurrentCall
+                        ? canvasTheme.activeEdge
+                        : canvasTheme.callEdge,
+                    }}
+                  />
+                  {isCurrentCall && (
+                    <path
+                      d={callPath}
+                      stroke="rgb(14 165 233)"
+                      strokeWidth={activeEdgeStrokeWidth}
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray="10 8"
+                      className="recviz-edge-flow"
+                      filter="url(#edge-glow)"
+                    />
+                  )}
+                </g>
+              )}
+
+              {resolved && (
+                <g>
+                  <path
+                    d={returnPath}
+                    stroke={
+                      isCurrentReturn
+                        ? canvasTheme.activeEdge
+                        : canvasTheme.returnEdge
+                    }
+                    strokeWidth={
+                      isCurrentReturn
+                        ? activeEdgeStrokeWidth
+                        : baseEdgeStrokeWidth
+                    }
+                    strokeLinecap="round"
+                    fill="none"
+                    markerEnd={
+                      isCurrentReturn
+                        ? "url(#tree-arrow-active)"
+                        : "url(#tree-arrow)"
+                    }
+                    style={{
+                      color: isCurrentReturn
+                        ? canvasTheme.activeEdge
+                        : canvasTheme.returnEdge,
+                    }}
+                  />
+                  {isCurrentReturn && (
+                    <path
+                      d={returnPath}
+                      stroke="rgb(14 165 233)"
+                      strokeWidth={activeEdgeStrokeWidth}
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray="10 8"
+                      className="recviz-edge-flow"
+                      filter="url(#edge-glow)"
+                    />
+                  )}
+                  {edge.label && (
+                    <g>
+                      <rect
+                        x={returnGeometry.labelX - edgeLabelSize * 1.2}
+                        y={returnGeometry.labelY - edgeLabelSize * 0.75}
+                        width={edgeLabelSize * 2.4}
+                        height={edgeLabelSize * 1.4}
+                        rx={edgeLabelSize * 0.35}
+                        fill="color-mix(in oklab, var(--card) 90%, transparent)"
+                        stroke="color-mix(in oklab, var(--border) 60%, transparent)"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={returnGeometry.labelX}
+                        y={returnGeometry.labelY + edgeLabelSize * 0.05}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        className="fill-current font-semibold"
+                        style={{
+                          fontSize: `${edgeLabelSize * 1.5}px`,
+                          fill: isCurrentReturn
+                            ? canvasTheme.activeEdge
+                            : canvasTheme.returnEdge,
+                        }}
+                      >
+                        {edge.label}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )}
+            </React.Fragment>
+          )
+        })}
+      </svg>
+
+      <TooltipProvider>
+        {trace.nodes.map((node) => {
+          const graphNode = graph.nodes[node.id]
+          if (!graphNode || !visibleNodeIds.has(node.id)) return null
+
+          const tone = getNodeTone(node)
+          const isCurrent = graphNode.times.includes(currentStep)
+          const displayValue = getNodeDisplayValue(node, graphNode.argsLabel)
+          const displayLength = displayValue.length
+          const toneLabel =
+            tone === "memoized"
+              ? "Memoized"
+              : tone === "base"
+                ? "Base case"
+                : "Recursive call"
+
+          const borderColor =
+            tone === "memoized"
+              ? canvasTheme.memoizedBorder
+              : tone === "base"
+                ? canvasTheme.baseBorder
+                : canvasTheme.recursiveBorder
+
+          return (
+            <Tooltip key={node.id}>
+              <TooltipTrigger asChild>
+                <button
+                  data-node-button="true"
+                  type="button"
+                  onClick={() => onNodeClick(node)}
+                  aria-label={getNodeAriaLabel(node, toneLabel, isCurrent)}
+                  className={cn(
+                    "absolute flex items-center justify-center rounded-full transition-all duration-200",
+                    isCurrent
+                      ? "recviz-node-active z-10 scale-[1.06]"
+                      : "hover:scale-[1.04]"
+                  )}
+                  style={{
+                    left: graphNode.coord[0] - nodeRadius,
+                    top: graphNode.coord[1] - nodeRadius,
+                    width: nodeDiameter,
+                    height: nodeDiameter,
+                    borderWidth: nodeBorderWidth,
+                    color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
+                    backgroundColor: isCurrent
+                      ? canvasTheme.currentNodeBackground
+                      : canvasTheme.nodeBackground,
+                    borderColor,
+                    boxShadow: isCurrent
+                      ? canvasTheme.activeNodeShadow.replace(
+                          "VAR_RING",
+                          `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
+                        )
+                      : `0 4px 12px color-mix(in oklab, ${borderColor} 20%, transparent), ${canvasTheme.nodeShadow}`,
+                  }}
+                >
+                  <span
+                    className="leading-none font-semibold"
+                    style={{
+                      fontSize:
+                        displayLength <= 2
+                          ? `${nodeFontSize.large}px`
+                          : displayLength === 3
+                            ? `${nodeFontSize.medium}px`
+                            : `${nodeFontSize.small}px`,
+                    }}
+                  >
+                    {displayValue}
+                  </span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="top"
+                className="bg-background dark:bg-foreground dark:text-background text-foreground border shadow-lg"
+                arrowClassName="bg-background dark:bg-foreground dark:fill-foreground fill-background"
+              >
+                <div className="space-y-2.5 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold">{node.functionName}</span>
+                    <span
+                      className={cn(
+                        "rounded border px-1.5 py-0.5 text-[10px] font-medium",
+                        tone === "memoized" &&
+                          "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
+                        tone === "base" &&
+                          "bg-secondary text-secondary-foreground",
+                        tone === "recursive" &&
+                          "bg-muted/25 border-muted-foreground/25"
+                      )}
+                    >
+                      {toneLabel}
+                    </span>
+                  </div>
+                  <div className="space-y-1 text-xs">
+                    <div>
+                      Arguments:{" "}
+                      <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+                        {formatNodeValue(node.arguments)}
+                      </code>
+                    </div>
+                    <div>
+                      Return:{" "}
+                      <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+                        {node.returnValue !== null &&
+                        node.returnValue !== undefined
+                          ? formatNodeValue(node.returnValue)
+                          : "pending"}
+                      </code>
+                    </div>
+                  </div>
+                  <div className="border-border/60 grid grid-cols-2 gap-1.5 border-t pt-2 text-[10px]">
+                    <p>Depth</p>
+                    <p className="font-medium">{node.depth}</p>
+                    <p>Execution</p>
+                    <div className="font-medium">{node.executionOrder + 1}</div>
+                    <p>Child calls</p>
+                    <p className="font-medium">{node.children.length}</p>
+                  </div>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          )
+        })}
+      </TooltipProvider>
+    </>
+  )
+}

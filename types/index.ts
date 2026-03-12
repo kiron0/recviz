@@ -1,3 +1,4 @@
+import { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 import type { LucideIcon } from "lucide-react"
 
 export interface GraphNode {
@@ -165,3 +166,10 @@ export type HomeToolbarPreviewMode = {
   active: boolean
 }
 
+export interface VisualizationCanvasProps {
+  executionId: number
+  trace: ExecutionTrace
+  currentStep: number
+  onNodeClick: (node: RecursionNode) => void
+  onStepChange: (step: number) => void
+}

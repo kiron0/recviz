@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useCallback } from "react"
+import * as React from "react"
 import dynamic from "next/dynamic"
 import { zodResolver } from "@hookform/resolvers/zod"
 import type { Monaco } from "@monaco-editor/react"
@@ -43,7 +43,7 @@ import {
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
   loading: () => (
-    <div className="border-border/40 text-muted-foreground flex h-48 items-center justify-center rounded-lg border bg-background text-sm">
+    <div className="border-border/40 text-muted-foreground bg-background flex h-48 items-center justify-center rounded-lg border text-sm">
       Loading editor…
     </div>
   ),
@@ -208,9 +208,7 @@ function buildEditorSchema(
           code: "custom",
           path: ["globals"],
           message:
-            error instanceof Error
-              ? error.message
-              : "Invalid global variables",
+            error instanceof Error ? error.message : "Invalid global variables",
         })
       }
     })
@@ -311,13 +309,13 @@ export function CodeEditor({
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme()
 
-  const schema = useMemo(() => {
+  const schema = React.useMemo(() => {
     const snapshot = parameters.map((parameter) => parameter.type)
     return buildEditorSchema(() => snapshot, isCustomMode)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCustomMode])
 
-  const seededParameters = useMemo(
+  const seededParameters = React.useMemo(
     () =>
       initialParameterValues && initialParameterValues.length > 0
         ? initialParameterValues
@@ -328,7 +326,7 @@ export function CodeEditor({
     [initialParameterValues, parameters]
   )
 
-  const seededGlobals = useMemo(() => {
+  const seededGlobals = React.useMemo(() => {
     if (initialGlobalValues && initialGlobalValues.length > 0) {
       return initialGlobalValues
     }
@@ -366,7 +364,7 @@ export function CodeEditor({
 
   const monacoTheme = resolvedTheme === "light" ? "recviz-light" : "recviz-dark"
 
-  const handleEditorMount = useCallback(
+  const handleEditorMount = React.useCallback(
     (_editor: editor.IStandaloneCodeEditor, monaco: Monaco) => {
       defineRecvizTheme(monaco)
       monaco.editor.setTheme(monacoTheme)
@@ -374,11 +372,11 @@ export function CodeEditor({
     [monacoTheme]
   )
 
-  useEffect(() => {
+  React.useEffect(() => {
     form.setValue("code", code, { shouldValidate: true, shouldDirty: false })
   }, [code, form])
 
-  useEffect(() => {
+  React.useEffect(() => {
     form.reset({
       code,
       parameters: seededParameters,
@@ -390,7 +388,7 @@ export function CodeEditor({
   const codeWatch = useWatch({ control: form.control, name: "code" })
   const globalsWatch = useWatch({ control: form.control, name: "globals" })
 
-  useEffect(() => {
+  React.useEffect(() => {
     const timeout = setTimeout(() => {
       void form.trigger("code")
 
@@ -399,20 +397,26 @@ export function CodeEditor({
       const detectedNames = extractParamNames(codeWatch)
       const currentParams = form.getValues("parameters")
 
-      const mergedParams: RecursionTemplateValue[] = detectedNames.map((name) => {
-        const existing = parameters.find((parameter) => parameter.name === name)
+      const mergedParams: RecursionTemplateValue[] = detectedNames.map(
+        (name) => {
+          const existing = parameters.find(
+            (parameter) => parameter.name === name
+          )
 
-        return (
-          existing ?? {
-            name,
-            type: "number" as RecursionTemplateValueType,
-            defaultValue: "",
-          }
-        )
-      })
+          return (
+            existing ?? {
+              name,
+              type: "number" as RecursionTemplateValueType,
+              defaultValue: "",
+            }
+          )
+        }
+      )
 
       const mergedRows = detectedNames.map((name) => {
-        const current = currentParams.find((parameter) => parameter.name === name)
+        const current = currentParams.find(
+          (parameter) => parameter.name === name
+        )
         return { name, value: current?.value ?? "" }
       })
 
@@ -438,7 +442,7 @@ export function CodeEditor({
     parametersArray,
   ])
 
-  useEffect(() => {
+  React.useEffect(() => {
     onEditorStateChange?.({
       parameters: seededParameters,
       globals: seededGlobals,
@@ -446,7 +450,7 @@ export function CodeEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedVersion, onEditorStateChange])
 
-  useEffect(() => {
+  React.useEffect(() => {
     const subscription = form.watch((value) => {
       onEditorStateChange?.({
         parameters:
@@ -461,7 +465,7 @@ export function CodeEditor({
     return () => subscription.unsubscribe()
   }, [form, onEditorStateChange])
 
-  useEffect(() => {
+  React.useEffect(() => {
     const timeout = setTimeout(() => {
       void form.trigger("globals")
     }, 150)
@@ -508,20 +512,16 @@ export function CodeEditor({
     if (!onCustomParametersChange) return
 
     const updatedParams = parameters.map((parameter, parameterIndex) =>
-      parameterIndex === index
-        ? { ...parameter, type: newType }
-        : parameter
+      parameterIndex === index ? { ...parameter, type: newType } : parameter
     )
     onCustomParametersChange(updatedParams)
   }
 
   const formParams = parametersArray.fields
-  const activeDiagnostic:
-    | Pick<
-        ExecutionDiagnostic,
-        "title" | "message" | "suggestions" | "details"
-      >
-    | null = diagnostic
+  const activeDiagnostic: Pick<
+    ExecutionDiagnostic,
+    "title" | "message" | "suggestions" | "details"
+  > | null = diagnostic
     ? diagnostic
     : error
       ? {

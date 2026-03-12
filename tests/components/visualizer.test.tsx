@@ -292,7 +292,7 @@ describe("Visualizer", () => {
   })
 
   it(
-    "clears the selected node when the template changes or execution is cleared",
+    "keeps the current visualization when the template changes and only clears it on explicit reset",
     async () => {
       const user = userEvent.setup()
 
@@ -302,16 +302,9 @@ describe("Visualizer", () => {
       expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
 
       await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
-      expect(
-        screen.queryByText("Selected Node: fibonacci")
-      ).not.toBeInTheDocument()
-      expect(
-        screen.getByText(
-          /Select a node from the graph after running the visualization/i
-        )
-      ).toBeInTheDocument()
+      expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
+      expect(componentMocks.state.clearExecution).not.toHaveBeenCalled()
 
-      await user.click(screen.getByRole("button", { name: "Pick Node" }))
       await user.click(screen.getByRole("button", { name: "Clear Execution" }))
 
       expect(componentMocks.state.clearExecution).toHaveBeenCalled()

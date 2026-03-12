@@ -1,6 +1,6 @@
 "use client"
 
-import { ReactNode } from "react"
+import * as React from "react"
 import { LoaderCircle, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -21,8 +21,8 @@ interface AlertDialogHelperProps {
   classNameContent?: string
   title?: string
   description?: string
-  trigger?: ReactNode
-  children?: ReactNode
+  trigger?: React.ReactNode
+  children?: React.ReactNode
   func?: () => void
   isConfirmHidden?: boolean
   isDescriptionHidden?: boolean
