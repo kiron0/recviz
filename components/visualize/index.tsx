@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import * as React from "react"
 import Image from "next/image"
-import { Loader2 } from "lucide-react"
+import Link from "next/link"
+import { Home, Loader2 } from "lucide-react"
 
 import { DEFAULT_MAX_STEPS } from "@/lib/executor"
 import type { RecursionTemplateValue } from "@/lib/templates"
@@ -22,6 +23,7 @@ import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
+import { Config } from "@/config"
 
 const LS_CUSTOM_CODE = "recviz_custom_code"
 const LS_CUSTOM_PARAMS = "recviz_custom_params"
@@ -45,14 +47,16 @@ function loadCustomParams(): RecursionTemplateValue[] {
 }
 
 export function Visualizer() {
-  const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
-  const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code)
+  const [selectedTemplate, setSelectedTemplate] = React.useState("fibonacci")
+  const [code, setCode] = React.useState(RECURSION_TEMPLATES.fibonacci.code)
   const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
-    useState(true)
-  const [enableMemoization, setEnableMemoization] = useState(false)
-  const [selectedNode, setSelectedNode] = useState<RecursionNode | null>(null)
+    React.useState(true)
+  const [enableMemoization, setEnableMemoization] = React.useState(false)
+  const [selectedNode, setSelectedNode] =
+    React.useState<RecursionNode | null>(null)
 
-  const [customParams, setCustomParams] = useState<RecursionTemplateValue[]>([])
+  const [customParams, setCustomParams] =
+    React.useState<RecursionTemplateValue[]>([])
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
 
@@ -60,14 +64,14 @@ export function Visualizer() {
     ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
     : RECURSION_TEMPLATES[selectedTemplate]
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (!isCustomMode) return
     try {
       localStorage.setItem(LS_CUSTOM_CODE, code)
     } catch {}
   }, [isCustomMode, code])
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (!isCustomMode) return
     try {
       localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
@@ -134,9 +138,31 @@ export function Visualizer() {
         id="main-content"
         className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5"
       >
-        <h1 className="sr-only">RecViz recursion visualizer</h1>
+        <h1 className="sr-only">
+          RecViz recursion visualizer — {Config.description}
+        </h1>
+        <div className="mb-3 flex items-center justify-start gap-2 sm:mb-4 lg:hidden">
+          <Link
+            href="/"
+            className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
+            aria-label="Back to home"
+          >
+            <Home className="h-3.5 w-3.5" />
+            <span>Back to home</span>
+          </Link>
+        </div>
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
           <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">
+            <div className="hidden items-center justify-start lg:flex">
+              <Link
+                href="/"
+                className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
+                aria-label="Back to home"
+              >
+                <Home className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Back to home</span>
+              </Link>
+            </div>
             <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
               <TemplateSelector
                 selectedTemplate={selectedTemplate}
@@ -187,12 +213,12 @@ export function Visualizer() {
                       onStepChange={setCurrentStep}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.16),transparent_24%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] px-6 text-center text-slate-600 dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.18),transparent_24%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] dark:text-white/70">
+                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] px-6 text-center text-slate-600 dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] dark:text-white/70">
                       <div className="max-w-xl space-y-4 rounded-2xl border border-slate-200/80 bg-white/70 px-6 py-8 shadow-lg backdrop-blur dark:border-white/10 dark:bg-white/3">
                         <div className="mx-auto flex size-18 items-center justify-center rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/5">
                           <Image
                             src="/icon.svg"
-                            alt="RecViz icon"
+                            alt={`${Config.title} icon`}
                             width={512}
                             height={512}
                             className="size-12"
@@ -200,12 +226,10 @@ export function Visualizer() {
                         </div>
                         <div className="space-y-2">
                           <div className="text-lg font-semibold text-slate-900 dark:text-white">
-                            RecViz
+                            {Config.title}
                           </div>
                           <p className="text-sm text-slate-500 dark:text-white/60">
-                            Interactive tool to visualize and understand
-                            recursive function execution with step-by-step
-                            animation and memoization support.
+                            {Config.description}
                           </p>
                         </div>
                         <p className="text-xs font-semibold tracking-[0.2em]">
