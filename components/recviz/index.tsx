@@ -64,16 +64,14 @@ export function RecursionVisualizer() {
     if (!isCustomMode) return
     try {
       localStorage.setItem(LS_CUSTOM_CODE, code)
-    } catch {
-    }
+    } catch {}
   }, [isCustomMode, code])
 
   useEffect(() => {
     if (!isCustomMode) return
     try {
       localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
-    } catch {
-    }
+    } catch {}
   }, [isCustomMode, customParams])
 
   const {

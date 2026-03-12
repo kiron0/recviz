@@ -3,8 +3,8 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import { NodeDetailsPanel } from "@/components/recursion-visualizer/node-details-panel"
 import type { RecursionNode } from "@/lib/tree-builder"
+import { NodeDetailsPanel } from "@/components/recviz/node-details-panel"
 
 function createNode(overrides: Partial<RecursionNode> = {}): RecursionNode {
   return {

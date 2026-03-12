@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { TemplateSelector } from "@/components/recursion-visualizer/template-selector"
+import { TemplateSelector } from "@/components/recviz/template-selector"
 
 describe("TemplateSelector", () => {
   it("renders the template combobox with custom and built-in options", async () => {

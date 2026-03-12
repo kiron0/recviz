@@ -4,8 +4,7 @@ import { formatRecursiveCode } from "@/lib/format-code"
 
 describe("formatRecursiveCode", () => {
   it("formats one-line recursive code into readable blocks", () => {
-    const input =
-      "function fact(n){if(n<=1){return 1;}return n*fact(n-1);}"
+    const input = "function fact(n){if(n<=1){return 1;}return n*fact(n-1);}"
     const formatted = formatRecursiveCode(input)
 
     expect(formatted).toContain("function fact(n){")

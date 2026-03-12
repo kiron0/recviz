@@ -1,8 +1,13 @@
 import { readFile } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
-
 import { expect, test, type Page } from "playwright/test"
-import { expectDarkClass, primeTheme, runFibonacci, waitForEditor } from "./helpers"
+
+import {
+  expectDarkClass,
+  primeTheme,
+  runFibonacci,
+  waitForEditor,
+} from "./helpers"
 
 async function downloadSvg(page: Page, outputPath: string) {
   const downloadPromise = page.waitForEvent("download", { timeout: 30_000 })
@@ -42,7 +47,9 @@ test.describe("SVG download", () => {
       const outputPath = testInfo.outputPath(`recviz-${appTheme}.svg`)
       const svgText = await downloadSvg(page, outputPath)
 
-      expect((svgText.match(/data-recviz-node="true"/g) ?? []).length).toBeGreaterThan(0)
+      expect(
+        (svgText.match(/data-recviz-node="true"/g) ?? []).length
+      ).toBeGreaterThan(0)
       await expectLightThemeSvg(svgText)
 
       const svgPage = await context.newPage()
@@ -54,7 +61,8 @@ test.describe("SVG download", () => {
         background: document
           .querySelector("[data-recviz-background='true']")
           ?.getAttribute("fill"),
-        nodeCount: document.querySelectorAll("[data-recviz-node='true']").length,
+        nodeCount: document.querySelectorAll("[data-recviz-node='true']")
+          .length,
         textCount: document.querySelectorAll("text").length,
       }))
 

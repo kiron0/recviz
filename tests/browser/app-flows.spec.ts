@@ -32,15 +32,25 @@ test.describe("RecViz browser flows", () => {
     ).toBeVisible()
     await expect(getTimelineStatus(page)).toContainText(/returns|calls/)
 
-    const currentStatus = (await getTimelineStatus(page).textContent())?.trim() ?? ""
-    await page.getByRole("button", { name: /go to previous step/i }).first().click()
+    const currentStatus =
+      (await getTimelineStatus(page).textContent())?.trim() ?? ""
+    await page
+      .getByRole("button", { name: /go to previous step/i })
+      .first()
+      .click()
     await expect(getTimelineStatus(page)).not.toHaveText(currentStatus)
 
     const graphNode = page.locator('[data-node-button="true"]').first()
     await graphNode.click()
 
-    await expect(page.getByText("Inspect the selected function call in the recursion graph.")).toBeVisible()
-    await expect(page.getByText(/Recursive call|Base case|Memoized/)).toBeVisible()
+    await expect(
+      page.getByText(
+        "Inspect the selected function call in the recursion graph."
+      )
+    ).toBeVisible()
+    await expect(
+      page.getByText(/Recursive call|Base case|Memoized/)
+    ).toBeVisible()
     await expect(page.getByText("Return Value")).toBeVisible()
   })
 
@@ -69,7 +79,9 @@ test.describe("RecViz browser flows", () => {
     await executeCurrentCode(page)
     await waitForVisualization(page)
 
-    await expect(page.getByRole("region", { name: /execution stats/i })).toBeVisible()
+    await expect(
+      page.getByRole("region", { name: /execution stats/i })
+    ).toBeVisible()
     await expect(page.getByText("120")).toBeVisible()
     await expect(page.getByText("Memo Hits")).toBeVisible()
   })

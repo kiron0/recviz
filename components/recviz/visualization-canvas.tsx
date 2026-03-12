@@ -420,75 +420,119 @@ function VisualizationCanvasView({
             />
           </div>
           <div className="grid grid-cols-4 gap-2 sm:hidden">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(0)}
-              disabled={currentStep <= 0}
-              aria-label="Go to first step"
-            >
-              <ChevronsLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(Math.max(0, currentStep - 1))}
-              disabled={currentStep <= 0}
-              aria-label="Go to previous step"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
-              disabled={currentStep >= maxTime}
-              aria-label="Go to next step"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(maxTime)}
-              disabled={currentStep >= maxTime}
-              aria-label="Go to last step"
-            >
-              <ChevronsRight className="size-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(0)}
+                  disabled={currentStep <= 0}
+                  aria-label="Go to first step"
+                >
+                  <ChevronsLeft className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={8}>
+                First step
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(Math.max(0, currentStep - 1))}
+                  disabled={currentStep <= 0}
+                  aria-label="Go to previous step"
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={8}>
+                Previous step
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
+                  onClick={() =>
+                    onStepChange(Math.min(maxTime, currentStep + 1))
+                  }
+                  disabled={currentStep >= maxTime}
+                  aria-label="Go to next step"
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={8}>
+                Next step
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("h-9 w-full", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(maxTime)}
+                  disabled={currentStep >= maxTime}
+                  aria-label="Go to last step"
+                >
+                  <ChevronsRight className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={8}>
+                Last step
+              </TooltipContent>
+            </Tooltip>
           </div>
 
           <div className="hidden items-center gap-2 sm:flex">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("size-8", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(0)}
-              disabled={currentStep <= 0}
-              aria-label="Go to first step"
-            >
-              <ChevronsLeft className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("size-8", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(Math.max(0, currentStep - 1))}
-              disabled={currentStep <= 0}
-              aria-label="Go to previous step"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-8", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(0)}
+                  disabled={currentStep <= 0}
+                  aria-label="Go to first step"
+                >
+                  <ChevronsLeft className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                First step
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-8", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(Math.max(0, currentStep - 1))}
+                  disabled={currentStep <= 0}
+                  aria-label="Go to previous step"
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                Previous step
+              </TooltipContent>
+            </Tooltip>
             <div className="min-w-0 flex-1 px-1">
               <Slider
                 aria-labelledby={timelineLabelId}
@@ -500,41 +544,63 @@ function VisualizationCanvasView({
                 className="recviz-stepper"
               />
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("size-8", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(Math.min(maxTime, currentStep + 1))}
-              disabled={currentStep >= maxTime}
-              aria-label="Go to next step"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("size-8", STEPPER_BUTTON_CLASS)}
-              onClick={() => onStepChange(maxTime)}
-              disabled={currentStep >= maxTime}
-              aria-label="Go to last step"
-            >
-              <ChevronsRight className="size-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-8", STEPPER_BUTTON_CLASS)}
+                  onClick={() =>
+                    onStepChange(Math.min(maxTime, currentStep + 1))
+                  }
+                  disabled={currentStep >= maxTime}
+                  aria-label="Go to next step"
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                Next step
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-8", STEPPER_BUTTON_CLASS)}
+                  onClick={() => onStepChange(maxTime)}
+                  disabled={currentStep >= maxTime}
+                  aria-label="Go to last step"
+                >
+                  <ChevronsRight className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                Last step
+              </TooltipContent>
+            </Tooltip>
 
-            <div className="ml-2 h-6 w-px bg-border/60" />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("size-8", STEPPER_BUTTON_CLASS)}
-              onClick={handleDownloadSvg}
-              aria-label="Download SVG"
-              title="Download SVG"
-            >
-              <Download className="size-4" />
-            </Button>
+            <div className="bg-border/60 ml-2 h-6 w-px" />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-8", STEPPER_BUTTON_CLASS)}
+                  onClick={handleDownloadSvg}
+                  aria-label="Download SVG"
+                >
+                  <Download className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                Download SVG
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
 
@@ -850,7 +916,11 @@ function VisualizationCanvasView({
                           data-node-button="true"
                           type="button"
                           onClick={() => onNodeClick(node)}
-                          aria-label={getNodeAriaLabel(node, toneLabel, isCurrent)}
+                          aria-label={getNodeAriaLabel(
+                            node,
+                            toneLabel,
+                            isCurrent
+                          )}
                           className={cn(
                             "absolute flex items-center justify-center rounded-full transition-all duration-200",
                             isCurrent
@@ -1107,8 +1177,16 @@ function buildExportSvg({
       const resolved = edge.returnStep !== -1 && currentStep >= edge.returnStep
       const isCurrentCall = currentStep === edge.callStep
       const isCurrentReturn = currentStep === edge.returnStep
-      const callGeometry = getEdgeGeometry(parent.coord, child.coord, nodeRadius)
-      const returnGeometry = getEdgeGeometry(child.coord, parent.coord, nodeRadius)
+      const callGeometry = getEdgeGeometry(
+        parent.coord,
+        child.coord,
+        nodeRadius
+      )
+      const returnGeometry = getEdgeGeometry(
+        child.coord,
+        parent.coord,
+        nodeRadius
+      )
       const callPath = getBezierPath(
         callGeometry.startX,
         callGeometry.startY,

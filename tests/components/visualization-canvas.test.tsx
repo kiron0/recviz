@@ -3,6 +3,9 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import { buildExecutionTree } from "@/lib/tree-builder"
+import { VisualizationCanvas } from "@/components/recviz/visualization-canvas"
+
 vi.mock("@/components/ui/slider", () => ({
   Slider: ({
     value,
@@ -32,16 +35,17 @@ vi.mock("@/components/ui/slider", () => ({
 }))
 
 vi.mock("@/components/ui/tooltip", () => ({
-  TooltipProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TooltipProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
   TooltipContent: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
 }))
-
-import { VisualizationCanvas } from "@/components/recursion-visualizer/visualization-canvas"
-import { buildExecutionTree } from "@/lib/tree-builder"
 
 describe("VisualizationCanvas", () => {
   it("exposes timeline, status, and descriptive node button labels", () => {

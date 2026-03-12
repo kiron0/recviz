@@ -1,4 +1,4 @@
-import { RecursionVisualizer } from "@/components/recursion-visualizer/recursion-visualizer"
+import { RecursionVisualizer } from "@/components/recviz"
 
 export default function Home() {
   return <RecursionVisualizer />

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { HelpCircle as HelpIcon } from "lucide-react"
+import { HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { formatNodeValue } from "@/lib/recursion-visualizer"
@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 import { HelpPanel } from "./help-panel"
 
@@ -70,69 +75,119 @@ export function ControlPanel({
               <Label htmlFor="step-animation" className="text-sm font-medium">
                 Enable step-by-step animation
               </Label>
-              <Switch
-                id="step-animation"
-                checked={enableStepByStepAnimation}
-                onCheckedChange={onStepByStepAnimationToggle}
-              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Switch
+                      id="step-animation"
+                      checked={enableStepByStepAnimation}
+                      onCheckedChange={onStepByStepAnimationToggle}
+                      aria-label="Toggle step-by-step animation"
+                    />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={8}>
+                  Plays the execution trace one step at a time.
+                </TooltipContent>
+              </Tooltip>
             </div>
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="memoization" className="text-sm font-medium">
                 Enable memoization
               </Label>
-              <Switch
-                id="memoization"
-                checked={enableMemoization}
-                onCheckedChange={onMemoizationToggle}
-              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Switch
+                      id="memoization"
+                      checked={enableMemoization}
+                      onCheckedChange={onMemoizationToggle}
+                      aria-label="Toggle memoization"
+                    />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={8}>
+                  Caches repeated calls to skip recomputation.
+                </TooltipContent>
+              </Tooltip>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="theme-toggle" className="text-sm font-medium">
-                Enable Dark theme
-              </Label>
-              <Switch
-                id="theme-toggle"
-                checked={isDark}
-                onCheckedChange={(checked) =>
-                  setTheme(checked ? "dark" : "light")
-                }
-                aria-label={
-                  isDark ? "Switch to light theme" : "Switch to dark theme"
-                }
-              />
+              <Label className="text-sm font-medium">Theme</Label>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => setTheme(isDark ? "light" : "dark")}
+                    aria-label={
+                      isDark ? "Switch to light theme" : "Switch to dark theme"
+                    }
+                  >
+                    {isDark ? (
+                      <Moon className="h-4 w-4" />
+                    ) : (
+                      <Sun className="h-4 w-4" />
+                    )}
+                    {isDark ? "Dark" : "Light"}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={8}>
+                  Switch between light and dark mode.
+                </TooltipContent>
+              </Tooltip>
             </div>
             <div className="flex items-center justify-between gap-4">
               <Label className="text-sm font-medium">Help</Label>
-              <Button
-                onClick={() => setShowHelp(true)}
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                aria-label="Open help"
-                title="Open help"
-              >
-                <HelpIcon className="h-4 w-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    onClick={() => setShowHelp(true)}
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    aria-label="Open help"
+                  >
+                    <HelpIcon className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left" sideOffset={8}>
+                  Opens quick instructions and examples.
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label id={speedLabelId} className="text-muted-foreground text-xs">
+              <Label
+                id={speedLabelId}
+                className="text-muted-foreground text-xs"
+              >
                 Animation Speed
               </Label>
               <Badge variant="secondary">{executionSpeed.toFixed(1)}x</Badge>
             </div>
             <div className={cn(!enableStepByStepAnimation && "opacity-50")}>
-              <Slider
-                aria-labelledby={speedLabelId}
-                value={[executionSpeed]}
-                min={0.5}
-                max={6}
-                step={0.5}
-                onValueChange={(value) => onSpeedChange(value[0] ?? 1)}
-                disabled={!enableStepByStepAnimation}
-              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <Slider
+                      aria-labelledby={speedLabelId}
+                      value={[executionSpeed]}
+                      min={0.5}
+                      max={6}
+                      step={0.5}
+                      onValueChange={(value) => onSpeedChange(value[0] ?? 1)}
+                      disabled={!enableStepByStepAnimation}
+                    />
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={8}>
+                  Controls how fast steps advance during playback.
+                </TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </section>

@@ -472,241 +472,255 @@ export function CodeEditor({
               aria-labelledby="globals-heading"
               className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
             >
-            <div className="flex items-center justify-between">
-              <Label id="globals-heading">Global read-only variables</Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleAddGlobalVariable}
-                disabled={!canAddGlobalVariable}
-                aria-label="Add variable"
-                className="text-muted-foreground hover:text-foreground size-7 disabled:opacity-50"
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
-
-            <div className="space-y-3">
-              {globalsArray.fields.map((f, index) => (
-                <div
-                  key={f.id}
-                  className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2"
+              <div className="flex items-center justify-between">
+                <Label id="globals-heading">Global read-only variables</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleAddGlobalVariable}
+                  disabled={!canAddGlobalVariable}
+                  aria-label="Add variable"
+                  className="text-muted-foreground hover:text-foreground size-7 disabled:opacity-50"
                 >
-                  <FormField
-                    control={form.control}
-                    name={`globals.${index}.name`}
-                    render={({ field }) => (
-                      <FormItem className="space-y-1">
-                        <Label htmlFor={`global-name-${index}`} className="sr-only">
-                          Global variable {index + 1} name
-                        </Label>
-                        <FormControl>
-                          <Input
-                            id={`global-name-${index}`}
-                            type="text"
-                            className="text-sm"
-                            placeholder="name"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="text-muted-foreground flex items-center justify-center text-sm">
-                    =
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name={`globals.${index}.value`}
-                    render={({ field }) => (
-                      <FormItem className="space-y-1">
-                        <Label htmlFor={`global-value-${index}`} className="sr-only">
-                          Global variable {index + 1} value
-                        </Label>
-                        <FormControl>
-                          <Input
-                            id={`global-value-${index}`}
-                            type="text"
-                            className="text-sm"
-                            placeholder="[1, 3, 4]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              ))}
-            </div>
-            {typeof form.formState.errors.globals?.message === "string" && (
-              <p className="text-destructive text-xs" role="alert">
-                {form.formState.errors.globals?.message}
-              </p>
-            )}
-          </section>
+                  <Plus className="size-4" />
+                </Button>
+              </div>
 
-          <section
-            aria-labelledby="function-code-heading"
-            className="border-border/70 bg-card/40 space-y-2 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-          >
-            <div className="flex items-center justify-between">
-              <Label id="function-code-heading">Function Code</Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleFormat}
-                aria-label="Format code"
-                className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
-              >
-                <WandSparkles className="size-3" />
-                Format
-              </Button>
-            </div>
-
-            <FormField
-              control={form.control}
-              name="code"
-              render={({ field }) => (
-                <FormItem className="space-y-2">
-                  <FormControl>
-                    <div
-                      className="border-border/50 overflow-hidden rounded-lg border shadow-inner"
-                      role="group"
-                      aria-labelledby="function-code-heading"
-                    >
-                      <MonacoEditor
-                        height="240px"
-                        language="javascript"
-                        theme={monacoTheme}
-                        value={field.value}
-                        onChange={(value) => {
-                          const next = value ?? ""
-                          field.onChange(next)
-                          onCodeChange(next)
-                        }}
-                        onMount={handleEditorMount}
-                        options={MONACO_OPTIONS}
-                      />
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </section>
-
-          <section
-            aria-labelledby="parameters-heading"
-            className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-          >
-            <Label id="parameters-heading">Parameters</Label>
-
-            {isCustomMode && formParams.length === 0 ? (
-              <p className="text-muted-foreground text-xs">
-                Parameter names are auto-detected from your function signature.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {formParams.map((field, index) => {
-                  const paramMeta = parameters[index]
-                  const paramName = isCustomMode
-                    ? field.name
-                    : (paramMeta?.name ?? field.name)
-
-                  return (
+              <div className="space-y-3">
+                {globalsArray.fields.map((f, index) => (
+                  <div
+                    key={f.id}
+                    className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2"
+                  >
                     <FormField
-                      key={field.id}
                       control={form.control}
-                      name={`parameters.${index}.value`}
-                      render={({ field: inputField }) => (
-                        <FormItem className="space-y-2">
-                          {isCustomMode ? (
-                            <div className="flex items-center gap-2">
-                              <span
-                                id={`custom-param-name-${index}`}
-                                className="bg-muted text-muted-foreground rounded px-2 py-0.5 font-mono text-xs"
-                              >
-                                {paramName}
-                              </span>
-                              <Select
-                                value={paramMeta?.type ?? "number"}
-                                onValueChange={(v) =>
-                                  handleCustomParamTypeChange(
-                                    index,
-                                    v as RecursionTemplateValueType
-                                  )
-                                }
-                              >
-                                <SelectTrigger
-                                  aria-label={`${paramName} parameter type`}
-                                  className="h-6 w-full text-xs"
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="number">number</SelectItem>
-                                  <SelectItem value="string">string</SelectItem>
-                                  <SelectItem value="array">array</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          ) : (
-                            <Label
-                              htmlFor={`parameter-${index}`}
-                              className="text-muted-foreground block text-xs font-medium"
-                            >
-                              {paramName} ({paramMeta?.type})
-                            </Label>
-                          )}
+                      name={`globals.${index}.name`}
+                      render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <Label
+                            htmlFor={`global-name-${index}`}
+                            className="sr-only"
+                          >
+                            Global variable {index + 1} name
+                          </Label>
                           <FormControl>
                             <Input
-                              id={`parameter-${index}`}
-                              aria-labelledby={
-                                isCustomMode ? `custom-param-name-${index}` : undefined
-                              }
+                              id={`global-name-${index}`}
                               type="text"
                               className="text-sm"
-                              placeholder={
-                                isCustomMode
-                                  ? paramMeta?.type === "array"
-                                    ? "[1, 2, 3]"
-                                    : paramMeta?.type === "string"
-                                      ? '"hello"'
-                                      : "0"
-                                  : String(paramMeta?.defaultValue ?? "")
-                              }
-                              {...inputField}
+                              placeholder="name"
+                              {...field}
                             />
                           </FormControl>
                           <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
-                  )
-                })}
+                    <div className="text-muted-foreground flex items-center justify-center text-sm">
+                      =
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name={`globals.${index}.value`}
+                      render={({ field }) => (
+                        <FormItem className="space-y-1">
+                          <Label
+                            htmlFor={`global-value-${index}`}
+                            className="sr-only"
+                          >
+                            Global variable {index + 1} value
+                          </Label>
+                          <FormControl>
+                            <Input
+                              id={`global-value-${index}`}
+                              type="text"
+                              className="text-sm"
+                              placeholder="[1, 3, 4]"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage className="text-xs" />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                ))}
+              </div>
+              {typeof form.formState.errors.globals?.message === "string" && (
+                <p className="text-destructive text-xs" role="alert">
+                  {form.formState.errors.globals?.message}
+                </p>
+              )}
+            </section>
+
+            <section
+              aria-labelledby="function-code-heading"
+              className="border-border/70 bg-card/40 space-y-2 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+            >
+              <div className="flex items-center justify-between">
+                <Label id="function-code-heading">Function Code</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleFormat}
+                  aria-label="Format code"
+                  className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
+                >
+                  <WandSparkles className="size-3" />
+                  Format
+                </Button>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="code"
+                render={({ field }) => (
+                  <FormItem className="space-y-2">
+                    <FormControl>
+                      <div
+                        className="border-border/50 overflow-hidden rounded-lg border shadow-inner"
+                        role="group"
+                        aria-labelledby="function-code-heading"
+                      >
+                        <MonacoEditor
+                          height="240px"
+                          language="javascript"
+                          theme={monacoTheme}
+                          value={field.value}
+                          onChange={(value) => {
+                            const next = value ?? ""
+                            field.onChange(next)
+                            onCodeChange(next)
+                          }}
+                          onMount={handleEditorMount}
+                          options={MONACO_OPTIONS}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </section>
+
+            <section
+              aria-labelledby="parameters-heading"
+              className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+            >
+              <Label id="parameters-heading">Parameters</Label>
+
+              {isCustomMode && formParams.length === 0 ? (
+                <p className="text-muted-foreground text-xs">
+                  Parameter names are auto-detected from your function
+                  signature.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {formParams.map((field, index) => {
+                    const paramMeta = parameters[index]
+                    const paramName = isCustomMode
+                      ? field.name
+                      : (paramMeta?.name ?? field.name)
+
+                    return (
+                      <FormField
+                        key={field.id}
+                        control={form.control}
+                        name={`parameters.${index}.value`}
+                        render={({ field: inputField }) => (
+                          <FormItem className="space-y-2">
+                            {isCustomMode ? (
+                              <div className="flex items-center gap-2">
+                                <span
+                                  id={`custom-param-name-${index}`}
+                                  className="bg-muted text-muted-foreground rounded px-2 py-0.5 font-mono text-xs"
+                                >
+                                  {paramName}
+                                </span>
+                                <Select
+                                  value={paramMeta?.type ?? "number"}
+                                  onValueChange={(v) =>
+                                    handleCustomParamTypeChange(
+                                      index,
+                                      v as RecursionTemplateValueType
+                                    )
+                                  }
+                                >
+                                  <SelectTrigger
+                                    aria-label={`${paramName} parameter type`}
+                                    className="h-6 w-full text-xs"
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="number">
+                                      number
+                                    </SelectItem>
+                                    <SelectItem value="string">
+                                      string
+                                    </SelectItem>
+                                    <SelectItem value="array">array</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            ) : (
+                              <Label
+                                htmlFor={`parameter-${index}`}
+                                className="text-muted-foreground block text-xs font-medium"
+                              >
+                                {paramName} ({paramMeta?.type})
+                              </Label>
+                            )}
+                            <FormControl>
+                              <Input
+                                id={`parameter-${index}`}
+                                aria-labelledby={
+                                  isCustomMode
+                                    ? `custom-param-name-${index}`
+                                    : undefined
+                                }
+                                type="text"
+                                className="text-sm"
+                                placeholder={
+                                  isCustomMode
+                                    ? paramMeta?.type === "array"
+                                      ? "[1, 2, 3]"
+                                      : paramMeta?.type === "string"
+                                        ? '"hello"'
+                                        : "0"
+                                    : String(paramMeta?.defaultValue ?? "")
+                                }
+                                {...inputField}
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+
+              {typeof form.formState.errors.parameters?.message ===
+                "string" && (
+                <p className="text-destructive text-xs" role="alert">
+                  {form.formState.errors.parameters?.message}
+                </p>
+              )}
+            </section>
+
+            {error && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3 text-sm"
+              >
+                {error}
               </div>
             )}
-
-            {typeof form.formState.errors.parameters?.message === "string" && (
-              <p className="text-destructive text-xs" role="alert">
-                {form.formState.errors.parameters?.message}
-              </p>
-            )}
-          </section>
-
-          {error && (
-            <div
-              role="alert"
-              aria-live="assertive"
-              className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3 text-sm"
-            >
-              {error}
-            </div>
-          )}
           </div>
         </ScrollArea>
 

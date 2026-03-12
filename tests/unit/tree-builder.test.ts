@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { ExecutionEvent } from "@/lib/executor"
 import {
   buildExecutionTree,
   createRecursionNode,
@@ -8,7 +9,6 @@ import {
   getTreeRoot,
   resetCounters,
 } from "@/lib/tree-builder"
-import type { ExecutionEvent } from "@/lib/executor"
 
 const SAMPLE_TRACE: ExecutionEvent[] = [
   { type: "call", functionName: "fib", arguments: [3] },
@@ -64,13 +64,9 @@ describe("tree-builder", () => {
     const root = getTreeRoot(executionTrace.nodes)
 
     expect(root).not.toBeNull()
-    expect(flattenTree(root! as NonNullable<typeof root>).map((node) => node.id)).toEqual([
-      "node-0",
-      "node-1",
-      "node-2",
-      "node-3",
-      "node-4",
-    ])
+    expect(
+      flattenTree(root! as NonNullable<typeof root>).map((node) => node.id)
+    ).toEqual(["node-0", "node-1", "node-2", "node-3", "node-4"])
   })
 
   it("returns nodes by execution step and null for invalid steps", () => {

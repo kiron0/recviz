@@ -105,11 +105,12 @@ describe("executeRecursiveFunction", () => {
 
 describe("parseArguments", () => {
   it("parses number, string, and array arguments", () => {
-    expect(parseArguments(["42", "'hello'", "[1, 2, 3]"], [
-      "number",
-      "string",
-      "array",
-    ])).toEqual([42, "hello", [1, 2, 3]])
+    expect(
+      parseArguments(
+        ["42", "'hello'", "[1, 2, 3]"],
+        ["number", "string", "array"]
+      )
+    ).toEqual([42, "hello", [1, 2, 3]])
   })
 
   it("rejects invalid numbers", () => {
@@ -159,11 +160,15 @@ describe("parseGlobalVariables", () => {
   it("rejects reserved prefixes and function-name collisions", () => {
     expect(() =>
       parseGlobalVariables([{ name: "__recvizFoo", value: "1" }], "solve")
-    ).toThrow('Failed to parse global variables: Global variable "__recvizFoo" uses a reserved prefix')
+    ).toThrow(
+      'Failed to parse global variables: Global variable "__recvizFoo" uses a reserved prefix'
+    )
 
     expect(() =>
       parseGlobalVariables([{ name: "solve", value: "1" }], "solve")
-    ).toThrow('Failed to parse global variables: Global variable "solve" cannot use the function name')
+    ).toThrow(
+      'Failed to parse global variables: Global variable "solve" cannot use the function name'
+    )
   })
 
   it("rejects incomplete global definitions", () => {

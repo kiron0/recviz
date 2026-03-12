@@ -215,8 +215,7 @@ function getLayoutScale(trace: ExecutionTrace): GraphPoint {
           formatNodeValue(node.returnValue).length
         )
       }
-    } catch {
-    }
+    } catch {}
   })
 
   if (branchingNodes <= 1 && maxBreadth <= 2 && trace.maxDepth >= 4) {

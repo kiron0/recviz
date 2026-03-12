@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { ExecutionEvent } from "@/lib/executor"
 import {
   buildViewerGraph,
   formatNodeValue,
@@ -7,7 +8,6 @@ import {
   summarizeNodeValue,
 } from "@/lib/recursion-visualizer"
 import { buildExecutionTree } from "@/lib/tree-builder"
-import type { ExecutionEvent } from "@/lib/executor"
 
 describe("recursion-visualizer helpers", () => {
   it("derives node tones from base/memoized state", () => {
@@ -95,7 +95,9 @@ describe("buildViewerGraph", () => {
     expect(graph).not.toBeNull()
     expect(root).toBeTruthy()
     expect(child).toBeTruthy()
-    expect(graph!.nodes[child!.id]!.coord[1] - graph!.nodes[root!.id]!.coord[1]).toBeGreaterThan(180)
+    expect(
+      graph!.nodes[child!.id]!.coord[1] - graph!.nodes[root!.id]!.coord[1]
+    ).toBeGreaterThan(180)
   })
 
   it("expands layout when node values are long arrays", () => {
@@ -111,10 +113,12 @@ describe("buildViewerGraph", () => {
       {
         type: "call",
         functionName: "pack",
-        arguments: [[
-          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-          20,
-        ]],
+        arguments: [
+          [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+            20,
+          ],
+        ],
       },
       {
         type: "call",
@@ -140,8 +144,7 @@ describe("buildViewerGraph", () => {
         type: "return",
         functionName: "pack",
         returnValue: [
-          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-          20,
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
         ],
       },
     ])
@@ -151,8 +154,12 @@ describe("buildViewerGraph", () => {
 
     expect(shortGraph).not.toBeNull()
     expect(longGraph).not.toBeNull()
-    expect(longGraph!.bottomRight[1]).toBeGreaterThan(shortGraph!.bottomRight[1])
-    expect(longGraph!.nodes[longTrace.nodes[0]!.id]!.argsLabel.length).toBeGreaterThan(
+    expect(longGraph!.bottomRight[1]).toBeGreaterThan(
+      shortGraph!.bottomRight[1]
+    )
+    expect(
+      longGraph!.nodes[longTrace.nodes[0]!.id]!.argsLabel.length
+    ).toBeGreaterThan(
       shortGraph!.nodes[shortTrace.nodes[0]!.id]!.argsLabel.length
     )
   })

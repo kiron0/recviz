@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import { RecursionVisualizer } from "@/components/recviz"
 
-const componentMocks = vi.hoisted(() => {
+const componentMocks = (() => {
   const selectedNode: RecursionNode = {
     id: "node-1",
     functionName: "fibonacci",
@@ -63,7 +64,7 @@ const componentMocks = vi.hoisted(() => {
       getTreeRoot: vi.fn(() => trace.nodes[0]),
     },
   }
-})
+})()
 
 vi.mock("next/image", () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
@@ -129,7 +130,10 @@ vi.mock("@/components/recursion-visualizer/visualization-canvas", () => ({
   }: {
     onNodeClick: (node: RecursionNode) => void
   }) => (
-    <button type="button" onClick={() => onNodeClick(componentMocks.selectedNode)}>
+    <button
+      type="button"
+      onClick={() => onNodeClick(componentMocks.selectedNode)}
+    >
       Pick Node
     </button>
   ),
@@ -145,8 +149,6 @@ vi.mock("@/components/recursion-visualizer/node-details-panel", () => ({
   ),
 }))
 
-import { RecursionVisualizer } from "@/components/recursion-visualizer/recursion-visualizer"
-
 describe("RecursionVisualizer", () => {
   beforeEach(() => {
     localStorage.clear()
@@ -161,7 +163,10 @@ describe("RecursionVisualizer", () => {
   it("loads saved custom code and parameters when switching to custom mode", async () => {
     const user = userEvent.setup()
 
-    localStorage.setItem("recviz_custom_code", "function customSolve(n) { return n }")
+    localStorage.setItem(
+      "recviz_custom_code",
+      "function customSolve(n) { return n }"
+    )
     localStorage.setItem(
       "recviz_custom_params",
       JSON.stringify([{ name: "n", type: "number", defaultValue: 3 }])
@@ -171,7 +176,10 @@ describe("RecursionVisualizer", () => {
 
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content")
     expect(
-      screen.getByRole("heading", { level: 1, name: /recviz recursion visualizer/i })
+      screen.getByRole("heading", {
+        level: 1,
+        name: /recviz recursion visualizer/i,
+      })
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Choose Custom" }))
@@ -193,15 +201,21 @@ describe("RecursionVisualizer", () => {
     expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
-    expect(screen.queryByText("Selected Node: fibonacci")).not.toBeInTheDocument()
     expect(
-      screen.getByText(/Select a node from the graph after running the visualization/i)
+      screen.queryByText("Selected Node: fibonacci")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Select a node from the graph after running the visualization/i
+      )
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Pick Node" }))
     await user.click(screen.getByRole("button", { name: "Clear Execution" }))
 
     expect(componentMocks.state.clearExecution).toHaveBeenCalled()
-    expect(screen.queryByText("Selected Node: fibonacci")).not.toBeInTheDocument()
+    expect(
+      screen.queryByText("Selected Node: fibonacci")
+    ).not.toBeInTheDocument()
   })
 })

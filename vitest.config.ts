@@ -1,5 +1,4 @@
 import path from "node:path"
-
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({
@@ -9,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
+    environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["tests/setup.ts"],
     restoreMocks: true,

@@ -4,9 +4,11 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const themeMocks = vi.hoisted(() => ({
+import { ControlPanel } from "@/components/recviz/control-panel"
+
+const themeMocks = {
   setTheme: vi.fn(),
-}))
+}
 
 vi.mock("next-themes", () => ({
   useTheme: () => ({
@@ -77,8 +79,6 @@ vi.mock("@/components/ui/slider", () => ({
   ),
 }))
 
-import { ControlPanel } from "@/components/recursion-visualizer/control-panel"
-
 describe("ControlPanel", () => {
   beforeEach(() => {
     themeMocks.setTheme.mockReset()
@@ -110,9 +110,7 @@ describe("ControlPanel", () => {
     expect(screen.getByText("18")).toBeInTheDocument()
     expect(screen.getByText('"done"')).toBeInTheDocument()
     expect(screen.getByText("1.5x")).toBeInTheDocument()
-    expect(
-      screen.getByRole("region", { name: "Options" })
-    ).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Options" })).toBeInTheDocument()
     expect(
       screen.getByRole("region", { name: "Execution Stats" })
     ).toBeInTheDocument()
@@ -144,10 +142,13 @@ describe("ControlPanel", () => {
     const switches = screen.getAllByRole("switch")
     await user.click(switches[0]!)
     await user.click(switches[1]!)
-    await user.click(switches[2]!)
 
     expect(onStepByStepAnimationToggle).toHaveBeenCalledWith(false)
     expect(onMemoizationToggle).toHaveBeenCalledWith(true)
+
+    await user.click(
+      screen.getByRole("button", { name: "Switch to dark theme" })
+    )
     expect(themeMocks.setTheme).toHaveBeenCalledWith("dark")
 
     fireEvent.change(screen.getByRole("slider", { name: "Animation Speed" }), {
