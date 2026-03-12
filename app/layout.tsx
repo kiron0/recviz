@@ -1,10 +1,9 @@
 import type { Metadata } from "next"
 import { Space_Grotesk } from "next/font/google"
-import { Analytics } from "@vercel/analytics/next"
-
 import { Config } from "@/config"
+import { Providers } from "@/providers"
+
 import { cn } from "@/lib/utils"
-import { ThemeProvider } from "@/components/theme-provider"
 
 import "@/styles/globals.css"
 
@@ -91,15 +90,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange
-        >
-          {children}
-        </ThemeProvider>
-        <Analytics />
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

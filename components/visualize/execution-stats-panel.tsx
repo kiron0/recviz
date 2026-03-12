@@ -29,6 +29,7 @@ export function ExecutionStatsPanel({
   return (
     <section
       aria-labelledby={statsHeadingId}
+      data-onboarding-target="execution-stats"
       className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
     >
       <div className="space-y-1">

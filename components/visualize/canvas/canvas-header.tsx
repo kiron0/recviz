@@ -102,6 +102,7 @@ export function CanvasHeader({
 
   return (
     <div
+      data-onboarding-target="canvas-timeline"
       className="border-b px-3 py-3 backdrop-blur sm:px-5 sm:py-4"
       style={{
         borderColor: canvasTheme.border,

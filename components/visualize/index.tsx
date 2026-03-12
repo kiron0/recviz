@@ -699,7 +699,10 @@ export function Visualizer() {
   )
 
   const insightPanelsContent = (
-    <div className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col">
+    <div
+      data-onboarding-target="insights-sidebar"
+      className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col"
+    >
       <ControlPanel
         executionSpeed={executionSpeed}
         onSpeedChange={setExecutionSpeed}
@@ -746,7 +749,10 @@ export function Visualizer() {
       {selectedNode ? (
         <NodeDetailsPanel node={selectedNode} />
       ) : (
-        <div className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+        <div
+          data-onboarding-target="node-details-empty"
+          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+        >
           <Label>Node Details</Label>
           <p className="text-muted-foreground text-sm">
             Click any node in the graph to inspect its arguments and return
@@ -798,7 +804,10 @@ export function Visualizer() {
           </div>
 
           <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
-            <Card className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm">
+            <Card
+              data-onboarding-target="visualization-canvas"
+              className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm"
+            >
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
                   {isBusy ? (

@@ -28,6 +28,7 @@ const siteConfig = {
   keys: {
     storageKey: `${title.toLowerCase().replace(" ", "-")}-state-v1`,
     installPrompt: `${title.toLowerCase().replace(" ", "-")}-install-prompt`,
+    onboarding: `${title.toLowerCase().replace(" ", "-")}-onboarding-v1`,
     shareParam: "rec",
     hideDuration: 3 * 24 * 60 * 60 * 1000, // 3 days
   },

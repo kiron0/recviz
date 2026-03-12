@@ -321,7 +321,10 @@ export function WorkspacePanel({
   }
 
   return (
-    <section className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+    <section
+      data-onboarding-target="workspace-panel"
+      className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+    >
       <div className="space-y-1">
         <Label>Workspace</Label>
         <p className="text-muted-foreground text-sm">

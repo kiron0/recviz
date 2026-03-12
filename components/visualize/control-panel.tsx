@@ -1,9 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
+import { Compass, HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
+import { Config } from "@/config"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/tooltip"
 
 import { HelpPanel } from "./help-panel"
+import { OnboardingPanel } from "./onboarding-panel"
 
 interface ControlPanelProps {
   executionSpeed: number
@@ -36,15 +38,34 @@ export function ControlPanel({
   onMemoizationToggle,
 }: ControlPanelProps) {
   const [showHelp, setShowHelp] = React.useState(false)
+  const [showOnboarding, setShowOnboarding] = React.useState(false)
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
   const optionsHeadingId = "recviz-options-heading"
   const speedLabelId = "recviz-animation-speed-label"
 
+  const completeOnboarding = React.useCallback(() => {
+    try {
+      localStorage.setItem(Config.keys.onboarding, "completed")
+    } catch {}
+  }, [])
+
+  React.useEffect(() => {
+    try {
+      const hasCompletedOnboarding = localStorage.getItem(Config.keys.onboarding)
+      if (!hasCompletedOnboarding) {
+        setShowOnboarding(true)
+      }
+    } catch {
+      setShowOnboarding(true)
+    }
+  }, [])
+
   return (
     <>
       <section
         aria-labelledby={optionsHeadingId}
+        data-onboarding-target="options-panel"
         className="border-border/70 bg-card/40 space-y-5 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
       >
         <div className="space-y-1">
@@ -119,6 +140,19 @@ export function ControlPanel({
               </Button>
             </TooltipControl>
           </ControlPanelRow>
+          <ControlPanelRow label="Tour">
+            <TooltipControl tooltip="Opens the quick onboarding walkthrough.">
+              <Button
+                onClick={() => setShowOnboarding(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Open onboarding tour"
+              >
+                <Compass className="h-4 w-4" />
+              </Button>
+            </TooltipControl>
+          </ControlPanelRow>
         </div>
 
         <div className="space-y-3">
@@ -151,6 +185,16 @@ export function ControlPanel({
         </div>
       </section>
       <HelpPanel open={showHelp} onOpenChange={setShowHelp} />
+      <OnboardingPanel
+        open={showOnboarding}
+        onOpenChange={(open) => {
+          setShowOnboarding(open)
+          if (!open) {
+            completeOnboarding()
+          }
+        }}
+        onComplete={completeOnboarding}
+      />
     </>
   )
 }

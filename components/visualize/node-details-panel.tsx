@@ -15,7 +15,10 @@ export function NodeDetailsPanel({ node }: NodeDetailsPanelProps) {
   const tone = getNodeTone(node)
 
   return (
-    <div className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+    <div
+      data-onboarding-target="node-details"
+      className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+    >
       <div className="space-y-1">
         <Label>Node Details</Label>
         <p className="text-muted-foreground text-sm">

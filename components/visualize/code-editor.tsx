@@ -542,6 +542,7 @@ export function CodeEditor({
           <div className="space-y-4 pb-4">
             <section
               aria-labelledby="globals-heading"
+              data-onboarding-target="global-variables"
               className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
             >
               <div className="flex items-center justify-between">
@@ -628,6 +629,7 @@ export function CodeEditor({
 
             <section
               aria-labelledby="function-code-heading"
+              data-onboarding-target="function-code"
               className="border-border/70 bg-card/40 space-y-2 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
             >
               <div className="flex items-center justify-between">
@@ -679,6 +681,7 @@ export function CodeEditor({
 
             <section
               aria-labelledby="parameters-heading"
+              data-onboarding-target="parameters"
               className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
             >
               <Label id="parameters-heading">Parameters</Label>
@@ -813,7 +816,10 @@ export function CodeEditor({
           </div>
         </ScrollArea>
 
-        <div className="border-border/70 bg-card/60 mt-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm lg:mt-0">
+        <div
+          data-onboarding-target="execution-actions"
+          className="border-border/70 bg-card/60 mt-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm lg:mt-0"
+        >
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button
               type="button"
@@ -832,6 +838,7 @@ export function CodeEditor({
               disabled={isLoading || !form.formState.isValid}
               className="shadow-primary/20 w-full shadow-lg sm:flex-1"
               size="lg"
+              data-onboarding-target="execute-button"
             >
               <Play className="size-4" />
               {isLoading ? "Executing..." : "Execute"}

@@ -29,7 +29,10 @@ export function TemplateSelector({
   const builtInNames = TEMPLATE_NAMES.filter((n) => n !== CUSTOM_TEMPLATE_KEY)
 
   return (
-    <div className="border-border/70 bg-card/40 space-y-2 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+    <div
+      data-onboarding-target="template-selector"
+      className="border-border/70 bg-card/40 space-y-2 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+    >
       <Label htmlFor="template-selector">Template</Label>
       <Select value={selectedTemplate} onValueChange={onTemplateSelect}>
         <SelectTrigger id="template-selector" className="w-full">

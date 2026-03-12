@@ -26,6 +26,16 @@ vi.mock("@/components/visualize/help-panel", () => ({
   }) => <div>{open ? "Help panel open" : "Help panel closed"}</div>,
 }))
 
+vi.mock("@/components/visualize/onboarding-panel", () => ({
+  OnboardingPanel: ({
+    open,
+  }: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onComplete: () => void
+  }) => <div>{open ? "Onboarding panel open" : "Onboarding panel closed"}</div>,
+}))
+
 vi.mock("@/components/ui/switch", () => ({
   Switch: ({
     checked,
@@ -82,6 +92,7 @@ vi.mock("@/components/ui/slider", () => ({
 describe("ControlPanel", () => {
   beforeEach(() => {
     themeMocks.setTheme.mockReset()
+    localStorage.clear()
   })
 
   it("renders the options panel", () => {
@@ -99,9 +110,10 @@ describe("ControlPanel", () => {
     expect(screen.getByText("1.5x")).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Options" })).toBeInTheDocument()
     expect(screen.queryByText("Execution Stats")).not.toBeInTheDocument()
+    expect(screen.getByText("Onboarding panel open")).toBeInTheDocument()
   })
 
-  it("wires switches, theme toggle, slider, and help button interactions", async () => {
+  it("wires switches, theme toggle, slider, help button, and tour button interactions", async () => {
     const user = userEvent.setup()
     const onSpeedChange = vi.fn()
     const onStepByStepAnimationToggle = vi.fn()
@@ -137,6 +149,9 @@ describe("ControlPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Open help" }))
     expect(screen.getByText("Help panel open")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Open onboarding tour" }))
+    expect(screen.getByText("Onboarding panel open")).toBeInTheDocument()
   })
 
   it("disables the speed slider when step animation is turned off", () => {
@@ -154,5 +169,22 @@ describe("ControlPanel", () => {
     expect(
       screen.getByRole("slider", { name: "Animation Speed" })
     ).toBeDisabled()
+  })
+
+  it("does not auto-open onboarding after it has been completed", () => {
+    localStorage.setItem("recviz-onboarding-v1", "completed")
+
+    render(
+      <ControlPanel
+        executionSpeed={1}
+        onSpeedChange={vi.fn()}
+        enableStepByStepAnimation
+        onStepByStepAnimationToggle={vi.fn()}
+        enableMemoization={false}
+        onMemoizationToggle={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("Onboarding panel closed")).toBeInTheDocument()
   })
 })
