@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ControlPanel } from "@/components/recviz/control-panel"
+import { ControlPanel } from "@/components/visualize/control-panel"
 
 const themeMocks = {
   setTheme: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("next-themes", () => ({
   }),
 }))
 
-vi.mock("@/components/recursion-visualizer/help-panel", () => ({
+vi.mock("@/components/visualize/help-panel", () => ({
   HelpPanel: ({
     open,
   }: {

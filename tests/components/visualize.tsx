@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
-import { RecursionVisualizer } from "@/components/recviz"
+import { Visualizer } from "@/components/visualize"
 
 const componentMocks = (() => {
   const selectedNode: RecursionNode = {
@@ -149,7 +149,7 @@ vi.mock("@/components/recursion-visualizer/node-details-panel", () => ({
   ),
 }))
 
-describe("RecursionVisualizer", () => {
+describe("Visualizer", () => {
   beforeEach(() => {
     localStorage.clear()
     componentMocks.state.clearExecution.mockReset()
@@ -172,7 +172,7 @@ describe("RecursionVisualizer", () => {
       JSON.stringify([{ name: "n", type: "number", defaultValue: 3 }])
     )
 
-    render(<RecursionVisualizer />)
+    render(<Visualizer />)
 
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content")
     expect(
@@ -195,7 +195,7 @@ describe("RecursionVisualizer", () => {
   it("clears the selected node when the template changes or execution is cleared", async () => {
     const user = userEvent.setup()
 
-    render(<RecursionVisualizer />)
+    render(<Visualizer />)
 
     await user.click(screen.getByRole("button", { name: "Pick Node" }))
     expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()

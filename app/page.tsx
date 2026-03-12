@@ -1,5 +1,5 @@
-import { RecursionVisualizer } from "@/components/recviz"
+import { Home } from "@/components/home"
 
-export default function Home() {
-  return <RecursionVisualizer />
+export default function Page() {
+  return <Home />
 }

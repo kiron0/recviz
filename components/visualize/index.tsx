@@ -44,7 +44,7 @@ function loadCustomParams(): RecursionTemplateValue[] {
   }
 }
 
-export function RecursionVisualizer() {
+export function Visualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
   const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code)
   const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
