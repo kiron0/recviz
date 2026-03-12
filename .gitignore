@@ -18,6 +18,10 @@ bun.lock
 
 # testing
 /coverage
+/test-results
+/playwright-report
+/blob-report
+/.tmp-*
 
 # next.js
 /.next/

@@ -33,7 +33,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   const [executionTime, setExecutionTime] = useState(0)
   const animationRef = useRef<NodeJS.Timeout | null>(null)
 
-  // Clean up animation on unmount
   useEffect(() => {
     return () => {
       if (animationRef.current) {
@@ -42,14 +41,12 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     }
   }, [])
 
-  // Stop animation if all steps completed
   useEffect(() => {
     if (trace && currentStep >= trace.totalSteps - 1 && isPlaying) {
       setIsPlaying(false)
     }
   }, [trace, currentStep, isPlaying])
 
-  // Handle animation loop
   useEffect(() => {
     if (!isPlaying || !trace) return
 
@@ -104,7 +101,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
           return
         }
 
-        // Build tree from trace
         const executionTrace = buildExecutionTree(result.trace)
         setTrace(executionTrace)
         setExecutionId((prev) => prev + 1)
@@ -220,7 +216,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   }, [trace])
 
   return {
-    // State
     trace,
     executionId,
     currentStep,
@@ -231,7 +226,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     result,
     executionTime,
 
-    // Actions
     execute,
     executeWithArgs,
     togglePlayPause,
@@ -240,7 +234,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     setCurrentStep,
     setExecutionSpeed,
 
-    // Selectors
     getCurrentNodes,
     getHighlightedNode,
     getTreeRoot,

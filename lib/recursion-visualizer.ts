@@ -67,6 +67,7 @@ export function formatNodeValue(value: unknown) {
 }
 
 export function summarizeNodeValue(value: unknown, maxLength = 32) {
+  if (Array.isArray(value)) return formatNodeValue(value)
   const formatted = formatNodeValue(value)
   return formatted.length > maxLength
     ? `${formatted.slice(0, maxLength - 3)}...`
@@ -193,6 +194,7 @@ function getLayoutScale(trace: ExecutionTrace): GraphPoint {
   const depthCounts = new Map<number, number>()
   let maxBreadth = 1
   let branchingNodes = 0
+  let maxValueLength = 0
 
   trace.nodes.forEach((node) => {
     const nextCount = (depthCounts.get(node.depth) || 0) + 1
@@ -202,20 +204,46 @@ function getLayoutScale(trace: ExecutionTrace): GraphPoint {
     if (node.children.length > 1) {
       branchingNodes++
     }
+
+    try {
+      for (const arg of node.arguments) {
+        maxValueLength = Math.max(maxValueLength, formatNodeValue(arg).length)
+      }
+      if (node.returnValue !== undefined) {
+        maxValueLength = Math.max(
+          maxValueLength,
+          formatNodeValue(node.returnValue).length
+        )
+      }
+    } catch {
+    }
   })
 
-  // Linear or near-linear recursion should not be stretched like a wide recursion tree.
   if (branchingNodes <= 1 && maxBreadth <= 2 && trace.maxDepth >= 4) {
-    return [120, 118]
+    return [182, 228]
   }
 
-  // Wider trees need tighter horizontal spacing to keep animation/layout balanced.
-  if (maxBreadth >= 20) return [78, 132]
-  if (maxBreadth >= 12) return [92, 142]
-  if (maxBreadth >= 8) return [106, 150]
-  if (maxBreadth >= 5) return [116, 160]
+  const baseScale: GraphPoint =
+    maxBreadth >= 20
+      ? [112, 186]
+      : maxBreadth >= 12
+        ? [134, 202]
+        : maxBreadth >= 8
+          ? [154, 214]
+          : maxBreadth >= 5
+            ? [172, 232]
+            : [190, 258]
 
-  return [128, 170]
+  if (maxValueLength > 40) {
+    const factor =
+      maxValueLength > 140 ? 2.05 : maxValueLength > 90 ? 1.8 : 1.55
+    return [
+      Math.round(baseScale[0] * factor),
+      Math.round(baseScale[1] * factor),
+    ]
+  }
+
+  return baseScale
 }
 
 function layoutTree(root: RecursionNode) {

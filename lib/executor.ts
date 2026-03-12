@@ -20,7 +20,6 @@ export interface GlobalVariableInput {
   value: unknown
 }
 
-// Naive fibonacci(10) performs 177 recursive calls, which is the baseline limit we support by default.
 export const DEFAULT_MAX_STEPS = 177
 
 export async function executeRecursiveFunction(
@@ -48,10 +47,8 @@ export async function executeRecursiveFunction(
       ${injectedGlobals}
       ${code}
 
-      // Get the original function
       const __recvizOriginalFunc = ${functionName};
 
-      // Create instrumented version
       const __recvizInstrumentedFunc = function __instrumented(...args) {
         if (__stepCount >= ${maxSteps}) {
           throw new Error('Maximum execution steps exceeded');
@@ -96,17 +93,14 @@ export async function executeRecursiveFunction(
         return result;
       };
 
-      // Replace original with instrumented
       ${functionName} = __recvizInstrumentedFunc;
 
-      // Execute
       const __recvizResult = __recvizInstrumentedFunc(...__args);
 
       return ({ result: __recvizResult, trace: __trace, stepCount: __stepCount });
       })();
     `
 
-    // Create and execute function
     const func = new Function("__args", "__globals", wrappedCode)
     const execResult = func(args, globalVariables)
 
@@ -242,12 +236,10 @@ export function extractFunctionName(code: string): string {
 
 export function validateCode(code: string): { valid: boolean; error?: string } {
   try {
-    // Check for function declaration
     if (!code.includes("function")) {
       return { valid: false, error: "Code must contain a function declaration" }
     }
 
-    // Try to parse as a function
     new Function(code)
     return { valid: true }
   } catch (e) {

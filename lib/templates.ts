@@ -15,7 +15,24 @@ export interface RecursionTemplate {
   memoizable: boolean
 }
 
+export const CUSTOM_TEMPLATE_KEY = "custom"
+
+export const CUSTOM_BOILERPLATE_CODE = `function myRecursion(n) {
+  // Base case
+  if (n <= 0) return 0;
+
+  // Recursive case
+  return myRecursion(n - 1) + n;
+}`
+
 export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
+  [CUSTOM_TEMPLATE_KEY]: {
+    name: "Custom",
+    description: "Write your own recursive function",
+    code: CUSTOM_BOILERPLATE_CODE,
+    parameters: [],
+    memoizable: true,
+  },
   fibonacci: {
     name: "Fibonacci",
     description: "Compute the nth Fibonacci number",
@@ -205,91 +222,6 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
       { name: "a", type: "number", defaultValue: 2 },
       { name: "n", type: "number", defaultValue: 5 },
     ],
-    memoizable: false,
-  },
-
-  stringPermutations: {
-    name: "String Permutations",
-    description: "Generate all permutations of a string",
-    code: `function permute(str, prefix = '') {
-  if (str.length === 0) {
-    console.log(prefix);
-    return;
-  }
-
-  for (let i = 0; i < str.length; i++) {
-    const char = str[i];
-    const remaining = str.slice(0, i) + str.slice(i + 1);
-    permute(remaining, prefix + char);
-  }
-}`,
-    parameters: [{ name: "str", type: "string", defaultValue: "ABC" }],
-    memoizable: false,
-  },
-
-  sumArray: {
-    name: "Sum Array",
-    description: "Recursively sum all elements in an array",
-    code: `function sumArray(arr) {
-  if (arr.length === 0) return 0;
-  return arr[0] + sumArray(arr.slice(1));
-}`,
-    parameters: [{ name: "arr", type: "array", defaultValue: "[1,2,3,4,5]" }],
-    memoizable: false,
-  },
-
-  binarySearch: {
-    name: "Binary Search",
-    description: "Search for an element in sorted array",
-    code: `function binarySearch(arr, target, left = 0, right = arr.length - 1) {
-  if (left > right) return -1;
-
-  const mid = Math.floor((left + right) / 2);
-  if (arr[mid] === target) return mid;
-  if (arr[mid] > target) return binarySearch(arr, target, left, mid - 1);
-  return binarySearch(arr, target, mid + 1, right);
-}`,
-    parameters: [
-      { name: "arr", type: "array", defaultValue: "[1,3,5,7,9,11]" },
-      { name: "target", type: "number", defaultValue: 7 },
-    ],
-    memoizable: false,
-  },
-
-  nQueens: {
-    name: "N-Queens (Count Solutions)",
-    description: "Count valid N-Queens placements",
-    code: `function countNQueens(n) {
-  let count = 0;
-  const board = Array(n).fill(-1);
-
-  function isSafe(row, col) {
-    for (let i = 0; i < row; i++) {
-      if (board[i] === col || Math.abs(board[i] - col) === Math.abs(i - row)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function solve(row) {
-    if (row === n) {
-      count++;
-      return;
-    }
-    for (let col = 0; col < n; col++) {
-      if (isSafe(row, col)) {
-        board[row] = col;
-        solve(row + 1);
-        board[row] = -1;
-      }
-    }
-  }
-
-  solve(0);
-  return count;
-}`,
-    parameters: [{ name: "n", type: "number", defaultValue: 4 }],
     memoizable: false,
   },
 }

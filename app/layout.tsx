@@ -39,6 +39,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
+        <a
+          href="#main-content"
+          className="bg-background text-foreground focus:ring-ring sr-only fixed top-4 left-4 z-100 rounded-md border px-3 py-2 shadow-lg focus:not-sr-only focus:outline-none focus:ring-2"
+        >
+          Skip to main content
+        </a>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

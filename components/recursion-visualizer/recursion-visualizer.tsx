@@ -1,11 +1,16 @@
 "use client"
 
-import { useState } from "react"
-import { Loader2 } from "lucide-react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
+import { Loader2 } from "lucide-react"
 
 import { DEFAULT_MAX_STEPS } from "@/lib/executor"
-import { RECURSION_TEMPLATES } from "@/lib/templates"
+import type { RecursionTemplateValue } from "@/lib/templates"
+import {
+  CUSTOM_BOILERPLATE_CODE,
+  CUSTOM_TEMPLATE_KEY,
+  RECURSION_TEMPLATES,
+} from "@/lib/templates"
 import type { RecursionNode } from "@/lib/tree-builder"
 import { useRecursionExecution } from "@/hooks/useRecursionExecution"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,6 +23,27 @@ import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationCanvas } from "./visualization-canvas"
 
+const LS_CUSTOM_CODE = "recviz_custom_code"
+const LS_CUSTOM_PARAMS = "recviz_custom_params"
+
+function loadCustomCode(): string {
+  try {
+    return localStorage.getItem(LS_CUSTOM_CODE) ?? CUSTOM_BOILERPLATE_CODE
+  } catch {
+    return CUSTOM_BOILERPLATE_CODE
+  }
+}
+
+function loadCustomParams(): RecursionTemplateValue[] {
+  try {
+    const raw = localStorage.getItem(LS_CUSTOM_PARAMS)
+    if (!raw) return []
+    return JSON.parse(raw) as RecursionTemplateValue[]
+  } catch {
+    return []
+  }
+}
+
 export function RecursionVisualizer() {
   const [selectedTemplate, setSelectedTemplate] = useState("fibonacci")
   const [code, setCode] = useState(RECURSION_TEMPLATES.fibonacci.code)
@@ -26,7 +52,29 @@ export function RecursionVisualizer() {
   const [enableMemoization, setEnableMemoization] = useState(false)
   const [selectedNode, setSelectedNode] = useState<RecursionNode | null>(null)
 
-  const template = RECURSION_TEMPLATES[selectedTemplate]
+  const [customParams, setCustomParams] = useState<RecursionTemplateValue[]>([])
+
+  const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
+
+  const template = isCustomMode
+    ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
+    : RECURSION_TEMPLATES[selectedTemplate]
+
+  useEffect(() => {
+    if (!isCustomMode) return
+    try {
+      localStorage.setItem(LS_CUSTOM_CODE, code)
+    } catch {
+    }
+  }, [isCustomMode, code])
+
+  useEffect(() => {
+    if (!isCustomMode) return
+    try {
+      localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
+    } catch {
+    }
+  }, [isCustomMode, customParams])
 
   const {
     trace,
@@ -49,11 +97,24 @@ export function RecursionVisualizer() {
     enableMemoization,
     maxSteps: DEFAULT_MAX_STEPS,
   })
+
   const treeRoot = getTreeRoot()
+
   const handleTemplateSelect = (templateName: string) => {
+    if (templateName === CUSTOM_TEMPLATE_KEY) {
+      const savedCode = loadCustomCode()
+      const savedParams = loadCustomParams()
+      setCustomParams(savedParams)
+      setCode(savedCode)
+    } else {
+      setCode(RECURSION_TEMPLATES[templateName].code)
+    }
     setSelectedTemplate(templateName)
-    setCode(RECURSION_TEMPLATES[templateName].code)
     setSelectedNode(null)
+  }
+
+  const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
+    setCustomParams(params)
   }
 
   const handleExecute = (
@@ -71,7 +132,11 @@ export function RecursionVisualizer() {
 
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
-      <main className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5">
+      <main
+        id="main-content"
+        className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5"
+      >
+        <h1 className="sr-only">RecViz recursion visualizer</h1>
         <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
           <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">
             <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
@@ -91,6 +156,8 @@ export function RecursionVisualizer() {
                 canClear={Boolean(trace)}
                 isLoading={isLoading}
                 error={error}
+                isCustomMode={isCustomMode}
+                onCustomParametersChange={handleCustomParametersChange}
               />
             </div>
           </div>
@@ -100,7 +167,11 @@ export function RecursionVisualizer() {
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
                   {isLoading ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)]">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)]"
+                    >
                       <Loader2 className="text-primary size-8 animate-spin" />
                       <p className="text-muted-foreground text-sm font-medium">
                         Processing recursion…

@@ -46,13 +46,19 @@ export function ControlPanel({
   const [showHelp, setShowHelp] = useState(false)
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
+  const optionsHeadingId = "recviz-options-heading"
+  const statsHeadingId = "recviz-stats-heading"
+  const speedLabelId = "recviz-animation-speed-label"
 
   return (
     <>
       <div className="flex flex-col gap-4">
-        <div className="border-border/70 bg-card/40 space-y-5 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+        <section
+          aria-labelledby={optionsHeadingId}
+          className="border-border/70 bg-card/40 space-y-5 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+        >
           <div className="space-y-1">
-            <Label>Options</Label>
+            <Label id={optionsHeadingId}>Options</Label>
             <p className="text-muted-foreground text-sm">
               Configure animation behavior, recursive-call caching, theme, and
               quick help.
@@ -102,6 +108,8 @@ export function ControlPanel({
                 variant="outline"
                 size="sm"
                 className="gap-2"
+                aria-label="Open help"
+                title="Open help"
               >
                 <HelpIcon className="h-4 w-4" />
               </Button>
@@ -110,13 +118,14 @@ export function ControlPanel({
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label className="text-muted-foreground text-xs">
+              <Label id={speedLabelId} className="text-muted-foreground text-xs">
                 Animation Speed
               </Label>
               <Badge variant="secondary">{executionSpeed.toFixed(1)}x</Badge>
             </div>
             <div className={cn(!enableStepByStepAnimation && "opacity-50")}>
               <Slider
+                aria-labelledby={speedLabelId}
                 value={[executionSpeed]}
                 min={0.5}
                 max={6}
@@ -126,12 +135,15 @@ export function ControlPanel({
               />
             </div>
           </div>
-        </div>
+        </section>
 
         {totalSteps > 0 && (
-          <div className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
+          <section
+            aria-labelledby={statsHeadingId}
+            className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+          >
             <div className="space-y-1">
-              <Label>Execution Stats</Label>
+              <Label id={statsHeadingId}>Execution Stats</Label>
               <p className="text-muted-foreground text-sm">
                 Summary for the current recursion run.
               </p>
@@ -173,7 +185,7 @@ export function ControlPanel({
                 </div>
               )}
             </div>
-          </div>
+          </section>
         )}
       </div>
       <HelpPanel open={showHelp} onOpenChange={setShowHelp} />
