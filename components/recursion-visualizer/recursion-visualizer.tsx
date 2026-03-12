@@ -12,7 +12,7 @@ import {
   RECURSION_TEMPLATES,
 } from "@/lib/templates"
 import type { RecursionNode } from "@/lib/tree-builder"
-import { useRecursionExecution } from "@/hooks/useRecursionExecution"
+import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
