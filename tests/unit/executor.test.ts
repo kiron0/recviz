@@ -74,6 +74,9 @@ describe("executeRecursiveFunction", () => {
     )
 
     expect(result.success).toBe(false)
+    if (result.success) {
+      throw new Error("Expected execution to fail")
+    }
     expect(result.error).toContain("Maximum execution steps exceeded")
   })
 

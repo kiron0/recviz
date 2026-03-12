@@ -1,32 +1,58 @@
 "use client"
 
-import * as React from "react"
-import Image from "next/image"
+import { Config } from "@/config"
+import { Home, Loader2, RefreshCw } from "lucide-react"
 import Link from "next/link"
-import { Home, Loader2 } from "lucide-react"
+import * as React from "react"
 
-import { DEFAULT_MAX_STEPS } from "@/lib/executor"
-import type { RecursionTemplateValue } from "@/lib/templates"
-import {
-  CUSTOM_BOILERPLATE_CODE,
-  CUSTOM_TEMPLATE_KEY,
-  RECURSION_TEMPLATES,
-} from "@/lib/templates"
-import type { RecursionNode } from "@/lib/tree-builder"
-import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useRecursionExecution } from "@/hooks/use-recursion-execution"
+import { DEFAULT_MAX_STEPS } from "@/lib/executor"
+import type { RecursionTemplateValue } from "@/lib/templates"
+import {
+          CUSTOM_BOILERPLATE_CODE,
+          CUSTOM_TEMPLATE_KEY,
+          RECURSION_TEMPLATES,
+} from "@/lib/templates"
+import type { RecursionNode } from "@/lib/tree-builder"
+import {
+          buildVisualizationSession,
+          decodeVisualizationSession,
+          encodeVisualizationSession,
+          getSavedVisualizationSessionsStorageKey,
+          parseSavedVisualizationSessions,
+          parseVisualizationSession,
+          removeSavedVisualizationSession,
+          upsertSavedVisualizationSession,
+          type SavedVisualizationSession,
+          type VisualizationSession,
+          type VisualizationSessionDraftInput,
+} from "@/lib/visualization-session"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
+import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { TemplateSelector } from "./template-selector"
-import { Config } from "@/config"
+import { WorkspacePanel } from "./workspace-panel"
 
 const LS_CUSTOM_CODE = "recviz_custom_code"
 const LS_CUSTOM_PARAMS = "recviz_custom_params"
+
+interface EditorInputsState {
+  parameters: Array<{ name: string; value: string }>
+  globals: Array<{ name: string; value: string }>
+}
+
+interface PendingWorkspaceExecution {
+  args: string[]
+  globals: Array<{ name: string; value: string }>
+  animate: boolean
+  source: "shared" | "import" | "saved"
+}
 
 function loadCustomCode(): string {
   try {
@@ -46,37 +72,122 @@ function loadCustomParams(): RecursionTemplateValue[] {
   }
 }
 
+function buildParameterRows(parameters: RecursionTemplateValue[]) {
+  return parameters.map((parameter) => ({
+    name: parameter.name,
+    value: String(parameter.defaultValue),
+  }))
+}
+
+function buildGlobalRows(globalVariables?: RecursionTemplateValue[]) {
+  if (!globalVariables || globalVariables.length === 0) {
+    return [{ name: "", value: "" }]
+  }
+
+  return globalVariables.map((variable) => ({
+    name: variable.name,
+    value: String(variable.defaultValue),
+  }))
+}
+
+function buildTemplateEditorInputs(
+  templateName: string,
+  customParams: RecursionTemplateValue[] = []
+): EditorInputsState {
+  const template =
+    templateName === CUSTOM_TEMPLATE_KEY
+      ? {
+          ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY],
+          parameters: customParams,
+        }
+      : RECURSION_TEMPLATES[templateName]
+
+  return {
+    parameters: buildParameterRows(template.parameters),
+    globals: buildGlobalRows(template.globalVariables),
+  }
+}
+
+function parseImportedSession(rawValue: string) {
+  const trimmed = rawValue.trim()
+  if (!trimmed) {
+    throw new Error("Paste a share URL, share code, or exported JSON.")
+  }
+
+  if (trimmed.startsWith("{")) {
+    return parseVisualizationSession(JSON.parse(trimmed))
+  }
+
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("?") ||
+    trimmed.includes(`${Config.keys.shareParam}=`)
+  ) {
+    const url = trimmed.startsWith("?")
+      ? new URL(`${Config.contact.website}/visualize${trimmed}`)
+      : new URL(trimmed, `${Config.contact.website}/visualize`)
+    const shareValue = url.searchParams.get(Config.keys.shareParam)
+
+    if (!shareValue) {
+      throw new Error(
+        `The provided link does not contain a ${Config.title} share code.`
+      )
+    }
+
+    return decodeVisualizationSession(shareValue)
+  }
+
+  return decodeVisualizationSession(trimmed)
+}
+
 export function Visualizer() {
   const [selectedTemplate, setSelectedTemplate] = React.useState("fibonacci")
   const [code, setCode] = React.useState(RECURSION_TEMPLATES.fibonacci.code)
   const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
     React.useState(true)
   const [enableMemoization, setEnableMemoization] = React.useState(false)
-  const [selectedNode, setSelectedNode] =
-    React.useState<RecursionNode | null>(null)
-
-  const [customParams, setCustomParams] =
-    React.useState<RecursionTemplateValue[]>([])
+  const [selectedNode, setSelectedNode] = React.useState<RecursionNode | null>(
+    null
+  )
+  const [customParams, setCustomParams] = React.useState<
+    RecursionTemplateValue[]
+  >([])
+  const [editorInputs, setEditorInputs] = React.useState<EditorInputsState>(
+    () => buildTemplateEditorInputs("fibonacci")
+  )
+  const [editorSeedVersion, setEditorSeedVersion] = React.useState(0)
+  const [savedSessions, setSavedSessions] = React.useState<
+    SavedVisualizationSession[]
+  >([])
+  const [pendingWorkspaceExecution, setPendingWorkspaceExecution] =
+    React.useState<PendingWorkspaceExecution | null>(null)
+  const [restoreSource, setRestoreSource] = React.useState<
+    PendingWorkspaceExecution["source"] | null
+  >(null)
+  const [activeSavedSessionId, setActiveSavedSessionId] = React.useState<
+    string | null
+  >(null)
+  const hasHydratedRef = React.useRef(false)
+  const lastCustomDraftRef = React.useRef<{
+    code: string
+    customParams: RecursionTemplateValue[]
+    inputs: EditorInputsState
+  }>({
+    code: CUSTOM_BOILERPLATE_CODE,
+    customParams: [],
+    inputs: buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY),
+  })
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
+  const savedSessionsStorageKey = React.useMemo(
+    () => getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
+    []
+  )
 
   const template = isCustomMode
     ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
     : RECURSION_TEMPLATES[selectedTemplate]
-
-  React.useEffect(() => {
-    if (!isCustomMode) return
-    try {
-      localStorage.setItem(LS_CUSTOM_CODE, code)
-    } catch {}
-  }, [isCustomMode, code])
-
-  React.useEffect(() => {
-    if (!isCustomMode) return
-    try {
-      localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
-    } catch {}
-  }, [isCustomMode, customParams])
 
   const {
     trace,
@@ -84,6 +195,7 @@ export function Visualizer() {
     currentStep,
     isLoading,
     error,
+    diagnostic,
     executionSpeed,
     result,
     executionTime,
@@ -101,18 +213,213 @@ export function Visualizer() {
   })
 
   const treeRoot = getTreeRoot()
+  const hasVisualization = Boolean(trace && treeRoot)
+  const isRestoringSession = restoreSource !== null
+  const isBusy = isLoading || isRestoringSession
+
+  const buildDraft = React.useCallback(
+    (inputs: EditorInputsState): VisualizationSessionDraftInput => ({
+      selectedTemplate,
+      code,
+      customParams,
+      parameters: inputs.parameters,
+      globals: inputs.globals,
+      settings: {
+        enableStepByStepAnimation,
+        enableMemoization,
+        executionSpeed,
+      },
+    }),
+    [
+      code,
+      customParams,
+      enableMemoization,
+      enableStepByStepAnimation,
+      executionSpeed,
+      selectedTemplate,
+    ]
+  )
+
+  const applySession = React.useCallback(
+    (
+      session: VisualizationSession,
+      options?: {
+        rerun?: boolean
+        animate?: boolean
+        source?: PendingWorkspaceExecution["source"]
+      }
+    ) => {
+      const nextSelectedTemplate = session.selectedTemplate
+      const nextCustomParams = session.customParams ?? []
+      const nextInputs = {
+        parameters:
+          session.parameters.length > 0
+            ? session.parameters
+            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
+                .parameters,
+        globals:
+          session.globals.length > 0
+            ? session.globals
+            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
+                .globals,
+      }
+
+      setSelectedTemplate(nextSelectedTemplate)
+      setCode(session.code)
+      setCustomParams(nextCustomParams)
+      setEnableStepByStepAnimation(session.settings.enableStepByStepAnimation)
+      setEnableMemoization(session.settings.enableMemoization)
+      setExecutionSpeed(session.settings.executionSpeed)
+      setEditorInputs(nextInputs)
+      if (options?.rerun) {
+        const source = options.source ?? "saved"
+        setRestoreSource(source)
+        setPendingWorkspaceExecution({
+          args: nextInputs.parameters.map((parameter) => parameter.value),
+          globals: nextInputs.globals,
+          animate: options.animate ?? false,
+          source,
+        })
+      } else {
+        setRestoreSource(null)
+        setPendingWorkspaceExecution(null)
+      }
+      setEditorSeedVersion((value) => value + 1)
+      setSelectedNode(null)
+      clearExecution()
+    },
+    [clearExecution, setExecutionSpeed]
+  )
+
+  React.useEffect(() => {
+    if (!pendingWorkspaceExecution) return
+
+    const nextExecution = pendingWorkspaceExecution
+    setPendingWorkspaceExecution(null)
+
+    let cancelled = false
+
+    const runRestore = async () => {
+      setSelectedNode(null)
+
+      try {
+        await executeWithArgs(
+          nextExecution.args,
+          nextExecution.globals,
+          { animate: nextExecution.animate }
+        )
+      } finally {
+        if (!cancelled) {
+          setRestoreSource(null)
+        }
+      }
+    }
+
+    void runRestore()
+
+    return () => {
+      cancelled = true
+    }
+  }, [executeWithArgs, pendingWorkspaceExecution])
+
+  React.useEffect(() => {
+    try {
+      const rawSessions = localStorage.getItem(savedSessionsStorageKey)
+      if (rawSessions) {
+        setSavedSessions(
+          parseSavedVisualizationSessions(JSON.parse(rawSessions))
+        )
+      }
+
+      const searchParams = new URLSearchParams(window.location.search)
+      const sharedState = searchParams.get(Config.keys.shareParam)
+      if (sharedState) {
+        applySession(decodeVisualizationSession(sharedState), {
+          rerun: true,
+          animate: false,
+          source: "shared",
+        })
+      } else {
+        const draft = localStorage.getItem(Config.keys.storageKey)
+        if (draft) {
+          applySession(parseVisualizationSession(JSON.parse(draft)))
+        }
+      }
+    } catch {
+      // Ignore broken persisted state and start from defaults.
+    } finally {
+      hasHydratedRef.current = true
+    }
+  }, [applySession, savedSessionsStorageKey])
+
+  React.useEffect(() => {
+    if (!isCustomMode) return
+
+    lastCustomDraftRef.current = {
+      code,
+      customParams,
+      inputs: editorInputs,
+    }
+
+    try {
+      localStorage.setItem(LS_CUSTOM_CODE, code)
+      localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
+    } catch {}
+  }, [code, customParams, editorInputs, isCustomMode])
+
+  React.useEffect(() => {
+    if (!hasHydratedRef.current) return
+
+    try {
+      const session = buildVisualizationSession(buildDraft(editorInputs))
+      localStorage.setItem(Config.keys.storageKey, JSON.stringify(session))
+    } catch {
+      // Ignore persistence failures.
+    }
+  }, [buildDraft, editorInputs])
+
+  React.useEffect(() => {
+    if (!hasHydratedRef.current) return
+
+    try {
+      localStorage.setItem(
+        savedSessionsStorageKey,
+        JSON.stringify(savedSessions)
+      )
+    } catch {
+      // Ignore persistence failures.
+    }
+  }, [savedSessions, savedSessionsStorageKey])
 
   const handleTemplateSelect = (templateName: string) => {
-    if (templateName === CUSTOM_TEMPLATE_KEY) {
-      const savedCode = loadCustomCode()
-      const savedParams = loadCustomParams()
-      setCustomParams(savedParams)
-      setCode(savedCode)
-    } else {
+    const nextInputs =
+      templateName === CUSTOM_TEMPLATE_KEY
+        ? (() => {
+            const remembered = lastCustomDraftRef.current
+            if (remembered.code !== CUSTOM_BOILERPLATE_CODE) {
+              setCustomParams(remembered.customParams)
+              setCode(remembered.code)
+              return remembered.inputs
+            }
+
+            const savedCode = loadCustomCode()
+            const savedParams = loadCustomParams()
+            setCustomParams(savedParams)
+            setCode(savedCode)
+            return buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY, savedParams)
+          })()
+        : buildTemplateEditorInputs(templateName)
+
+    if (templateName !== CUSTOM_TEMPLATE_KEY) {
       setCode(RECURSION_TEMPLATES[templateName].code)
     }
+
     setSelectedTemplate(templateName)
+    setEditorInputs(nextInputs)
+    setEditorSeedVersion((value) => value + 1)
     setSelectedNode(null)
+    setActiveSavedSessionId(null)
+    clearExecution()
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
@@ -123,6 +430,13 @@ export function Visualizer() {
     args: string[],
     globalVariables: Array<{ name: string; value: string }>
   ) => {
+    setEditorInputs((current) => ({
+      parameters: current.parameters.map((parameter, index) => ({
+        name: parameter.name,
+        value: args[index] ?? parameter.value,
+      })),
+      globals: globalVariables.length > 0 ? globalVariables : current.globals,
+    }))
     setSelectedNode(null)
     executeWithArgs(args, globalVariables)
   }
@@ -132,6 +446,105 @@ export function Visualizer() {
     clearExecution()
   }
 
+  const handleEditorStateChange = React.useCallback(
+    (inputs: EditorInputsState) => {
+      setEditorInputs(inputs)
+    },
+    []
+  )
+
+  const handleSaveSession = React.useCallback(
+    (name: string, inputs: EditorInputsState) => {
+      const normalizedName = name.trim()
+      const existing = savedSessions.find(
+        (session) => session.id === activeSavedSessionId
+      )
+      const shouldUpdateExisting =
+        existing?.name.trim().toLowerCase() === normalizedName.toLowerCase()
+      const session = buildVisualizationSession(buildDraft(inputs), {
+        id: shouldUpdateExisting ? existing?.id : undefined,
+        createdAt: shouldUpdateExisting ? existing?.createdAt : undefined,
+        name: normalizedName,
+      })
+
+      setSavedSessions((current) =>
+        upsertSavedVisualizationSession(current, session, normalizedName)
+      )
+      setActiveSavedSessionId(session.id)
+
+      return shouldUpdateExisting
+        ? `Updated "${normalizedName}" in your ${Config.title} workspace.`
+        : `Saved "${normalizedName}" to your ${Config.title} workspace.`
+    },
+    [activeSavedSessionId, buildDraft, savedSessions]
+  )
+
+  const handleLoadSession = React.useCallback(
+    (id: string) => {
+      const session = savedSessions.find((entry) => entry.id === id)
+      if (!session) {
+        throw new Error("That saved visualization no longer exists.")
+      }
+
+      applySession(session, { rerun: true, animate: false, source: "saved" })
+      setActiveSavedSessionId(session.id)
+
+      return `Loaded "${session.name}" and reran the visualization.`
+    },
+    [applySession, savedSessions]
+  )
+
+  const handleDeleteSession = React.useCallback(
+    (id: string) => {
+      const session = savedSessions.find((entry) => entry.id === id)
+      if (!session) {
+        throw new Error("That saved visualization no longer exists.")
+      }
+
+      setSavedSessions((current) =>
+        removeSavedVisualizationSession(current, id)
+      )
+      if (activeSavedSessionId === id) {
+        setActiveSavedSessionId(null)
+      }
+
+      return `Deleted "${session.name}".`
+    },
+    [activeSavedSessionId, savedSessions]
+  )
+
+  const handleCreateShareUrl = React.useCallback(
+    (inputs: EditorInputsState) => {
+      const session = buildVisualizationSession(buildDraft(inputs))
+      const shareCode = encodeVisualizationSession(session)
+      const url = new URL("/visualize", window.location.origin)
+      url.searchParams.set(Config.keys.shareParam, shareCode)
+      return url.toString()
+    },
+    [buildDraft]
+  )
+
+  const handleExportSession = React.useCallback(
+    (inputs: EditorInputsState) =>
+      JSON.stringify(buildVisualizationSession(buildDraft(inputs)), null, 2),
+    [buildDraft]
+  )
+
+  const handleImportSession = React.useCallback(
+    (rawValue: string) => {
+      const session = parseImportedSession(rawValue)
+      applySession(session, {
+        rerun: true,
+        animate: false,
+        source: "import",
+      })
+      setActiveSavedSessionId(null)
+
+      return `Imported "${session.name ?? session.selectedTemplate}" and reran the visualization.`
+    },
+    [applySession]
+  )
+
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
       <main
@@ -139,7 +552,7 @@ export function Visualizer() {
         className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5"
       >
         <h1 className="sr-only">
-          RecViz recursion visualizer — {Config.description}
+          {Config.tagLine} — {Config.description}
         </h1>
         <div className="mb-3 flex items-center justify-start gap-2 sm:mb-4 lg:hidden">
           <Link
@@ -175,11 +588,16 @@ export function Visualizer() {
                 onCodeChange={setCode}
                 globalVariables={template.globalVariables}
                 parameters={template.parameters}
+                initialParameterValues={editorInputs.parameters}
+                initialGlobalValues={editorInputs.globals}
+                seedVersion={editorSeedVersion}
+                onEditorStateChange={handleEditorStateChange}
                 onExecute={handleExecute}
                 onClear={handleClear}
                 canClear={Boolean(trace)}
-                isLoading={isLoading}
+                isLoading={isBusy}
                 error={error}
+                diagnostic={diagnostic}
                 isCustomMode={isCustomMode}
                 onCustomParametersChange={handleCustomParametersChange}
               />
@@ -190,18 +608,26 @@ export function Visualizer() {
             <Card className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm">
               <div className="flex min-h-0 flex-1 flex-col">
                 <CardContent className="min-h-0 flex-1 p-0">
-                  {isLoading ? (
+                  {isBusy ? (
                     <div
                       role="status"
                       aria-live="polite"
-                      className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)]"
+                      className="flex h-full flex-col items-center justify-center gap-4"
                     >
                       <Loader2 className="text-primary size-8 animate-spin" />
-                      <p className="text-muted-foreground text-sm font-medium">
-                        Processing recursion…
+                      <p className="text-sm font-medium">
+                        {isRestoringSession
+                          ? "Loading visualization…"
+                          : "Processing recursion…"}
                       </p>
-                      <p className="text-muted-foreground/80 text-xs">
-                        Building execution trace
+                      <p className="text-xs">
+                        {restoreSource === "shared"
+                          ? "Opening the shared recursion run"
+                          : restoreSource === "import"
+                            ? "Importing the saved recursion snapshot"
+                            : restoreSource === "saved"
+                              ? "Loading the saved workspace"
+                              : "Building execution trace"}
                       </p>
                     </div>
                   ) : trace && treeRoot ? (
@@ -213,34 +639,26 @@ export function Visualizer() {
                       onStepChange={setCurrentStep}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e7efff_100%)] px-6 text-center text-slate-600 dark:bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.14),transparent_30%),linear-gradient(180deg,#14181f_0%,#0b0e13_100%)] dark:text-white/70">
-                      <div className="max-w-xl space-y-4 rounded-2xl border border-slate-200/80 bg-white/70 px-6 py-8 shadow-lg backdrop-blur dark:border-white/10 dark:bg-white/3">
-                        <div className="mx-auto flex size-18 items-center justify-center rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/5">
-                          <Image
-                            src="/icon.svg"
-                            alt={`${Config.title} icon`}
-                            width={512}
-                            height={512}
-                            className="size-12"
-                          />
+                    <div className="flex h-full items-center justify-center px-6 text-center">
+                      <div className="bg-card max-w-xl space-y-4 rounded-2xl border px-6 py-8 shadow-lg backdrop-blur">
+                        <div className="bg-card mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm">
+                          <RefreshCw className="size-10" />
                         </div>
                         <div className="space-y-2">
-                          <div className="text-lg font-semibold text-slate-900 dark:text-white">
+                          <div className="text-lg font-semibold">
                             {Config.title}
                           </div>
-                          <p className="text-sm text-slate-500 dark:text-white/60">
-                            {Config.description}
-                          </p>
+                          <p className="text-sm">{Config.description}</p>
                         </div>
                         <p className="text-xs font-semibold tracking-[0.2em]">
                           By{" "}
                           <a
-                            href="https://kiron.dev"
+                            href={Config.contact.website}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sky-500 hover:underline"
                           >
-                            Toufiq Hasan Kiron
+                            {Config.contact.name}
                           </a>
                         </p>
                       </div>
@@ -255,18 +673,34 @@ export function Visualizer() {
             <ScrollArea className="lg:h-full">
               <div className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col">
                 <ControlPanel
-                  totalSteps={trace?.totalSteps || 0}
                   executionSpeed={executionSpeed}
                   onSpeedChange={setExecutionSpeed}
+                  enableStepByStepAnimation={enableStepByStepAnimation}
+                  onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+                  enableMemoization={enableMemoization}
+                  onMemoizationToggle={setEnableMemoization}
+                />
+                <WorkspacePanel
+                  editorState={editorInputs}
+                  hasVisualization={hasVisualization}
+                  isLoading={isBusy}
+                  savedSessions={savedSessions}
+                  selectedSavedSessionId={activeSavedSessionId}
+                  onSelectedSavedSessionIdChange={setActiveSavedSessionId}
+                  onSaveSession={handleSaveSession}
+                  onLoadSession={handleLoadSession}
+                  onDeleteSession={handleDeleteSession}
+                  onCreateShareUrl={handleCreateShareUrl}
+                  onExportSession={handleExportSession}
+                  onImportSession={handleImportSession}
+                />
+                <ExecutionStatsPanel
+                  totalSteps={trace?.totalSteps || 0}
                   result={result}
                   executionTime={executionTime}
                   memoHits={trace?.memoHits || 0}
                   totalCalls={trace?.totalCalls || 0}
                   maxDepth={trace?.maxDepth || 0}
-                  enableStepByStepAnimation={enableStepByStepAnimation}
-                  onStepByStepAnimationToggle={setEnableStepByStepAnimation}
-                  enableMemoization={enableMemoization}
-                  onMemoizationToggle={setEnableMemoization}
                 />
                 {selectedNode ? (
                   <NodeDetailsPanel node={selectedNode} />

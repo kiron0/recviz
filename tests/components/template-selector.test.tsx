@@ -1,14 +1,79 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { TemplateSelector } from "@/components/visualize/template-selector"
 
+vi.mock("@/components/ui/select", () => {
+  let currentValue = ""
+  let onValueChange: ((value: string) => void) | undefined
+
+  return {
+    Select: ({
+      value,
+      onValueChange: handleValueChange,
+      children,
+    }: {
+      value: string
+      onValueChange?: (value: string) => void
+      children: React.ReactNode
+    }) => {
+      currentValue = value
+      onValueChange = handleValueChange
+      return <div>{children}</div>
+    },
+    SelectTrigger: ({
+      id,
+      children,
+    }: {
+      id?: string
+      children: React.ReactNode
+    }) => (
+      <button
+        type="button"
+        role="combobox"
+        id={id}
+        aria-controls="template-selector-options"
+        aria-expanded="false"
+      >
+        {children}
+      </button>
+    ),
+    SelectValue: ({ placeholder }: { placeholder?: string }) => (
+      <span>{currentValue || placeholder}</span>
+    ),
+    SelectContent: ({ children }: { children: React.ReactNode }) => (
+      <div id="template-selector-options">{children}</div>
+    ),
+    SelectGroup: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+    SelectLabel: ({ children }: { children: React.ReactNode }) => (
+      <div>{children}</div>
+    ),
+    SelectSeparator: () => <hr />,
+    SelectItem: ({
+      value,
+      children,
+    }: {
+      value: string
+      children: React.ReactNode
+    }) => (
+      <button
+        type="button"
+        role="option"
+        aria-selected={currentValue === value}
+        onClick={() => onValueChange?.(value)}
+      >
+        {children}
+      </button>
+    ),
+  }
+})
+
 describe("TemplateSelector", () => {
-  it("renders the template combobox with custom and built-in options", async () => {
-    const user = userEvent.setup()
+  it("renders the template combobox with custom and built-in options", () => {
     const onTemplateSelect = vi.fn()
 
     render(
@@ -18,16 +83,14 @@ describe("TemplateSelector", () => {
       />
     )
 
-    const trigger = screen.getByRole("combobox", { name: /template/i })
-    expect(trigger).toBeInTheDocument()
-    expect(trigger).toHaveTextContent("Fibonacci")
-
-    await user.click(trigger)
-
+    expect(
+      screen.getByRole("combobox", { name: /template/i })
+    ).toBeInTheDocument()
+    expect(screen.getByText("fibonacci")).toBeInTheDocument()
     expect(screen.getByText("Custom — write your own")).toBeInTheDocument()
     expect(screen.getByText("Built-in templates")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("option", { name: "Factorial" }))
+    fireEvent.click(screen.getByRole("option", { name: "Factorial" }))
     expect(onTemplateSelect).toHaveBeenCalledWith("factorial")
   })
 })

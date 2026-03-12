@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo } from "react"
+import { useEffect, useMemo, useCallback } from "react"
 import dynamic from "next/dynamic"
 import { zodResolver } from "@hookform/resolvers/zod"
 import type { Monaco } from "@monaco-editor/react"
@@ -10,6 +10,7 @@ import { useTheme } from "next-themes"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
+import type { ExecutionDiagnostic } from "@/lib/executor"
 import {
   extractFunctionName,
   parseArguments,
@@ -42,30 +43,11 @@ import {
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
   loading: () => (
-    <div className="border-border/40 text-muted-foreground flex h-60 items-center justify-center rounded-lg border bg-[#1e1e1e] text-sm">
+    <div className="border-border/40 text-muted-foreground flex h-48 items-center justify-center rounded-lg border bg-background text-sm">
       Loading editor…
     </div>
   ),
 })
-
-interface CodeEditorProps {
-  code: string
-  onCodeChange: (code: string) => void
-  globalVariables?: RecursionTemplateValue[]
-  parameters: RecursionTemplateValue[]
-  onExecute: (
-    args: string[],
-    globalVariables: Array<{ name: string; value: string }>
-  ) => void
-  onClear: () => void
-  canClear: boolean
-  isLoading: boolean
-  error: string | null
-  isCustomMode?: boolean
-  onCustomParametersChange?: (params: RecursionTemplateValue[]) => void
-}
-
-const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
 
 type ArgumentType = "number" | "string" | "array"
 
@@ -75,6 +57,32 @@ type EditorFormValues = {
   globals: Array<{ name: string; value: string }>
 }
 
+interface CodeEditorProps {
+  code: string
+  onCodeChange: (code: string) => void
+  globalVariables?: RecursionTemplateValue[]
+  parameters: RecursionTemplateValue[]
+  initialParameterValues?: Array<{ name: string; value: string }>
+  initialGlobalValues?: Array<{ name: string; value: string }>
+  seedVersion?: number
+  onEditorStateChange?: (state: {
+    parameters: Array<{ name: string; value: string }>
+    globals: Array<{ name: string; value: string }>
+  }) => void
+  onExecute: (
+    args: string[],
+    globalVariables: Array<{ name: string; value: string }>
+  ) => void
+  onClear: () => void
+  canClear: boolean
+  isLoading: boolean
+  error: string | null
+  diagnostic?: ExecutionDiagnostic | null
+  isCustomMode?: boolean
+  onCustomParametersChange?: (params: RecursionTemplateValue[]) => void
+}
+
+const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
 const identifierRegex = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
 function extractParamNames(code: string): string[] {
@@ -82,7 +90,7 @@ function extractParamNames(code: string): string[] {
   if (!match) return []
   return match[1]
     .split(",")
-    .map((s) => s.trim())
+    .map((value) => value.trim())
     .filter(Boolean)
 }
 
@@ -109,12 +117,12 @@ function buildEditorSchema(
 
           try {
             new Function(value)
-          } catch (err) {
-            const msg =
-              err instanceof SyntaxError
-                ? `Syntax error: ${err.message}`
+          } catch (error) {
+            const message =
+              error instanceof SyntaxError
+                ? `Syntax error: ${error.message}`
                 : "Invalid function definition"
-            ctx.addIssue({ code: "custom", message: msg })
+            ctx.addIssue({ code: "custom", message })
           }
         }),
       parameters: z.array(
@@ -173,15 +181,17 @@ function buildEditorSchema(
       if (!isCustomMode) {
         try {
           parseArguments(
-            value.parameters.map((p) => p.value),
+            value.parameters.map((parameter) => parameter.value),
             getArgumentTypes()
           )
-        } catch (err) {
+        } catch (error) {
           ctx.addIssue({
             code: "custom",
             path: ["parameters"],
             message:
-              err instanceof Error ? err.message : "Invalid parameter values",
+              error instanceof Error
+                ? error.message
+                : "Invalid parameter values",
           })
         }
       }
@@ -193,12 +203,14 @@ function buildEditorSchema(
             .map((row) => ({ name: row.name, value: row.value })),
           functionName
         )
-      } catch (err) {
+      } catch (error) {
         ctx.addIssue({
           code: "custom",
           path: ["globals"],
           message:
-            err instanceof Error ? err.message : "Invalid global variables",
+            error instanceof Error
+              ? error.message
+              : "Invalid global variables",
         })
       }
     })
@@ -284,40 +296,52 @@ export function CodeEditor({
   onCodeChange,
   globalVariables = EMPTY_GLOBAL_VARIABLES,
   parameters,
+  initialParameterValues,
+  initialGlobalValues,
+  seedVersion = 0,
+  onEditorStateChange,
   onExecute,
   onClear,
   canClear,
   isLoading,
   error,
+  diagnostic,
   isCustomMode = false,
   onCustomParametersChange,
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme()
 
   const schema = useMemo(() => {
-    const snapshot = parameters.map((p) => p.type)
+    const snapshot = parameters.map((parameter) => parameter.type)
     return buildEditorSchema(() => snapshot, isCustomMode)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCustomMode])
 
-  const defaultParameters = useMemo(
+  const seededParameters = useMemo(
     () =>
-      parameters.map((p) => ({
-        name: p.name,
-        value: String(p.defaultValue),
-      })),
-    [parameters]
+      initialParameterValues && initialParameterValues.length > 0
+        ? initialParameterValues
+        : parameters.map((parameter) => ({
+            name: parameter.name,
+            value: String(parameter.defaultValue),
+          })),
+    [initialParameterValues, parameters]
   )
 
-  const defaultGlobals = useMemo(() => {
+  const seededGlobals = useMemo(() => {
+    if (initialGlobalValues && initialGlobalValues.length > 0) {
+      return initialGlobalValues
+    }
+
     if (globalVariables.length > 0) {
-      return globalVariables.map((gv) => ({
-        name: gv.name,
-        value: String(gv.defaultValue),
+      return globalVariables.map((globalVariable) => ({
+        name: globalVariable.name,
+        value: String(globalVariable.defaultValue),
       }))
     }
+
     return [{ name: "", value: "" }]
-  }, [globalVariables])
+  }, [globalVariables, initialGlobalValues])
 
   const form = useForm<EditorFormValues>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -325,8 +349,8 @@ export function CodeEditor({
     mode: "onChange",
     defaultValues: {
       code,
-      parameters: defaultParameters,
-      globals: defaultGlobals,
+      parameters: seededParameters,
+      globals: seededGlobals,
     },
   })
 
@@ -354,9 +378,20 @@ export function CodeEditor({
     form.setValue("code", code, { shouldValidate: true, shouldDirty: false })
   }, [code, form])
 
-  const codeWatch = useWatch({ control: form.control, name: "code" })
   useEffect(() => {
-    const t = setTimeout(() => {
+    form.reset({
+      code,
+      parameters: seededParameters,
+      globals: seededGlobals,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, seedVersion])
+
+  const codeWatch = useWatch({ control: form.control, name: "code" })
+  const globalsWatch = useWatch({ control: form.control, name: "globals" })
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
       void form.trigger("code")
 
       if (!isCustomMode || !onCustomParametersChange) return
@@ -364,8 +399,9 @@ export function CodeEditor({
       const detectedNames = extractParamNames(codeWatch)
       const currentParams = form.getValues("parameters")
 
-      const merged: RecursionTemplateValue[] = detectedNames.map((name) => {
-        const existing = parameters.find((p) => p.name === name)
+      const mergedParams: RecursionTemplateValue[] = detectedNames.map((name) => {
+        const existing = parameters.find((parameter) => parameter.name === name)
+
         return (
           existing ?? {
             name,
@@ -375,23 +411,24 @@ export function CodeEditor({
         )
       })
 
-      const mergedFormRows = detectedNames.map((name) => {
-        const existingRow = currentParams.find((p) => p.name === name)
-        return { name, value: existingRow?.value ?? "" }
+      const mergedRows = detectedNames.map((name) => {
+        const current = currentParams.find((parameter) => parameter.name === name)
+        return { name, value: current?.value ?? "" }
       })
 
-      const currentNames = currentParams.map((p) => p.name)
+      const currentNames = currentParams.map((parameter) => parameter.name)
       const namesChanged =
         currentNames.length !== detectedNames.length ||
-        currentNames.some((n, i) => n !== detectedNames[i])
+        currentNames.some((name, index) => name !== detectedNames[index])
 
       if (namesChanged) {
-        parametersArray.replace(mergedFormRows)
+        parametersArray.replace(mergedRows)
       }
 
-      onCustomParametersChange(merged)
+      onCustomParametersChange(mergedParams)
     }, 250)
-    return () => clearTimeout(t)
+
+    return () => clearTimeout(timeout)
   }, [
     codeWatch,
     form,
@@ -400,6 +437,36 @@ export function CodeEditor({
     parameters,
     parametersArray,
   ])
+
+  useEffect(() => {
+    onEditorStateChange?.({
+      parameters: seededParameters,
+      globals: seededGlobals,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedVersion, onEditorStateChange])
+
+  useEffect(() => {
+    const subscription = form.watch((value) => {
+      onEditorStateChange?.({
+        parameters:
+          (value.parameters as Array<{ name: string; value: string }>) ??
+          form.getValues("parameters"),
+        globals:
+          (value.globals as Array<{ name: string; value: string }>) ??
+          form.getValues("globals"),
+      })
+    })
+
+    return () => subscription.unsubscribe()
+  }, [form, onEditorStateChange])
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      void form.trigger("globals")
+    }, 150)
+    return () => clearTimeout(timeout)
+  }, [form, globalsWatch])
 
   const handleFormat = () => {
     const formatted = formatRecursiveCode(form.getValues("code"))
@@ -417,29 +484,16 @@ export function CodeEditor({
   const handleExecute = () => {
     form.handleSubmit((values) => {
       onExecute(
-        values.parameters.map(
-          (p: EditorFormValues["parameters"][number]) => p.value
-        ),
+        values.parameters.map((parameter) => parameter.value),
         values.globals
-          .filter(
-            (row: EditorFormValues["globals"][number]) =>
-              row.name.trim() || row.value.trim()
-          )
-          .map((row: EditorFormValues["globals"][number]) => ({
+          .filter((row) => row.name.trim() || row.value.trim())
+          .map((row) => ({
             name: row.name,
             value: row.value,
           }))
       )
     })()
   }
-
-  const globalsWatch = useWatch({ control: form.control, name: "globals" })
-  useEffect(() => {
-    const t = setTimeout(() => {
-      void form.trigger("globals")
-    }, 150)
-    return () => clearTimeout(t)
-  }, [globalsWatch, form])
 
   const lastGlobal = globalsWatch?.[globalsWatch.length - 1]
   const canAddGlobalVariable =
@@ -452,13 +506,31 @@ export function CodeEditor({
     newType: RecursionTemplateValueType
   ) => {
     if (!onCustomParametersChange) return
-    const updated = parameters.map((p, i) =>
-      i === index ? { ...p, type: newType } : p
+
+    const updatedParams = parameters.map((parameter, parameterIndex) =>
+      parameterIndex === index
+        ? { ...parameter, type: newType }
+        : parameter
     )
-    onCustomParametersChange(updated)
+    onCustomParametersChange(updatedParams)
   }
 
   const formParams = parametersArray.fields
+  const activeDiagnostic:
+    | Pick<
+        ExecutionDiagnostic,
+        "title" | "message" | "suggestions" | "details"
+      >
+    | null = diagnostic
+    ? diagnostic
+    : error
+      ? {
+          title: "Execution failed",
+          message: error,
+          suggestions: [],
+          details: undefined,
+        }
+      : null
 
   return (
     <Form {...form}>
@@ -488,15 +560,15 @@ export function CodeEditor({
               </div>
 
               <div className="space-y-3">
-                {globalsArray.fields.map((f, index) => (
+                {globalsArray.fields.map((field, index) => (
                   <div
-                    key={f.id}
+                    key={field.id}
                     className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2"
                   >
                     <FormField
                       control={form.control}
                       name={`globals.${index}.name`}
-                      render={({ field }) => (
+                      render={({ field: inputField }) => (
                         <FormItem className="space-y-1">
                           <Label
                             htmlFor={`global-name-${index}`}
@@ -510,7 +582,7 @@ export function CodeEditor({
                               type="text"
                               className="text-sm"
                               placeholder="name"
-                              {...field}
+                              {...inputField}
                             />
                           </FormControl>
                           <FormMessage className="text-xs" />
@@ -523,7 +595,7 @@ export function CodeEditor({
                     <FormField
                       control={form.control}
                       name={`globals.${index}.value`}
-                      render={({ field }) => (
+                      render={({ field: inputField }) => (
                         <FormItem className="space-y-1">
                           <Label
                             htmlFor={`global-value-${index}`}
@@ -537,7 +609,7 @@ export function CodeEditor({
                               type="text"
                               className="text-sm"
                               placeholder="[1, 3, 4]"
-                              {...field}
+                              {...inputField}
                             />
                           </FormControl>
                           <FormMessage className="text-xs" />
@@ -549,7 +621,7 @@ export function CodeEditor({
               </div>
               {typeof form.formState.errors.globals?.message === "string" && (
                 <p className="text-destructive text-xs" role="alert">
-                  {form.formState.errors.globals?.message}
+                  {form.formState.errors.globals.message}
                 </p>
               )}
             </section>
@@ -585,7 +657,7 @@ export function CodeEditor({
                         aria-labelledby="function-code-heading"
                       >
                         <MonacoEditor
-                          height="240px"
+                          height="192px"
                           language="javascript"
                           theme={monacoTheme}
                           value={field.value}
@@ -641,10 +713,10 @@ export function CodeEditor({
                                 </span>
                                 <Select
                                   value={paramMeta?.type ?? "number"}
-                                  onValueChange={(v) =>
+                                  onValueChange={(value) =>
                                     handleCustomParamTypeChange(
                                       index,
-                                      v as RecursionTemplateValueType
+                                      value as RecursionTemplateValueType
                                     )
                                   }
                                 >
@@ -707,18 +779,35 @@ export function CodeEditor({
               {typeof form.formState.errors.parameters?.message ===
                 "string" && (
                 <p className="text-destructive text-xs" role="alert">
-                  {form.formState.errors.parameters?.message}
+                  {form.formState.errors.parameters.message}
                 </p>
               )}
             </section>
 
-            {error && (
+            {activeDiagnostic && (
               <div
                 role="alert"
                 aria-live="assertive"
-                className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3 text-sm"
+                className="border-destructive/30 bg-destructive/10 rounded-lg border p-4 text-sm"
               >
-                {error}
+                <div className="text-destructive font-medium">
+                  {activeDiagnostic.title}
+                </div>
+                <p className="text-destructive/90 mt-1">
+                  {activeDiagnostic.message}
+                </p>
+                {activeDiagnostic.details && (
+                  <p className="text-destructive/80 mt-2 text-xs">
+                    {activeDiagnostic.details}
+                  </p>
+                )}
+                {activeDiagnostic.suggestions.length > 0 && (
+                  <ul className="text-destructive/90 mt-3 list-inside list-disc space-y-1 text-xs">
+                    {activeDiagnostic.suggestions.map((suggestion) => (
+                      <li key={suggestion}>{suggestion}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>

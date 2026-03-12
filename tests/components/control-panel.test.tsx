@@ -84,17 +84,11 @@ describe("ControlPanel", () => {
     themeMocks.setTheme.mockReset()
   })
 
-  it("renders execution stats and formatted result", () => {
+  it("renders the options panel", () => {
     render(
       <ControlPanel
-        totalSteps={18}
         executionSpeed={1.5}
         onSpeedChange={vi.fn()}
-        result="done"
-        executionTime={12.345}
-        memoHits={4}
-        totalCalls={10}
-        maxDepth={5}
         enableStepByStepAnimation
         onStepByStepAnimationToggle={vi.fn()}
         enableMemoization={false}
@@ -102,18 +96,9 @@ describe("ControlPanel", () => {
       />
     )
 
-    expect(screen.getByText("Execution Stats")).toBeInTheDocument()
-    expect(screen.getByText("10")).toBeInTheDocument()
-    expect(screen.getByText("4")).toBeInTheDocument()
-    expect(screen.getByText("5")).toBeInTheDocument()
-    expect(screen.getByText("12.35ms")).toBeInTheDocument()
-    expect(screen.getByText("18")).toBeInTheDocument()
-    expect(screen.getByText('"done"')).toBeInTheDocument()
     expect(screen.getByText("1.5x")).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Options" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("region", { name: "Execution Stats" })
-    ).toBeInTheDocument()
+    expect(screen.queryByText("Execution Stats")).not.toBeInTheDocument()
   })
 
   it("wires switches, theme toggle, slider, and help button interactions", async () => {
@@ -124,14 +109,8 @@ describe("ControlPanel", () => {
 
     render(
       <ControlPanel
-        totalSteps={0}
         executionSpeed={1}
         onSpeedChange={onSpeedChange}
-        result={null}
-        executionTime={0}
-        memoHits={0}
-        totalCalls={0}
-        maxDepth={0}
         enableStepByStepAnimation
         onStepByStepAnimationToggle={onStepByStepAnimationToggle}
         enableMemoization={false}
@@ -163,14 +142,8 @@ describe("ControlPanel", () => {
   it("disables the speed slider when step animation is turned off", () => {
     render(
       <ControlPanel
-        totalSteps={0}
         executionSpeed={1}
         onSpeedChange={vi.fn()}
-        result={null}
-        executionTime={0}
-        memoHits={0}
-        totalCalls={0}
-        maxDepth={0}
         enableStepByStepAnimation={false}
         onStepByStepAnimationToggle={vi.fn()}
         enableMemoization={false}

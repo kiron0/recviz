@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import {
   DEFAULT_MAX_STEPS,
+  createExecutionDiagnostic,
   executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
   parseGlobalVariables,
+  type ExecutionDiagnostic,
   type GlobalVariableInput,
 } from "@/lib/executor"
 import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
@@ -21,6 +23,10 @@ export interface UseRecursionExecutionOptions {
   maxSteps?: number
 }
 
+interface ExecutionRunOptions {
+  animate?: boolean
+}
+
 export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   const [trace, setTrace] = useState<ExecutionTrace | null>(null)
   const [executionId, setExecutionId] = useState(0)
@@ -28,6 +34,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [diagnostic, setDiagnostic] = useState<ExecutionDiagnostic | null>(null)
   const [executionSpeed, setExecutionSpeed] = useState(1)
   const [result, setResult] = useState<unknown>(null)
   const [executionTime, setExecutionTime] = useState(0)
@@ -68,9 +75,14 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   }, [isPlaying, trace, currentStep, executionSpeed])
 
   const execute = useCallback(
-    async (args: unknown[], globalVariables: GlobalVariableInput[] = []) => {
+    async (
+      args: unknown[],
+      globalVariables: GlobalVariableInput[] = [],
+      runOptions?: ExecutionRunOptions
+    ) => {
       setIsLoading(true)
       setError(null)
+      setDiagnostic(null)
       setIsPlaying(false)
       setCurrentStep(0)
 
@@ -87,6 +99,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
 
         if (!result.success) {
           setError(result.error || "Execution failed")
+          setDiagnostic(result.diagnostic)
           setTrace(null)
           setResult(null)
           setExecutionTime(0)
@@ -95,6 +108,12 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
 
         if (!Array.isArray(result.trace)) {
           setError("Execution did not produce a valid trace")
+          setDiagnostic(
+            createExecutionDiagnostic(
+              "Execution did not produce a valid trace",
+              "invalid_trace"
+            )
+          )
           setTrace(null)
           setResult(null)
           setExecutionTime(0)
@@ -102,11 +121,13 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         }
 
         const executionTrace = buildExecutionTree(result.trace)
+        const shouldAnimate =
+          runOptions?.animate ?? options.enableStepByStepAnimation
         setTrace(executionTrace)
         setExecutionId((prev) => prev + 1)
         setResult(result.result)
         setExecutionTime(result.executionTime)
-        if (options.enableStepByStepAnimation) {
+        if (shouldAnimate) {
           setCurrentStep(0)
           setIsPlaying(executionTrace.totalSteps > 1)
         } else {
@@ -114,8 +135,11 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
           setIsPlaying(false)
         }
         setError(null)
+        setDiagnostic(null)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Execution failed")
+        const message = err instanceof Error ? err.message : "Execution failed"
+        setError(message)
+        setDiagnostic(createExecutionDiagnostic(message))
         setTrace(null)
         setResult(null)
         setExecutionTime(0)
@@ -130,7 +154,8 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   const executeWithArgs = useCallback(
     async (
       rawArgs: string[],
-      rawGlobalVariables: Array<{ name: string; value: string }> = []
+      rawGlobalVariables: Array<{ name: string; value: string }> = [],
+      runOptions?: ExecutionRunOptions
     ) => {
       try {
         const functionName = extractFunctionName(options.code)
@@ -139,11 +164,12 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
           rawGlobalVariables,
           functionName
         )
-        await execute(args, globalVariables)
+        await execute(args, globalVariables, runOptions)
       } catch (err) {
-        setError(
+        const message =
           err instanceof Error ? err.message : "Failed to parse arguments"
-        )
+        setError(message)
+        setDiagnostic(createExecutionDiagnostic(message, "validation_error"))
       }
     },
     [execute, options.argumentTypes, options.code]
@@ -176,6 +202,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     setIsPlaying(false)
     setIsLoading(false)
     setError(null)
+    setDiagnostic(null)
     setResult(null)
     setExecutionTime(0)
   }, [])
@@ -222,6 +249,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     isPlaying,
     isLoading,
     error,
+    diagnostic,
     executionSpeed,
     result,
     executionTime,

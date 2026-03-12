@@ -42,7 +42,7 @@ test.describe("SVG download", () => {
       await page.goto("/")
       await waitForEditor(page)
       await expectDarkClass(page, appTheme === "dark")
-      await runFibonacci(page)
+      await runFibonacci(page, 6)
 
       const outputPath = testInfo.outputPath(`recviz-${appTheme}.svg`)
       const svgText = await downloadSvg(page, outputPath)

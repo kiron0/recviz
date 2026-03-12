@@ -1,0 +1,480 @@
+// @vitest-environment jsdom
+
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import {
+  buildVisualizationSession,
+  encodeVisualizationSession,
+  getSavedVisualizationSessionsStorageKey,
+} from "@/lib/visualization-session"
+import { Config } from "@/config"
+import { Visualizer } from "@/components/visualize"
+
+const componentMocks = (() => {
+  const selectedNode: RecursionNode = {
+    id: "node-1",
+    functionName: "fibonacci",
+    arguments: [5],
+    returnValue: 5,
+    isMemoized: false,
+    isBaseCase: false,
+    children: [],
+    depth: 1,
+    executionOrder: 1,
+    status: "completed",
+    timestamp: 0,
+  }
+
+  const trace: ExecutionTrace = {
+    nodes: [
+      {
+        ...selectedNode,
+        id: "node-0",
+        depth: 0,
+        executionOrder: 0,
+        arguments: [6],
+        children: [selectedNode],
+      },
+      selectedNode,
+    ],
+    totalSteps: 4,
+    maxDepth: 1,
+    executionSequence: [
+      "call-node-0",
+      "call-node-1",
+      "return-node-1",
+      "return-node-0",
+    ],
+    memoHits: 0,
+    totalCalls: 2,
+  }
+
+  return {
+    selectedNode,
+    state: {
+      trace,
+      executionId: 1,
+      currentStep: 3,
+      isLoading: false,
+      error: null as string | null,
+      diagnostic: null,
+      executionSpeed: 1,
+      result: 8,
+      executionTime: 1.23,
+      executeWithArgs: vi.fn(),
+      clearExecution: vi.fn(),
+      setCurrentStep: vi.fn(),
+      setExecutionSpeed: vi.fn(),
+      getTreeRoot: vi.fn(() => trace.nodes[0]),
+    },
+  }
+})()
+
+vi.mock("next/image", () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt={props.alt} />
+  ),
+}))
+
+vi.mock("@/hooks/use-recursion-execution", () => ({
+  useRecursionExecution: () => componentMocks.state,
+}))
+
+vi.mock("@/components/visualize/template-selector", () => ({
+  TemplateSelector: ({
+    selectedTemplate,
+    onTemplateSelect,
+  }: {
+    selectedTemplate: string
+    onTemplateSelect: (templateName: string) => void
+  }) => (
+    <div>
+      <div data-testid="selected-template">{selectedTemplate}</div>
+      <button type="button" onClick={() => onTemplateSelect("custom")}>
+        Choose Custom
+      </button>
+      <button type="button" onClick={() => onTemplateSelect("factorial")}>
+        Choose Factorial
+      </button>
+    </div>
+  ),
+}))
+
+vi.mock("@/components/visualize/code-editor", () => ({
+  CodeEditor: ({
+    code,
+    isCustomMode,
+    parameters,
+    onClear,
+  }: {
+    code: string
+    isCustomMode: boolean
+    parameters: Array<{ name: string }>
+    onClear: () => void
+  }) => (
+    <div>
+      <div data-testid="editor-code">{code}</div>
+      <div data-testid="editor-mode">
+        {isCustomMode ? "custom" : "built-in"}
+      </div>
+      <div data-testid="editor-params">
+        {parameters.map((parameter) => parameter.name).join(",")}
+      </div>
+      <button type="button" onClick={onClear}>
+        Clear Execution
+      </button>
+    </div>
+  ),
+}))
+
+vi.mock("@/components/visualize/canvas", () => ({
+  VisualizationCanvas: ({
+    onNodeClick,
+  }: {
+    onNodeClick: (node: RecursionNode) => void
+  }) => (
+    <button
+      type="button"
+      onClick={() => onNodeClick(componentMocks.selectedNode)}
+    >
+      Pick Node
+    </button>
+  ),
+}))
+
+vi.mock("@/components/visualize/control-panel", () => ({
+  ControlPanel: () => <div>Mock Control Panel</div>,
+}))
+
+vi.mock("@/components/visualize/workspace-panel", () => ({
+  WorkspacePanel: ({
+    hasVisualization,
+    savedSessions,
+    selectedSavedSessionId,
+    onSelectedSavedSessionIdChange,
+    onLoadSession,
+  }: {
+    hasVisualization: boolean
+    savedSessions: Array<{ id: string; name: string }>
+    selectedSavedSessionId: string | null
+    onSelectedSavedSessionIdChange: (id: string | null) => void
+    onLoadSession: (id: string) => string
+  }) => (
+    <div>
+      <div data-testid="workspace-has-visualization">
+        {hasVisualization ? "yes" : "no"}
+      </div>
+      {savedSessions.map((session) => (
+        <button
+          key={session.id}
+          type="button"
+          onClick={() => onSelectedSavedSessionIdChange(session.id)}
+        >
+          Select {session.name}
+        </button>
+      ))}
+      <div data-testid="selected-workspace-id">
+        {selectedSavedSessionId ?? "none"}
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          const sessionId = selectedSavedSessionId ?? savedSessions[0]?.id
+          if (sessionId) {
+            onLoadSession(sessionId)
+          }
+        }}
+      >
+        Load Workspace
+      </button>
+    </div>
+  ),
+}))
+
+vi.mock("@/components/visualize/node-details-panel", () => ({
+  NodeDetailsPanel: ({ node }: { node: RecursionNode }) => (
+    <div>Selected Node: {node.functionName}</div>
+  ),
+}))
+
+describe("Visualizer", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    window.history.pushState({}, "", "/visualize")
+    componentMocks.state.clearExecution.mockReset()
+    componentMocks.state.executeWithArgs.mockReset()
+    componentMocks.state.setCurrentStep.mockReset()
+    componentMocks.state.setExecutionSpeed.mockReset()
+    componentMocks.state.error = null
+    componentMocks.state.diagnostic = null
+    componentMocks.state.isLoading = false
+  })
+
+  it("loads saved custom code and parameters when switching to custom mode", async () => {
+    const user = userEvent.setup()
+
+    localStorage.setItem(
+      "recviz_custom_code",
+      "function customSolve(n) { return n }"
+    )
+    localStorage.setItem(
+      "recviz_custom_params",
+      JSON.stringify([{ name: "n", type: "number", defaultValue: 3 }])
+    )
+
+    render(<Visualizer />)
+
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main-content")
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: /interactive recursion visualization/i,
+      })
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Choose Custom" }))
+
+    expect(screen.getByTestId("selected-template")).toHaveTextContent("custom")
+    expect(screen.getByTestId("editor-mode")).toHaveTextContent("custom")
+    expect(screen.getByTestId("editor-code")).toHaveTextContent(
+      "function customSolve(n) { return n }"
+    )
+    expect(screen.getByTestId("editor-params")).toHaveTextContent("n")
+  })
+
+  it("hydrates a shared visualization from the URL", async () => {
+    const sharedSession = buildVisualizationSession(
+      {
+        selectedTemplate: "custom",
+        code: "function sharedSolve(n) { return n }",
+        customParams: [{ name: "n", type: "number", defaultValue: 4 }],
+        parameters: [{ name: "n", value: "4" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: false,
+          enableMemoization: true,
+          executionSpeed: 2,
+        },
+      },
+      {
+        name: "Shared demo",
+      }
+    )
+
+    window.history.pushState(
+      {},
+      "",
+      `/visualize?rec=${encodeURIComponent(encodeVisualizationSession(sharedSession))}`
+    )
+
+    render(<Visualizer />)
+
+    await waitFor(() =>
+      expect(screen.getByTestId("selected-template")).toHaveTextContent(
+        "custom"
+      )
+    )
+
+    expect(screen.getByTestId("editor-code")).toHaveTextContent(
+      "function sharedSolve(n) { return n }"
+    )
+    expect(componentMocks.state.setExecutionSpeed).toHaveBeenCalledWith(2)
+    expect(componentMocks.state.clearExecution).toHaveBeenCalled()
+    expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
+      ["4"],
+      [{ name: "", value: "" }],
+      { animate: false }
+    )
+  })
+
+  it(
+    "clears the selected node when the template changes or execution is cleared",
+    async () => {
+      const user = userEvent.setup()
+
+      render(<Visualizer />)
+
+      await user.click(screen.getByRole("button", { name: "Pick Node" }))
+      expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
+      expect(
+        screen.queryByText("Selected Node: fibonacci")
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByText(
+          /Select a node from the graph after running the visualization/i
+        )
+      ).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Pick Node" }))
+      await user.click(screen.getByRole("button", { name: "Clear Execution" }))
+
+      expect(componentMocks.state.clearExecution).toHaveBeenCalled()
+      expect(
+        screen.queryByText("Selected Node: fibonacci")
+      ).not.toBeInTheDocument()
+    },
+    10_000
+  )
+
+  it("loads a saved workspace and reruns its visualization", async () => {
+    const user = userEvent.setup()
+    const savedSession = buildVisualizationSession(
+      {
+        selectedTemplate: "factorial",
+        code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
+        customParams: [],
+        parameters: [{ name: "n", value: "5" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: true,
+          enableMemoization: false,
+          executionSpeed: 1.5,
+        },
+      },
+      {
+        id: "session-1",
+        name: "Factorial demo",
+        createdAt: "2026-03-12T12:00:00.000Z",
+      }
+    )
+
+    localStorage.setItem(
+      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
+      JSON.stringify([savedSession])
+    )
+
+    render(<Visualizer />)
+
+    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
+
+    await waitFor(() =>
+      expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
+        ["5"],
+        [{ name: "", value: "" }],
+        { animate: false }
+      )
+    )
+    expect(screen.getByTestId("selected-template")).toHaveTextContent(
+      "factorial"
+    )
+    expect(screen.getByTestId("editor-code")).toHaveTextContent(
+      "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }"
+    )
+  })
+
+  it("does not rerun a saved workspace load in a loop", async () => {
+    const user = userEvent.setup()
+    let resolveExecution!: () => void
+    componentMocks.state.executeWithArgs.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveExecution = () => resolve()
+        })
+    )
+
+    const savedSession = buildVisualizationSession(
+      {
+        selectedTemplate: "fibonacci",
+        code: "function fibonacci(n) { return n }",
+        customParams: [],
+        parameters: [{ name: "n", value: "5" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: true,
+          enableMemoization: false,
+          executionSpeed: 1,
+        },
+      },
+      {
+        id: "session-loop",
+        name: "Loop check",
+        createdAt: "2026-03-12T12:00:00.000Z",
+      }
+    )
+
+    localStorage.setItem(
+      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
+      JSON.stringify([savedSession])
+    )
+
+    render(<Visualizer />)
+
+    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
+
+    await waitFor(() =>
+      expect(componentMocks.state.executeWithArgs).toHaveBeenCalledTimes(1)
+    )
+    resolveExecution()
+  })
+
+  it("loads the selected workspace from the dropdown path without looping", async () => {
+    const user = userEvent.setup()
+    const firstSession = buildVisualizationSession(
+      {
+        selectedTemplate: "fibonacci",
+        code: "function fibonacci(n) { return n }",
+        customParams: [],
+        parameters: [{ name: "n", value: "4" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: true,
+          enableMemoization: false,
+          executionSpeed: 1,
+        },
+      },
+      {
+        id: "session-1",
+        name: "First saved",
+        createdAt: "2026-03-12T12:00:00.000Z",
+      }
+    )
+    const secondSession = buildVisualizationSession(
+      {
+        selectedTemplate: "factorial",
+        code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
+        customParams: [],
+        parameters: [{ name: "n", value: "6" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: true,
+          enableMemoization: false,
+          executionSpeed: 1,
+        },
+      },
+      {
+        id: "session-2",
+        name: "Second saved",
+        createdAt: "2026-03-12T12:01:00.000Z",
+      }
+    )
+
+    localStorage.setItem(
+      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
+      JSON.stringify([firstSession, secondSession])
+    )
+
+    render(<Visualizer />)
+
+    await user.click(screen.getByRole("button", { name: "Select First saved" }))
+    expect(screen.getByTestId("selected-workspace-id")).toHaveTextContent(
+      "session-1"
+    )
+
+    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
+
+    await waitFor(() =>
+      expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
+        ["4"],
+        [{ name: "", value: "" }],
+        { animate: false }
+      )
+    )
+    expect(componentMocks.state.executeWithArgs).toHaveBeenCalledTimes(1)
+  })
+})
