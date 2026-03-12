@@ -216,6 +216,34 @@ describe("WorkspacePanel", () => {
     10_000
   )
 
+  it("suggests the next workspace name when the current name is already used", () => {
+    const props = createProps()
+
+    render(<WorkspacePanel {...props} />)
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+
+    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib 2")
+  })
+
+  it("increments the numeric suffix when similar workspace names already exist", () => {
+    const props = createProps()
+    props.savedSessions = [
+      ...props.savedSessions,
+      {
+        ...props.savedSessions[0],
+        id: "session-2",
+        name: "Saved fib 2",
+      },
+    ]
+
+    render(<WorkspacePanel {...props} />)
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+
+    expect(screen.getByLabelText(/workspace name/i)).toHaveValue("Saved fib 3")
+  })
+
   it("loads and deletes the selected workspace", async () => {
     const user = userEvent.setup()
     const props = createProps()

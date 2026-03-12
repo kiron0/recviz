@@ -71,6 +71,39 @@ function isJsonFile(file: File) {
   )
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function getSuggestedWorkspaceName(
+  savedSessions: SavedVisualizationSession[],
+  preferredName: string
+) {
+  const fallbackName = preferredName.trim() || "recursion-run"
+  const suffixMatch = fallbackName.match(/^(.*?)(?:\s+(\d+))?$/)
+  const baseName = suffixMatch?.[1]?.trim() || fallbackName
+  const pattern = new RegExp(`^${escapeRegExp(baseName)}(?:\\s+(\\d+))?$`, "i")
+  const usedSuffixes = new Set<number>()
+
+  for (const session of savedSessions) {
+    const match = session.name.trim().match(pattern)
+    if (!match) continue
+
+    usedSuffixes.add(match[1] ? Number(match[1]) : 1)
+  }
+
+  if (!usedSuffixes.has(1)) {
+    return baseName
+  }
+
+  let nextSuffix = 2
+  while (usedSuffixes.has(nextSuffix)) {
+    nextSuffix += 1
+  }
+
+  return `${baseName} ${nextSuffix}`
+}
+
 async function copyToClipboard(value: string) {
   if (
     typeof navigator !== "undefined" &&
@@ -156,7 +189,12 @@ export function WorkspacePanel({
   )
 
   const openSaveDialog = () => {
-    setSaveName(currentSession?.name ?? "recursion-run")
+    setSaveName(
+      getSuggestedWorkspaceName(
+        savedSessions,
+        currentSession?.name ?? "recursion-run"
+      )
+    )
     setIsSaveDialogOpen(true)
   }
 
