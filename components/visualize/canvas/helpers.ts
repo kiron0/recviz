@@ -79,7 +79,9 @@ export function getNodeDisplayValue(node: RecursionNode, argsLabel: string) {
 }
 
 export function stripQuotes(value: string) {
-  return value.startsWith('"') && value.endsWith('"') ? value.slice(1, -1) : value
+  return value.startsWith('"') && value.endsWith('"')
+    ? value.slice(1, -1)
+    : value
 }
 
 export function clamp(value: number, min: number, max: number) {
@@ -112,4 +114,3 @@ export function getNodeAriaLabel(
 
   return `${node.functionName}. ${toneLabel}. Arguments ${args}. Return value ${returnValue}. Depth ${node.depth}. Execution ${node.executionOrder + 1}.${currentSuffix}`
 }
-

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { OnboardingPanel } from "@/components/visualize/onboarding-panel"
 
-const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect
+const originalGetBoundingClientRect =
+  HTMLElement.prototype.getBoundingClientRect
 
 describe("OnboardingPanel", () => {
   beforeEach(() => {
@@ -200,9 +201,7 @@ describe("OnboardingPanel", () => {
     HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect
   })
 
-  it(
-    "renders the spotlight walkthrough and advances through steps",
-    async () => {
+  it("renders the spotlight walkthrough and advances through steps", async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     const onComplete = vi.fn()
@@ -241,14 +240,14 @@ describe("OnboardingPanel", () => {
     await user.click(screen.getByRole("button", { name: "Next" }))
 
     await waitFor(() => {
-      expect(
-        screen.getByText("Wire any shared inputs")
-      ).toBeInTheDocument()
+      expect(screen.getByText("Wire any shared inputs")).toBeInTheDocument()
     })
 
     await user.click(screen.getByRole("button", { name: "Next" }))
     await waitFor(() => {
-      expect(screen.getByText("Edit the recursive function")).toBeInTheDocument()
+      expect(
+        screen.getByText("Edit the recursive function")
+      ).toBeInTheDocument()
     })
 
     await user.click(screen.getByRole("button", { name: "Next" }))
@@ -270,9 +269,7 @@ describe("OnboardingPanel", () => {
       await user.click(screen.getByRole("button", { name: "Next" }))
     }
 
-    expect(
-      screen.getByText("Inspect individual nodes")
-    ).toBeInTheDocument()
+    expect(screen.getByText("Inspect individual nodes")).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Start exploring" })
     ).toBeInTheDocument()
@@ -281,9 +278,7 @@ describe("OnboardingPanel", () => {
 
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    },
-    10000
-  )
+  }, 10000)
 
   it("lets the user skip the walkthrough immediately", async () => {
     const user = userEvent.setup()

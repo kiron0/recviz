@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { Config } from "@/config"
 import { ArrowUpRight } from "lucide-react"
 
-import { Config } from "@/config"
 import { ScrollReveal } from "@/components/scroll-reveal"
 
 export function CTA() {
@@ -50,4 +50,3 @@ export function CTA() {
     </div>
   )
 }
-

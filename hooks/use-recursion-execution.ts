@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import {
-  DEFAULT_MAX_STEPS,
   createExecutionDiagnostic,
+  DEFAULT_MAX_STEPS,
   executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
@@ -128,8 +128,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
         }
 
         const executionTrace = buildExecutionTree(result.trace)
-        const shouldAnimate =
-          runOptions?.animate ?? enableStepByStepAnimation
+        const shouldAnimate = runOptions?.animate ?? enableStepByStepAnimation
         setTrace(executionTrace)
         setExecutionId((prev) => prev + 1)
         setResult(result.result)

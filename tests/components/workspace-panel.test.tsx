@@ -25,11 +25,7 @@ vi.mock("@/components/ui/select", () => {
       onValueChange = handleValueChange
       return <div>{children}</div>
     },
-    SelectTrigger: ({
-      children,
-    }: {
-      children: React.ReactNode
-    }) => (
+    SelectTrigger: ({ children }: { children: React.ReactNode }) => (
       <button
         type="button"
         role="combobox"
@@ -192,29 +188,25 @@ describe("WorkspacePanel", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
   })
 
-  it(
-    "saves the current workspace",
-    async () => {
-      const props = createProps()
+  it("saves the current workspace", async () => {
+    const props = createProps()
 
-      render(<WorkspacePanel {...props} />)
+    render(<WorkspacePanel {...props} />)
 
-      fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
-      fireEvent.change(screen.getByLabelText(/workspace name/i), {
-        target: { value: "Fib run" },
-      })
-      fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+    fireEvent.change(screen.getByLabelText(/workspace name/i), {
+      target: { value: "Fib run" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
 
-      expect(props.onSaveSession).toHaveBeenCalledWith(
-        "Fib run",
-        props.editorState
-      )
-      expect(screen.getByRole("status")).toHaveTextContent(
-        'Saved "Fib run" to your RecViz workspace.'
-      )
-    },
-    10_000
-  )
+    expect(props.onSaveSession).toHaveBeenCalledWith(
+      "Fib run",
+      props.editorState
+    )
+    expect(screen.getByRole("status")).toHaveTextContent(
+      'Saved "Fib run" to your RecViz workspace.'
+    )
+  }, 10_000)
 
   it("suggests the next workspace name when the current name is already used", () => {
     const props = createProps()
@@ -254,9 +246,7 @@ describe("WorkspacePanel", () => {
     expect(props.onLoadSession).toHaveBeenCalledWith("session-1")
 
     await user.click(screen.getByRole("button", { name: /^delete$/i }))
-    await user.click(
-      screen.getByRole("button", { name: /delete workspace/i })
-    )
+    await user.click(screen.getByRole("button", { name: /delete workspace/i }))
     expect(props.onDeleteSession).toHaveBeenCalledWith("session-1")
   })
 
@@ -328,7 +318,8 @@ describe("WorkspacePanel", () => {
 
     expect(props.onExportSession).toHaveBeenCalledWith(props.editorState)
     expect(URL.createObjectURL).toHaveBeenCalled()
-    const exportedBlob = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0] as Blob
+    const exportedBlob = vi.mocked(URL.createObjectURL).mock
+      .calls[0]?.[0] as Blob
     expect(JSON.parse(await exportedBlob.text())).toEqual({ version: 1 })
     expect(clickSpy).toHaveBeenCalled()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:recviz")
@@ -405,6 +396,8 @@ describe("WorkspacePanel", () => {
 
     render(<WorkspacePanel {...props} />)
 
-    expect(props.onSelectedSavedSessionIdChange).toHaveBeenCalledWith("session-1")
+    expect(props.onSelectedSavedSessionIdChange).toHaveBeenCalledWith(
+      "session-1"
+    )
   })
 })

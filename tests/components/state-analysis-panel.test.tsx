@@ -4,8 +4,8 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { ExecutionEvent } from "@/lib/executor"
-import { StateAnalysisPanel } from "@/components/visualize/state-analysis-panel"
 import { buildExecutionTree } from "@/lib/tree-builder"
+import { StateAnalysisPanel } from "@/components/visualize/state-analysis-panel"
 
 const MEMO_TRACE: ExecutionEvent[] = [
   { type: "call", functionName: "fib", arguments: [3] },
@@ -25,11 +25,7 @@ describe("StateAnalysisPanel", () => {
     const trace = buildExecutionTree(MEMO_TRACE)
 
     render(
-      <StateAnalysisPanel
-        trace={trace}
-        currentStep={7}
-        enableMemoization
-      />
+      <StateAnalysisPanel trace={trace} currentStep={7} enableMemoization />
     )
 
     expect(screen.getByText("State Analysis")).toBeInTheDocument()
@@ -62,11 +58,7 @@ describe("StateAnalysisPanel", () => {
 
   it("renders nothing when there is no trace", () => {
     const { container } = render(
-      <StateAnalysisPanel
-        trace={null}
-        currentStep={0}
-        enableMemoization
-      />
+      <StateAnalysisPanel trace={null} currentStep={0} enableMemoization />
     )
 
     expect(container).toBeEmptyDOMElement()

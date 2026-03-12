@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import * as React from "react"
+import { Config } from "@/config"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { Config } from "@/config"
 import {
   buildVisualizationSession,
   decodeVisualizationSession,
@@ -36,12 +36,7 @@ vi.mock("@/components/ui/select", () => {
       onValueChange = handleValueChange
       return <div>{children}</div>
     },
-    SelectTrigger: ({
-      children,
-      ...props
-    }: {
-      children: React.ReactNode
-    }) => (
+    SelectTrigger: ({ children, ...props }: { children: React.ReactNode }) => (
       <button
         type="button"
         role="combobox"
@@ -238,7 +233,9 @@ function WorkspaceHarness() {
         throw new Error("That saved visualization no longer exists.")
       }
 
-      setSavedSessions((current) => removeSavedVisualizationSession(current, id))
+      setSavedSessions((current) =>
+        removeSavedVisualizationSession(current, id)
+      )
       if (selectedSavedSessionId === id) {
         setSelectedSavedSessionId(null)
       }
@@ -265,16 +262,19 @@ function WorkspaceHarness() {
     [buildDraft]
   )
 
-  const handleImportSession = React.useCallback((rawValue: string) => {
-    const session = buildVisualizationSession(
-      JSON.parse(rawValue) as VisualizationSessionDraftInput
-    )
+  const handleImportSession = React.useCallback(
+    (rawValue: string) => {
+      const session = buildVisualizationSession(
+        JSON.parse(rawValue) as VisualizationSessionDraftInput
+      )
 
-    applySession(session)
-    setSelectedSavedSessionId(null)
+      applySession(session)
+      setSelectedSavedSessionId(null)
 
-    return `Imported "${session.name ?? session.selectedTemplate}" into the editor.`
-  }, [applySession])
+      return `Imported "${session.name ?? session.selectedTemplate}" into the editor.`
+    },
+    [applySession]
+  )
 
   return (
     <div>
@@ -363,148 +363,136 @@ describe("workspace flows", () => {
     vi.restoreAllMocks()
   })
 
-  it(
-    "saves, loads, and deletes workspaces with the latest editor state",
-    async () => {
-      render(<WorkspaceHarness />)
+  it("saves, loads, and deletes workspaces with the latest editor state", async () => {
+    render(<WorkspaceHarness />)
 
-      fireEvent.change(screen.getByLabelText("Harness code"), {
-        target: { value: "function fibonacci(n) { return n + 1 }" },
-      })
-      fireEvent.change(screen.getByLabelText("Harness parameter"), {
-        target: { value: "11" },
-      })
-      fireEvent.change(screen.getByLabelText("Harness global name"), {
-        target: { value: "memo" },
-      })
-      fireEvent.change(screen.getByLabelText("Harness global value"), {
-        target: { value: "[1,2,3]" },
-      })
+    fireEvent.change(screen.getByLabelText("Harness code"), {
+      target: { value: "function fibonacci(n) { return n + 1 }" },
+    })
+    fireEvent.change(screen.getByLabelText("Harness parameter"), {
+      target: { value: "11" },
+    })
+    fireEvent.change(screen.getByLabelText("Harness global name"), {
+      target: { value: "memo" },
+    })
+    fireEvent.change(screen.getByLabelText("Harness global value"), {
+      target: { value: "[1,2,3]" },
+    })
 
-      fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
-      fireEvent.change(screen.getByLabelText(/workspace name/i), {
-        target: { value: "Workspace A" },
-      })
-      fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+    fireEvent.change(screen.getByLabelText(/workspace name/i), {
+      target: { value: "Workspace A" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
 
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          'Saved "Workspace A" to your RecViz workspace.'
-        )
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        'Saved "Workspace A" to your RecViz workspace.'
       )
+    )
 
-      const savedSessions = JSON.parse(
-        localStorage.getItem(
-          getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
-        ) ?? "[]"
-      )
+    const savedSessions = JSON.parse(
+      localStorage.getItem(
+        getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
+      ) ?? "[]"
+    )
 
-      expect(savedSessions).toHaveLength(1)
-      expect(savedSessions[0]?.name).toBe("Workspace A")
-      expect(savedSessions[0]?.code).toBe(
+    expect(savedSessions).toHaveLength(1)
+    expect(savedSessions[0]?.name).toBe("Workspace A")
+    expect(savedSessions[0]?.code).toBe(
+      "function fibonacci(n) { return n + 1 }"
+    )
+    expect(savedSessions[0]?.parameters).toEqual([{ name: "n", value: "11" }])
+    expect(savedSessions[0]?.globals).toEqual([
+      { name: "memo", value: "[1,2,3]" },
+    ])
+
+    fireEvent.change(screen.getByLabelText("Harness code"), {
+      target: { value: "function fibonacci(n) { return n - 1 }" },
+    })
+    fireEvent.change(screen.getByLabelText("Harness parameter"), {
+      target: { value: "2" },
+    })
+    fireEvent.change(screen.getByLabelText("Harness global value"), {
+      target: { value: "[]" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: /^load$/i }))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Harness code")).toHaveValue(
         "function fibonacci(n) { return n + 1 }"
       )
-      expect(savedSessions[0]?.parameters).toEqual([{ name: "n", value: "11" }])
-      expect(savedSessions[0]?.globals).toEqual([
-        { name: "memo", value: "[1,2,3]" },
-      ])
+    )
+    expect(screen.getByLabelText("Harness parameter")).toHaveValue("11")
+    expect(screen.getByLabelText("Harness global name")).toHaveValue("memo")
+    expect(screen.getByLabelText("Harness global value")).toHaveValue("[1,2,3]")
 
-      fireEvent.change(screen.getByLabelText("Harness code"), {
-        target: { value: "function fibonacci(n) { return n - 1 }" },
-      })
-      fireEvent.change(screen.getByLabelText("Harness parameter"), {
-        target: { value: "2" },
-      })
-      fireEvent.change(screen.getByLabelText("Harness global value"), {
-        target: { value: "[]" },
-      })
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }))
+    fireEvent.click(screen.getByRole("button", { name: /delete workspace/i }))
 
-      fireEvent.click(screen.getByRole("button", { name: /^load$/i }))
-
-      await waitFor(() =>
-        expect(screen.getByLabelText("Harness code")).toHaveValue(
-          "function fibonacci(n) { return n + 1 }"
-        )
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        'Deleted "Workspace A".'
       )
-      expect(screen.getByLabelText("Harness parameter")).toHaveValue("11")
-      expect(screen.getByLabelText("Harness global name")).toHaveValue("memo")
-      expect(screen.getByLabelText("Harness global value")).toHaveValue(
-        "[1,2,3]"
-      )
-
-      fireEvent.click(screen.getByRole("button", { name: /^delete$/i }))
-      fireEvent.click(screen.getByRole("button", { name: /delete workspace/i }))
-
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          'Deleted "Workspace A".'
-        )
-      )
-      expect(
-        JSON.parse(
-          localStorage.getItem(
-            getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
-          ) ?? "[]"
-        )
-      ).toEqual([])
-    },
-    15_000
-  )
-
-  it(
-    "creates a new workspace when saving with a different name",
-    async () => {
-      render(<WorkspaceHarness />)
-
-      fireEvent.change(screen.getByLabelText("Harness code"), {
-        target: { value: "function fibonacci(n) { return n + 1 }" },
-      })
-
-      fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
-      fireEvent.change(screen.getByLabelText(/workspace name/i), {
-        target: { value: "Workspace A" },
-      })
-      fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
-
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          'Saved "Workspace A" to your RecViz workspace.'
-        )
-      )
-
-      fireEvent.change(screen.getByLabelText("Harness code"), {
-        target: { value: "function fibonacci(n) { return n + 2 }" },
-      })
-
-      fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
-      fireEvent.change(screen.getByLabelText(/workspace name/i), {
-        target: { value: "Workspace B" },
-      })
-      fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
-
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          'Saved "Workspace B" to your RecViz workspace.'
-        )
-      )
-
-      const savedSessions = JSON.parse(
+    )
+    expect(
+      JSON.parse(
         localStorage.getItem(
           getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
         ) ?? "[]"
       )
+    ).toEqual([])
+  }, 15_000)
 
-      expect(savedSessions).toHaveLength(2)
-      expect(savedSessions.map((session: { name: string }) => session.name)).toEqual(
-        expect.arrayContaining(["Workspace A", "Workspace B"])
+  it("creates a new workspace when saving with a different name", async () => {
+    render(<WorkspaceHarness />)
+
+    fireEvent.change(screen.getByLabelText("Harness code"), {
+      target: { value: "function fibonacci(n) { return n + 1 }" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+    fireEvent.change(screen.getByLabelText(/workspace name/i), {
+      target: { value: "Workspace A" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        'Saved "Workspace A" to your RecViz workspace.'
       )
-    },
-    15_000
-  )
+    )
 
-  it(
-    "shares, exports, and imports workspace payloads",
-    async () => {
+    fireEvent.change(screen.getByLabelText("Harness code"), {
+      target: { value: "function fibonacci(n) { return n + 2 }" },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }))
+    fireEvent.change(screen.getByLabelText(/workspace name/i), {
+      target: { value: "Workspace B" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: /save workspace/i }))
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        'Saved "Workspace B" to your RecViz workspace.'
+      )
+    )
+
+    const savedSessions = JSON.parse(
+      localStorage.getItem(
+        getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
+      ) ?? "[]"
+    )
+
+    expect(savedSessions).toHaveLength(2)
+    expect(
+      savedSessions.map((session: { name: string }) => session.name)
+    ).toEqual(expect.arrayContaining(["Workspace A", "Workspace B"]))
+  }, 15_000)
+
+  it("shares, exports, and imports workspace payloads", async () => {
     const clipboardWriteText = vi.fn().mockResolvedValue(undefined)
     const createObjectURLSpy = vi
       .spyOn(URL, "createObjectURL")
@@ -549,7 +537,9 @@ describe("workspace flows", () => {
     fireEvent.click(screen.getByRole("button", { name: /copy share url/i }))
 
     await waitFor(() =>
-      expect(clipboardWriteText).toHaveBeenCalledWith(expect.stringContaining("rec="))
+      expect(clipboardWriteText).toHaveBeenCalledWith(
+        expect.stringContaining("rec=")
+      )
     )
 
     const sharedUrl = new URL(clipboardWriteText.mock.calls[0]?.[0] as string)
@@ -588,9 +578,13 @@ describe("workspace flows", () => {
       }
     )
 
-    const importFile = new File([JSON.stringify(importedSession)], "import.json", {
-      type: "application/json",
-    })
+    const importFile = new File(
+      [JSON.stringify(importedSession)],
+      "import.json",
+      {
+        type: "application/json",
+      }
+    )
 
     fireEvent.click(screen.getByRole("button", { name: /^import$/i }))
     const fileInput = container.querySelector(
@@ -610,8 +604,6 @@ describe("workspace flows", () => {
     expect(screen.getByLabelText("Harness global name")).toHaveValue("memo")
     expect(screen.getByLabelText("Harness global value")).toHaveValue("[8]")
     expect(screen.getByTestId("harness-template")).toHaveTextContent("custom")
-      createElementSpy.mockRestore()
-    },
-    12_000
-  )
+    createElementSpy.mockRestore()
+  }, 12_000)
 })

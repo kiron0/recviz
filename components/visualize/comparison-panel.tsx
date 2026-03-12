@@ -42,10 +42,12 @@ export function ComparisonPanel({
     return null
   }
 
-  const callSavings =
-    comparison ? comparison.plain.totalCalls - comparison.memoized.totalCalls : 0
-  const stepSavings =
-    comparison ? comparison.plain.totalSteps - comparison.memoized.totalSteps : 0
+  const callSavings = comparison
+    ? comparison.plain.totalCalls - comparison.memoized.totalCalls
+    : 0
+  const stepSavings = comparison
+    ? comparison.plain.totalSteps - comparison.memoized.totalSteps
+    : 0
 
   return (
     <section
@@ -124,7 +126,9 @@ function ComparisonCard({ snapshot }: { snapshot: ComparisonSnapshot }) {
         </div>
         <Badge
           variant={snapshot.memoizationEnabled ? "default" : "secondary"}
-          className={cn(!snapshot.memoizationEnabled && "text-muted-foreground")}
+          className={cn(
+            !snapshot.memoizationEnabled && "text-muted-foreground"
+          )}
         >
           {snapshot.memoizationEnabled ? "Cached" : "Plain"}
         </Badge>
@@ -147,13 +151,7 @@ function ComparisonCard({ snapshot }: { snapshot: ComparisonSnapshot }) {
   )
 }
 
-function ComparisonMetric({
-  label,
-  value,
-}: {
-  label: string
-  value: string
-}) {
+function ComparisonMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="border-border/50 bg-background/65 rounded-md border px-2.5 py-2">
       <div className="text-muted-foreground">{label}</div>

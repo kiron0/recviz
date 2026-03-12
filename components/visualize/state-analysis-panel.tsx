@@ -2,8 +2,8 @@
 
 import * as React from "react"
 
-import { buildExecutionStepStates } from "@/lib/state-analysis"
 import { formatNodeValue, getNodeTone } from "@/lib/recursion-visualizer"
+import { buildExecutionStepStates } from "@/lib/state-analysis"
 import type { ExecutionTrace } from "@/lib/tree-builder"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -60,7 +60,8 @@ export function StateAnalysisPanel({
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">Call Stack</h3>
             <Badge variant="outline">
-              {state.callStack.length} frame{state.callStack.length === 1 ? "" : "s"}
+              {state.callStack.length} frame
+              {state.callStack.length === 1 ? "" : "s"}
             </Badge>
           </div>
 
@@ -81,7 +82,10 @@ export function StateAnalysisPanel({
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <code className="text-foreground font-mono text-xs sm:text-sm">
-                        {formatCallSignature(frame.functionName, frame.arguments)}
+                        {formatCallSignature(
+                          frame.functionName,
+                          frame.arguments
+                        )}
                       </code>
                       {isTopFrame && <Badge variant="default">Top</Badge>}
                       <Badge
@@ -124,7 +128,8 @@ export function StateAnalysisPanel({
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">Memo Table</h3>
             <Badge variant="outline">
-              {state.memoTable.length} entr{state.memoTable.length === 1 ? "y" : "ies"}
+              {state.memoTable.length} entr
+              {state.memoTable.length === 1 ? "y" : "ies"}
             </Badge>
           </div>
 
@@ -147,7 +152,9 @@ export function StateAnalysisPanel({
                     <code className="text-foreground font-mono text-xs sm:text-sm">
                       {formatCallSignature(entry.functionName, entry.arguments)}
                     </code>
-                    <Badge variant="secondary">{entry.hits} hit{entry.hits === 1 ? "" : "s"}</Badge>
+                    <Badge variant="secondary">
+                      {entry.hits} hit{entry.hits === 1 ? "" : "s"}
+                    </Badge>
                   </div>
                   <div className="mt-3 grid gap-2 text-xs">
                     <MemoMetric label="Cached value">

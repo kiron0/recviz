@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { Download, Network, X } from "lucide-react"
-
 import { Config } from "@/config"
 import type { BeforeInstallPromptEvent } from "@/types"
+import { Download, Network, X } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 
 const STORAGE_KEY = Config.keys.installPrompt
@@ -135,4 +135,3 @@ export function InstallAppPrompt() {
     </div>
   )
 }
-

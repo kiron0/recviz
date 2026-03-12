@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { Config } from "@/config"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -10,7 +11,6 @@ import {
   encodeVisualizationSession,
   getSavedVisualizationSessionsStorageKey,
 } from "@/lib/visualization-session"
-import { Config } from "@/config"
 import { Visualizer } from "@/components/visualize"
 
 const componentMocks = (() => {
@@ -303,29 +303,25 @@ describe("Visualizer", () => {
     )
   })
 
-  it(
-    "keeps the current visualization when the template changes and only clears it on explicit reset",
-    async () => {
-      const user = userEvent.setup()
+  it("keeps the current visualization when the template changes and only clears it on explicit reset", async () => {
+    const user = userEvent.setup()
 
-      render(<Visualizer />)
+    render(<Visualizer />)
 
-      await user.click(screen.getByRole("button", { name: "Pick Node" }))
-      expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Pick Node" }))
+    expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
 
-      await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
-      expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
-      expect(componentMocks.state.clearExecution).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
+    expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
+    expect(componentMocks.state.clearExecution).not.toHaveBeenCalled()
 
-      await user.click(screen.getByRole("button", { name: "Clear Execution" }))
+    await user.click(screen.getByRole("button", { name: "Clear Execution" }))
 
-      expect(componentMocks.state.clearExecution).toHaveBeenCalled()
-      expect(
-        screen.queryByText("Selected Node: fibonacci")
-      ).not.toBeInTheDocument()
-    },
-    10_000
-  )
+    expect(componentMocks.state.clearExecution).toHaveBeenCalled()
+    expect(
+      screen.queryByText("Selected Node: fibonacci")
+    ).not.toBeInTheDocument()
+  }, 10_000)
 
   it("loads a saved workspace and reruns its visualization", async () => {
     const user = userEvent.setup()
@@ -512,7 +508,8 @@ describe("Visualizer", () => {
     componentMocks.state.diagnostic = {
       code: "runtime_error",
       title: "Execution failed at runtime",
-      message: "The function threw an error while the sandbox was building the recursion trace.",
+      message:
+        "The function threw an error while the sandbox was building the recursion trace.",
       suggestions: [],
     }
 

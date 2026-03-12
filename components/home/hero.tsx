@@ -2,10 +2,10 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { Config } from "@/config"
 import { ArrowUpRight } from "lucide-react"
 import { motion, useScroll, useTransform } from "motion/react"
 
-import { Config } from "@/config"
 import { useAnchorScroll } from "@/hooks/use-anchor-scroll"
 
 interface TreeNode {

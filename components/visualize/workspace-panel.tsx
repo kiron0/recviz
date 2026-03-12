@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Config } from "@/config"
 import {
   Download,
   FolderOpen,
@@ -10,11 +11,8 @@ import {
   Upload,
 } from "lucide-react"
 
-import { Config } from "@/config"
-import type { SavedVisualizationSession } from "@/lib/visualization-session"
 import { cn } from "@/lib/utils"
-import { AlertDialogHelper } from "@/components/alert-dialog-helper"
-import { DialogHelper } from "@/components/dialog-helper"
+import type { SavedVisualizationSession } from "@/lib/visualization-session"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,6 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { AlertDialogHelper } from "@/components/alert-dialog-helper"
+import { DialogHelper } from "@/components/dialog-helper"
 
 interface EditorSnapshot {
   parameters: Array<{ name: string; value: string }>
@@ -205,11 +205,16 @@ export function WorkspacePanel({
     if (!saveName.trim()) return
 
     try {
-      publishWorkspaceNotice(onSaveSession(saveName.trim(), editorState), "success")
+      publishWorkspaceNotice(
+        onSaveSession(saveName.trim(), editorState),
+        "success"
+      )
       setIsSaveDialogOpen(false)
     } catch (error) {
       publishWorkspaceNotice(
-        error instanceof Error ? error.message : "Failed to save visualization.",
+        error instanceof Error
+          ? error.message
+          : "Failed to save visualization.",
         "error"
       )
     }
@@ -222,7 +227,9 @@ export function WorkspacePanel({
       publishWorkspaceNotice(onLoadSession(selectedSavedSessionId), "info")
     } catch (error) {
       publishWorkspaceNotice(
-        error instanceof Error ? error.message : "Failed to load visualization.",
+        error instanceof Error
+          ? error.message
+          : "Failed to load visualization.",
         "error"
       )
     }
@@ -236,7 +243,9 @@ export function WorkspacePanel({
       setIsDeleteDialogOpen(false)
     } catch (error) {
       publishWorkspaceNotice(
-        error instanceof Error ? error.message : "Failed to delete visualization.",
+        error instanceof Error
+          ? error.message
+          : "Failed to delete visualization.",
         "error"
       )
     }
@@ -250,10 +259,7 @@ export function WorkspacePanel({
       await copyToClipboard(shareUrl)
       publishWorkspaceNotice("Share URL copied to clipboard.", "success")
     } catch (error) {
-      if (
-        shareUrl &&
-        typeof window !== "undefined"
-      ) {
+      if (shareUrl && typeof window !== "undefined") {
         setManualShareUrl(shareUrl)
         setIsManualShareDialogOpen(true)
         publishWorkspaceNotice("Share URL is ready to copy manually.", "info")
@@ -282,7 +288,9 @@ export function WorkspacePanel({
       publishWorkspaceNotice("Exported visualization JSON.", "success")
     } catch (error) {
       publishWorkspaceNotice(
-        error instanceof Error ? error.message : "Failed to export visualization.",
+        error instanceof Error
+          ? error.message
+          : "Failed to export visualization.",
         "error"
       )
     }
@@ -309,7 +317,9 @@ export function WorkspacePanel({
       setIsImportDragging(false)
     } catch (error) {
       publishWorkspaceNotice(
-        error instanceof Error ? error.message : "Failed to import visualization.",
+        error instanceof Error
+          ? error.message
+          : "Failed to import visualization.",
         "error"
       )
     } finally {

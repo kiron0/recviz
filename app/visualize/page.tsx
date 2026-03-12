@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
-
 import { Config } from "@/config"
+
 import { Visualizer } from "@/components/visualize"
 
 export const metadata: Metadata = {

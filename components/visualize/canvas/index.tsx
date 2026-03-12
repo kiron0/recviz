@@ -392,7 +392,7 @@ function VisualizationCanvasView({
         aria-keyshortcuts="ArrowLeft ArrowRight Home End"
         tabIndex={0}
         className={cn(
-          "relative flex-1 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
         style={{
@@ -412,8 +412,8 @@ function VisualizationCanvasView({
         </p>
         <p id={canvasKeyboardHelpId} className="sr-only">
           When the canvas is focused, press Left Arrow for the previous step,
-          Right Arrow for the next step, Home for the first step, or End for
-          the last step.
+          Right Arrow for the next step, Home for the first step, or End for the
+          last step.
         </p>
         <div className="absolute inset-0 overflow-hidden">
           <div

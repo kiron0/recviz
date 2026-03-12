@@ -1,5 +1,6 @@
-import { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 import type { LucideIcon } from "lucide-react"
+
+import { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 
 export interface GraphNode {
   id: string

@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next"
-
 import { Config } from "@/config"
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -20,16 +19,27 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "ltr",
     icons: [
       {
-        src: "/icon.svg",
+        src: "/android-chrome-192x192.png",
         sizes: "192x192",
-        type: "image/svg+xml",
+        type: "image/png",
         purpose: "any",
+      },
+      {
+        src: "/android-chrome-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
       },
     ],
     screenshots: [
       {
         src: Config.ogImage,
-        sizes: "1200x630",
+        sizes: "1920x1080",
         type: "image/png",
         form_factor: "wide",
       },
@@ -38,13 +48,14 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: "Open Visualizer",
         short_name: "Visualizer",
-        description: "Launch the interactive recursion visualization workspace.",
+        description:
+          "Launch the interactive recursion visualization workspace.",
         url: "/visualize",
         icons: [
           {
-            src: "/icon.svg",
+            src: "/android-chrome-192x192.png",
             sizes: "192x192",
-            type: "image/svg+xml",
+            type: "image/png",
           },
         ],
       },
@@ -55,9 +66,9 @@ export default function manifest(): MetadataRoute.Manifest {
         url: "/",
         icons: [
           {
-            src: "/icon.svg",
+            src: "/android-chrome-192x192.png",
             sizes: "192x192",
-            type: "image/svg+xml",
+            type: "image/png",
           },
         ],
       },
@@ -66,4 +77,3 @@ export default function manifest(): MetadataRoute.Manifest {
     prefer_related_applications: false,
   }
 }
-

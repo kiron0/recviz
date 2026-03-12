@@ -129,8 +129,8 @@ export function HelpPanel({ open, onOpenChange }: HelpProps) {
             The right sidebar shows execution stats such as total calls, memo
             hits, depth, execution time, and final result. The state analysis
             panel shows the current call stack and memo table for the active
-            timeline step. Selecting a node reveals its arguments, return
-            value, depth, execution order, child calls, and status.
+            timeline step. Selecting a node reveals its arguments, return value,
+            depth, execution order, child calls, and status.
           </p>
         </section>
 

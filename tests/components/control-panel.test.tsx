@@ -150,7 +150,9 @@ describe("ControlPanel", () => {
     await user.click(screen.getByRole("button", { name: "Open help" }))
     expect(screen.getByText("Help panel open")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Open onboarding tour" }))
+    await user.click(
+      screen.getByRole("button", { name: "Open onboarding tour" })
+    )
     expect(screen.getByText("Onboarding panel open")).toBeInTheDocument()
   })
 

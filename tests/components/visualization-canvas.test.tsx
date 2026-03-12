@@ -48,12 +48,10 @@ vi.mock("@/components/ui/tooltip", () => ({
 }))
 
 describe("VisualizationCanvas", () => {
-  it(
-    "exposes timeline, status, and descriptive node button labels",
-    () => {
-      const trace = buildExecutionTree([
-        { type: "call", functionName: "factorial", arguments: [2] },
-        { type: "call", functionName: "factorial", arguments: [1] },
+  it("exposes timeline, status, and descriptive node button labels", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "call", functionName: "factorial", arguments: [1] },
       { type: "return", functionName: "factorial", returnValue: 1 },
       { type: "return", functionName: "factorial", returnValue: 2 },
     ])
@@ -91,9 +89,7 @@ describe("VisualizationCanvas", () => {
         arguments: [2],
       })
     )
-    },
-    10_000
-  )
+  }, 10_000)
 
   it("supports keyboard timeline shortcuts from the canvas viewport", () => {
     const trace = buildExecutionTree([

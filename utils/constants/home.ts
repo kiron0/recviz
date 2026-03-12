@@ -77,4 +77,3 @@ export const HOME_TOOLBAR_PREVIEW_MODES: HomeToolbarPreviewMode[] = [
   { icon: MousePointer, label: "Help", active: false },
   { icon: Layers, label: "Stats", active: false },
 ]
-

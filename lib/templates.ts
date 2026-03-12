@@ -248,7 +248,11 @@ export const RECURSION_TEMPLATES: Record<string, RecursionTemplate> = {
   return order
 }`,
     globalVariables: [
-      { name: "graph", type: "array", defaultValue: "[[1,2],[3,4],[5],[],[],[]]" },
+      {
+        name: "graph",
+        type: "array",
+        defaultValue: "[[1,2],[3,4],[5],[],[],[]]",
+      },
       { name: "visited", type: "array", defaultValue: "[0]" },
     ],
     parameters: [{ name: "node", type: "number", defaultValue: 0 }],

@@ -1,3 +1,5 @@
+import { Config } from "@/config"
+
 export type ExecutionEvent = {
   type: "call" | "return"
   functionName: string
@@ -61,8 +63,6 @@ interface CoreExecutionResult {
   trace: ExecutionEvent[]
   result: unknown
 }
-
-import { Config } from "@/config"
 
 const IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 const STRING_LITERAL_PATTERN = /^(["']).*\1$/
@@ -287,7 +287,9 @@ export function createExecutionDiagnostic(
   }
 }
 
-function runInstrumentedExecution(payload: ExecutionPayload): CoreExecutionResult {
+function runInstrumentedExecution(
+  payload: ExecutionPayload
+): CoreExecutionResult {
   const injectedGlobals = payload.globalVariables
     .map(({ name }, index) => `const ${name} = __globalValues[${index}];`)
     .join("\n")

@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { Config } from "@/config"
 import { Compass, HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
-import { Config } from "@/config"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -52,7 +52,9 @@ export function ControlPanel({
 
   React.useEffect(() => {
     try {
-      const hasCompletedOnboarding = localStorage.getItem(Config.keys.onboarding)
+      const hasCompletedOnboarding = localStorage.getItem(
+        Config.keys.onboarding
+      )
       if (!hasCompletedOnboarding) {
         setShowOnboarding(true)
       }
@@ -92,10 +94,7 @@ export function ControlPanel({
               </span>
             </TooltipControl>
           </ControlPanelRow>
-          <ControlPanelRow
-            label="Enable memoization"
-            htmlFor="memoization"
-          >
+          <ControlPanelRow label="Enable memoization" htmlFor="memoization">
             <TooltipControl tooltip="Caches repeated calls to skip recomputation.">
               <span className="inline-flex">
                 <Switch

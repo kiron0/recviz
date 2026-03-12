@@ -248,8 +248,16 @@ function expandRect(
     return {
       width: diameter,
       height: diameter,
-      left: clamp(centerX - diameter / 2, 8, Math.max(8, viewportWidth - diameter - 8)),
-      top: clamp(centerY - diameter / 2, 8, Math.max(8, viewportHeight - diameter - 8)),
+      left: clamp(
+        centerX - diameter / 2,
+        8,
+        Math.max(8, viewportWidth - diameter - 8)
+      ),
+      top: clamp(
+        centerY - diameter / 2,
+        8,
+        Math.max(8, viewportHeight - diameter - 8)
+      ),
     }
   }
 
@@ -259,8 +267,16 @@ function expandRect(
   return {
     width,
     height,
-    left: clamp(rect.left - SPOTLIGHT_PADDING, 8, Math.max(8, viewportWidth - width - 8)),
-    top: clamp(rect.top - SPOTLIGHT_PADDING, 8, Math.max(8, viewportHeight - height - 8)),
+    left: clamp(
+      rect.left - SPOTLIGHT_PADDING,
+      8,
+      Math.max(8, viewportWidth - width - 8)
+    ),
+    top: clamp(
+      rect.top - SPOTLIGHT_PADDING,
+      8,
+      Math.max(8, viewportHeight - height - 8)
+    ),
   }
 }
 
@@ -293,8 +309,7 @@ function resolveCalloutStyle(
   placement: CalloutPlacement,
   panelSize: { width: number; height: number }
 ) {
-  const viewportWidth =
-    typeof window === "undefined" ? 1280 : window.innerWidth
+  const viewportWidth = typeof window === "undefined" ? 1280 : window.innerWidth
   const viewportHeight =
     typeof window === "undefined" ? 800 : window.innerHeight
   const width = Math.min(panelSize.width, viewportWidth - VIEWPORT_PADDING * 2)
@@ -413,7 +428,11 @@ function resolveArrowStyle(
   if (placement === "bottom") {
     return {
       top: -arrowSize / 2,
-      left: clamp(centerX - callout.left - arrowSize / 2, 24, callout.width - 24),
+      left: clamp(
+        centerX - callout.left - arrowSize / 2,
+        24,
+        callout.width - 24
+      ),
       transform: "rotate(45deg)",
     }
   }
@@ -508,7 +527,9 @@ export function OnboardingPanel({
         : new ResizeObserver(() => measure())
 
     measure()
-    resizeObserver?.observe(target)
+    if (target && resizeObserver) {
+      resizeObserver.observe(target)
+    }
     window.addEventListener("resize", measure)
     window.addEventListener("scroll", measure, true)
 
@@ -588,7 +609,7 @@ export function OnboardingPanel({
   )
 
   return createPortal(
-    <div className="pointer-events-auto fixed inset-0 z-[120]">
+    <div className="pointer-events-auto fixed inset-0 z-120">
       {!spotlight.rect && <div className="absolute inset-0 bg-slate-950/68" />}
       {spotlight.rect && (
         <div

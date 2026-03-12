@@ -40,4 +40,3 @@ export function useParallax(offset = 50) {
   const y = useTransform(scrollYProgress, [0, 1], [offset, -offset])
   return { ref, y }
 }
-

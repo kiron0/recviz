@@ -12,14 +12,15 @@ import {
   parseArguments,
   parseGlobalVariables,
 } from "@/lib/executor"
-import { buildExecutionTree } from "@/lib/tree-builder"
 import type { RecursionTemplateValue } from "@/lib/templates"
 import {
   CUSTOM_BOILERPLATE_CODE,
   CUSTOM_TEMPLATE_KEY,
   RECURSION_TEMPLATES,
 } from "@/lib/templates"
+import { buildExecutionTree } from "@/lib/tree-builder"
 import type { RecursionNode } from "@/lib/tree-builder"
+import { cn } from "@/lib/utils"
 import {
   buildVisualizationSession,
   decodeVisualizationSession,
@@ -33,7 +34,6 @@ import {
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/lib/visualization-session"
-import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -41,10 +41,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
-import {
-  ComparisonPanel,
-  type ComparisonSnapshot,
-} from "./comparison-panel"
+import { ComparisonPanel, type ComparisonSnapshot } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
 import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
@@ -190,11 +187,13 @@ export function Visualizer() {
   const [activeSavedSessionId, setActiveSavedSessionId] = React.useState<
     string | null
   >(null)
-  const [comparisonState, setComparisonState] = React.useState<ComparisonState>({
-    isLoading: false,
-    error: null,
-    comparison: null,
-  })
+  const [comparisonState, setComparisonState] = React.useState<ComparisonState>(
+    {
+      isLoading: false,
+      error: null,
+      comparison: null,
+    }
+  )
   const [isEditorPanelOpen, setIsEditorPanelOpen] = React.useState(true)
   const [isInsightsPanelOpen, setIsInsightsPanelOpen] = React.useState(true)
   const hasHydratedRef = React.useRef(false)
@@ -893,11 +892,14 @@ export function Visualizer() {
   )
 }
 
-function summarizeComparisonSnapshot(result: {
-  trace: import("@/lib/executor").ExecutionEvent[]
-  result: unknown
-  executionTime: number
-}, memoizationEnabled: boolean): ComparisonSnapshot {
+function summarizeComparisonSnapshot(
+  result: {
+    trace: import("@/lib/executor").ExecutionEvent[]
+    result: unknown
+    executionTime: number
+  },
+  memoizationEnabled: boolean
+): ComparisonSnapshot {
   const trace = buildExecutionTree(result.trace)
 
   return {

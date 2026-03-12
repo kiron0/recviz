@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next"
-
 import { Config } from "@/config"
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -23,4 +22,3 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return routes
 }
-

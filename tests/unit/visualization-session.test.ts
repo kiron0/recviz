@@ -30,9 +30,9 @@ describe("visualization session helpers", () => {
       name: "Fib demo",
     })
 
-    expect(decodeVisualizationSession(encodeVisualizationSession(session))).toEqual(
-      session
-    )
+    expect(
+      decodeVisualizationSession(encodeVisualizationSession(session))
+    ).toEqual(session)
   })
 
   it("upserts and removes saved sessions", () => {
@@ -42,7 +42,11 @@ describe("visualization session helpers", () => {
       name: "Fib demo",
     })
 
-    const sessions = upsertSavedVisualizationSession([], baseSession, "Fib demo")
+    const sessions = upsertSavedVisualizationSession(
+      [],
+      baseSession,
+      "Fib demo"
+    )
     expect(sessions).toHaveLength(1)
     expect(sessions[0]?.name).toBe("Fib demo")
 
@@ -60,9 +64,9 @@ describe("visualization session helpers", () => {
 
     expect(updatedSessions).toHaveLength(1)
     expect(updatedSessions[0]?.name).toBe("Updated fib demo")
-    expect(removeSavedVisualizationSession(updatedSessions, "session-1")).toEqual(
-      []
-    )
+    expect(
+      removeSavedVisualizationSession(updatedSessions, "session-1")
+    ).toEqual([])
   })
 
   it("drops invalid saved-session payloads instead of throwing", () => {

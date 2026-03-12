@@ -124,7 +124,9 @@ export function encodeVisualizationSession(session: VisualizationSession) {
   return toBase64Url(JSON.stringify(session))
 }
 
-export function decodeVisualizationSession(value: string): VisualizationSession {
+export function decodeVisualizationSession(
+  value: string
+): VisualizationSession {
   return parseVisualizationSession(JSON.parse(fromBase64Url(value)))
 }
 

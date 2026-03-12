@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next"
-
 import { Config } from "@/config"
 
 export default function robots(): MetadataRoute.Robots {
@@ -14,4 +13,3 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: `${Config.contact.website}/sitemap.xml`,
   }
 }
-
