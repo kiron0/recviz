@@ -21,6 +21,7 @@ import type {
   RecursionTemplateValue,
   RecursionTemplateValueType,
 } from "@/lib/templates"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -80,6 +81,7 @@ interface CodeEditorProps {
   diagnostic?: ExecutionDiagnostic | null
   isCustomMode?: boolean
   onCustomParametersChange?: (params: RecursionTemplateValue[]) => void
+  constrainedLayout?: boolean
 }
 
 const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
@@ -306,6 +308,7 @@ export function CodeEditor({
   diagnostic,
   isCustomMode = false,
   onCustomParametersChange,
+  constrainedLayout = false,
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme()
 
@@ -535,10 +538,19 @@ export function CodeEditor({
   return (
     <Form {...form}>
       <form
-        className="flex flex-col lg:min-h-0 lg:flex-1"
+        className={cn(
+          "flex flex-col",
+          constrainedLayout ? "min-h-0 flex-1" : "lg:min-h-0 lg:flex-1"
+        )}
         aria-label="Recursion execution editor"
       >
-        <ScrollArea className="lg:min-h-0 lg:flex-1 lg:pr-1">
+        <ScrollArea
+          className={cn(
+            constrainedLayout
+              ? "min-h-0 flex-1 pr-1"
+              : "lg:min-h-0 lg:flex-1 lg:pr-1"
+          )}
+        >
           <div className="space-y-4 pb-4">
             <section
               aria-labelledby="globals-heading"
@@ -818,7 +830,10 @@ export function CodeEditor({
 
         <div
           data-onboarding-target="execution-actions"
-          className="border-border/70 bg-card/60 mt-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm lg:mt-0"
+          className={cn(
+            "border-border/70 bg-card/60 rounded-xl border p-4 shadow-sm backdrop-blur-sm",
+            constrainedLayout ? "mt-0" : "mt-4 lg:mt-0"
+          )}
         >
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button

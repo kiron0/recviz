@@ -11,11 +11,6 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 
 import { HelpPanel } from "./help-panel"
 import { OnboardingPanel } from "./onboarding-panel"
@@ -83,74 +78,64 @@ export function ControlPanel({
             label="Enable step-by-step animation"
             htmlFor="step-animation"
           >
-            <TooltipControl tooltip="Plays the execution trace one step at a time.">
-              <span className="inline-flex">
-                <Switch
-                  id="step-animation"
-                  checked={enableStepByStepAnimation}
-                  onCheckedChange={onStepByStepAnimationToggle}
-                  aria-label="Toggle step-by-step animation"
-                />
-              </span>
-            </TooltipControl>
+            <span className="inline-flex">
+              <Switch
+                id="step-animation"
+                checked={enableStepByStepAnimation}
+                onCheckedChange={onStepByStepAnimationToggle}
+                aria-label="Toggle step-by-step animation"
+              />
+            </span>
           </ControlPanelRow>
           <ControlPanelRow label="Enable memoization" htmlFor="memoization">
-            <TooltipControl tooltip="Caches repeated calls to skip recomputation.">
-              <span className="inline-flex">
-                <Switch
-                  id="memoization"
-                  checked={enableMemoization}
-                  onCheckedChange={onMemoizationToggle}
-                  aria-label="Toggle memoization"
-                />
-              </span>
-            </TooltipControl>
+            <span className="inline-flex">
+              <Switch
+                id="memoization"
+                checked={enableMemoization}
+                onCheckedChange={onMemoizationToggle}
+                aria-label="Toggle memoization"
+              />
+            </span>
           </ControlPanelRow>
           <ControlPanelRow label="Theme">
-            <TooltipControl tooltip="Switch between light and dark mode.">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => setTheme(isDark ? "light" : "dark")}
-                aria-label={
-                  isDark ? "Switch to light theme" : "Switch to dark theme"
-                }
-              >
-                {isDark ? (
-                  <Moon className="h-4 w-4" />
-                ) : (
-                  <Sun className="h-4 w-4" />
-                )}
-              </Button>
-            </TooltipControl>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              aria-label={
+                isDark ? "Switch to light theme" : "Switch to dark theme"
+              }
+            >
+              {isDark ? (
+                <Moon className="h-4 w-4" />
+              ) : (
+                <Sun className="h-4 w-4" />
+              )}
+            </Button>
           </ControlPanelRow>
           <ControlPanelRow label="Help">
-            <TooltipControl tooltip="Opens quick instructions and examples.">
-              <Button
-                onClick={() => setShowHelp(true)}
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                aria-label="Open help"
-              >
-                <HelpIcon className="h-4 w-4" />
-              </Button>
-            </TooltipControl>
+            <Button
+              onClick={() => setShowHelp(true)}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              aria-label="Open help"
+            >
+              <HelpIcon className="h-4 w-4" />
+            </Button>
           </ControlPanelRow>
           <ControlPanelRow label="Tour">
-            <TooltipControl tooltip="Opens the quick onboarding walkthrough.">
-              <Button
-                onClick={() => setShowOnboarding(true)}
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                aria-label="Open onboarding tour"
-              >
-                <Compass className="h-4 w-4" />
-              </Button>
-            </TooltipControl>
+            <Button
+              onClick={() => setShowOnboarding(true)}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              aria-label="Open onboarding tour"
+            >
+              <Compass className="h-4 w-4" />
+            </Button>
           </ControlPanelRow>
         </div>
 
@@ -162,24 +147,17 @@ export function ControlPanel({
             <Badge variant="secondary">{executionSpeed.toFixed(1)}x</Badge>
           </div>
           <div className={cn(!enableStepByStepAnimation && "opacity-50")}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div>
-                  <Slider
-                    aria-labelledby={speedLabelId}
-                    value={[executionSpeed]}
-                    min={0.5}
-                    max={6}
-                    step={0.5}
-                    onValueChange={(value) => onSpeedChange(value[0] ?? 1)}
-                    disabled={!enableStepByStepAnimation}
-                  />
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Controls how fast steps advance during playback.
-              </TooltipContent>
-            </Tooltip>
+            <div>
+              <Slider
+                aria-labelledby={speedLabelId}
+                value={[executionSpeed]}
+                min={0.5}
+                max={6}
+                step={0.5}
+                onValueChange={(value) => onSpeedChange(value[0] ?? 1)}
+                disabled={!enableStepByStepAnimation}
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -214,22 +192,5 @@ function ControlPanelRow({
       </Label>
       {children}
     </div>
-  )
-}
-
-function TooltipControl({
-  tooltip,
-  children,
-}: {
-  tooltip: string
-  children: React.ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="left" sideOffset={8}>
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
   )
 }

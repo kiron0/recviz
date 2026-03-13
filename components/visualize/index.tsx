@@ -1,9 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { Config } from "@/config"
-import { ChevronDown, Home, Loader2, RefreshCw } from "lucide-react"
+import { Loader2, RefreshCw } from "lucide-react"
 
 import {
   DEFAULT_MAX_STEPS,
@@ -19,7 +18,7 @@ import {
   RECURSION_TEMPLATES,
 } from "@/lib/templates"
 import { buildExecutionTree } from "@/lib/tree-builder"
-import type { RecursionNode } from "@/lib/tree-builder"
+import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 import { cn } from "@/lib/utils"
 import {
   buildVisualizationSession,
@@ -35,15 +34,16 @@ import {
   type VisualizationSessionDraftInput,
 } from "@/lib/visualization-session"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
-import { Card, CardContent } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { ScrollArea } from "@/components/ui/scroll-area"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
 import { ComparisonPanel, type ComparisonSnapshot } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
 import { ExecutionStatsPanel } from "./execution-stats-panel"
+import { DesktopLayout } from "./layouts/desktop-layout"
+import { MobileLayout } from "./layouts/mobile-layout"
+import { TabletLayout } from "./layouts/tablet-layout"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { StateAnalysisPanel } from "./state-analysis-panel"
 import { TemplateSelector } from "./template-selector"
@@ -194,10 +194,13 @@ export function Visualizer() {
       comparison: null,
     }
   )
-  const [isEditorPanelOpen, setIsEditorPanelOpen] = React.useState(true)
-  const [isInsightsPanelOpen, setIsInsightsPanelOpen] = React.useState(true)
+  const [activeMobilePanel, setActiveMobilePanel] = React.useState<
+    "editor" | "options" | "insights" | null
+  >(null)
+  const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
   const hasHydratedRef = React.useRef(false)
-  const isDesktopViewport = useMediaQuery("(min-width: 1024px)")
+  const isMobileViewport = useMediaQuery("(max-width: 767px)")
+  const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
   const lastCustomDraftRef = React.useRef<{
     code: string
     customParams: RecursionTemplateValue[]
@@ -253,10 +256,24 @@ export function Visualizer() {
   const hasVisualization = Boolean(trace && treeRoot)
   const isRestoringSession = restoreSource !== null
   const isBusy = isLoading || isRestoringSession
+  const isTabletViewport =
+    isMobileViewport === false && isDesktopViewport === false
 
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
   }, [executeWithArgs])
+
+  React.useEffect(() => {
+    if (!isMobileViewport) {
+      setActiveMobilePanel(null)
+    }
+  }, [isMobileViewport])
+
+  React.useEffect(() => {
+    if (!isTabletViewport) {
+      setIsTabletInsightsOpen(false)
+    }
+  }, [isTabletViewport])
 
   const buildDraft = React.useCallback(
     (inputs: EditorInputsState): VisualizationSessionDraftInput => ({
@@ -654,239 +671,150 @@ export function Visualizer() {
     }
   }, [code, editorInputs.globals, editorInputs.parameters, template.parameters])
 
-  const editorColumnContent = (
-    <>
-      {isDesktopViewport && (
-        <div className="hidden items-center justify-start lg:flex">
-          <Link
-            href="/"
-            className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
-            aria-label="Back to home"
-          >
-            <Home className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Back to home</span>
-          </Link>
-        </div>
-      )}
-      <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-        <TemplateSelector
-          selectedTemplate={selectedTemplate}
-          onTemplateSelect={handleTemplateSelect}
-        />
+  if (isMobileViewport === undefined || isDesktopViewport === undefined) {
+    return null
+  }
 
-        <CodeEditor
-          key={selectedTemplate}
-          code={code}
-          onCodeChange={setCode}
-          globalVariables={template.globalVariables}
-          parameters={template.parameters}
-          initialParameterValues={editorInputs.parameters}
-          initialGlobalValues={editorInputs.globals}
-          seedVersion={editorSeedVersion}
-          onEditorStateChange={handleEditorStateChange}
-          onExecute={handleExecute}
-          onClear={handleClear}
-          canClear={Boolean(trace)}
-          isLoading={isBusy}
-          error={error}
-          diagnostic={diagnostic}
-          isCustomMode={isCustomMode}
-          onCustomParametersChange={handleCustomParametersChange}
-        />
-      </div>
-    </>
+  const templateSelectorContent = (
+    <TemplateSelector
+      selectedTemplate={selectedTemplate}
+      onTemplateSelect={handleTemplateSelect}
+    />
   )
 
-  const insightPanelsContent = (
-    <div
-      data-onboarding-target="insights-sidebar"
-      className="grid gap-4 md:grid-cols-2 lg:flex lg:min-h-full lg:flex-col"
-    >
-      <ControlPanel
-        executionSpeed={executionSpeed}
-        onSpeedChange={setExecutionSpeed}
-        enableStepByStepAnimation={enableStepByStepAnimation}
-        onStepByStepAnimationToggle={setEnableStepByStepAnimation}
-        enableMemoization={enableMemoization}
-        onMemoizationToggle={setEnableMemoization}
-      />
-      <ComparisonPanel
-        canCompare={template.memoizable}
-        hasVisualization={hasVisualization}
-        isLoading={comparisonState.isLoading}
-        error={comparisonState.error}
-        comparison={comparisonState.comparison}
-        onRunComparison={handleRunComparison}
-      />
-      <WorkspacePanel
-        editorState={editorInputs}
-        hasVisualization={hasVisualization}
-        isLoading={isBusy}
-        savedSessions={savedSessions}
-        selectedSavedSessionId={activeSavedSessionId}
-        onSelectedSavedSessionIdChange={setActiveSavedSessionId}
-        onSaveSession={handleSaveSession}
-        onLoadSession={handleLoadSession}
-        onDeleteSession={handleDeleteSession}
-        onCreateShareUrl={handleCreateShareUrl}
-        onExportSession={handleExportSession}
-        onImportSession={handleImportSession}
-      />
-      <ExecutionStatsPanel
-        totalSteps={trace?.totalSteps || 0}
-        result={result}
-        executionTime={executionTime}
-        memoHits={trace?.memoHits || 0}
-        totalCalls={trace?.totalCalls || 0}
-        maxDepth={trace?.maxDepth || 0}
-      />
-      <StateAnalysisPanel
-        trace={trace}
-        currentStep={currentStep}
-        enableMemoization={enableMemoization}
-      />
-      {selectedNode ? (
-        <NodeDetailsPanel node={selectedNode} />
-      ) : (
-        <div
-          data-onboarding-target="node-details-empty"
-          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-        >
-          <Label>Node Details</Label>
-          <p className="text-muted-foreground text-sm">
-            Click any node in the graph to inspect its arguments and return
-            value.
-          </p>
-          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-            Select a node from the graph after running the visualization.
-          </div>
-        </div>
-      )}
+  const codeEditorProps = {
+    code,
+    onCodeChange: setCode,
+    globalVariables: template.globalVariables,
+    parameters: template.parameters,
+    initialParameterValues: editorInputs.parameters,
+    initialGlobalValues: editorInputs.globals,
+    seedVersion: editorSeedVersion,
+    onEditorStateChange: handleEditorStateChange,
+    onExecute: handleExecute,
+    onClear: handleClear,
+    canClear: Boolean(trace),
+    isLoading: isBusy,
+    error,
+    diagnostic,
+    isCustomMode,
+    onCustomParametersChange: handleCustomParametersChange,
+  }
+
+  const editorPanelsContent = (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {templateSelectorContent}
+      <CodeEditor key={selectedTemplate} {...codeEditorProps} />
     </div>
   )
 
+  const tabletEditorContent = (
+    <CodeEditor
+      key={`tablet-${selectedTemplate}`}
+      {...codeEditorProps}
+      constrainedLayout
+    />
+  )
+
+  const insightsPanelsContent = (
+    <InsightsPanels
+      layout={isDesktopViewport ? "desktop" : "stack"}
+      executionSpeed={executionSpeed}
+      onSpeedChange={setExecutionSpeed}
+      enableStepByStepAnimation={enableStepByStepAnimation}
+      onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+      enableMemoization={enableMemoization}
+      onMemoizationToggle={setEnableMemoization}
+      canCompare={template.memoizable}
+      hasVisualization={hasVisualization}
+      comparisonState={comparisonState}
+      onRunComparison={handleRunComparison}
+      editorState={editorInputs}
+      isBusy={isBusy}
+      savedSessions={savedSessions}
+      activeSavedSessionId={activeSavedSessionId}
+      onSelectedSavedSessionIdChange={setActiveSavedSessionId}
+      onSaveSession={handleSaveSession}
+      onLoadSession={handleLoadSession}
+      onDeleteSession={handleDeleteSession}
+      onCreateShareUrl={handleCreateShareUrl}
+      onExportSession={handleExportSession}
+      onImportSession={handleImportSession}
+      totalSteps={trace?.totalSteps || 0}
+      result={result}
+      executionTime={executionTime}
+      memoHits={trace?.memoHits || 0}
+      totalCalls={trace?.totalCalls || 0}
+      maxDepth={trace?.maxDepth || 0}
+      trace={trace}
+      currentStep={currentStep}
+      selectedNode={selectedNode}
+    />
+  )
+
+  const canvasContent = isBusy ? (
+    <VisualizationBusyState
+      isRestoringSession={isRestoringSession}
+      restoreSource={restoreSource}
+    />
+  ) : trace && treeRoot ? (
+    <VisualizationCanvas
+      executionId={executionId}
+      trace={trace}
+      currentStep={currentStep}
+      onNodeClick={(node) => setSelectedNode(node)}
+      onStepChange={setCurrentStep}
+    />
+  ) : (
+    <VisualizationEmptyState />
+  )
+
   return (
-    <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-hidden lg:h-dvh lg:overflow-hidden">
+    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
       <main
         id="main-content"
-        className="flex-1 p-3 sm:p-4 lg:overflow-hidden lg:p-5"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden",
+          isDesktopViewport ? "p-5" : "p-0"
+        )}
       >
         <h1 className="sr-only">
           {Config.tagLine} — {Config.description}
         </h1>
-        <div className="mb-3 flex items-center justify-start gap-2 sm:mb-4 lg:hidden">
-          <Link
-            href="/"
-            className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
-            aria-label="Back to home"
-          >
-            <Home className="h-3.5 w-3.5" />
-            <span>Back to home</span>
-          </Link>
-        </div>
-        <div className="grid min-h-0 gap-4 lg:h-full lg:grid-cols-[340px_minmax(0,1fr)_320px]">
-          <div className="order-2 flex flex-col gap-4 lg:order-1 lg:min-h-0 lg:pr-1">
-            {isDesktopViewport ? (
-              editorColumnContent
-            ) : (
-              <MobilePanel
-                title="Code and Inputs"
-                description="Open the editor, template picker, and parameter inputs."
-                open={isEditorPanelOpen}
-                onOpenChange={setIsEditorPanelOpen}
-              >
-                <div className="mt-4 flex flex-col gap-4">
-                  {editorColumnContent}
-                </div>
-              </MobilePanel>
-            )}
-          </div>
-
-          <div className="order-1 min-h-105 sm:min-h-130 lg:order-2 lg:min-h-0">
-            <Card
-              data-onboarding-target="visualization-canvas"
-              className="border-border/70 bg-card/40 flex h-full overflow-hidden rounded-xl border py-0 shadow-sm backdrop-blur-sm"
-            >
-              <div className="flex min-h-0 flex-1 flex-col">
-                <CardContent className="min-h-0 flex-1 p-0">
-                  {isBusy ? (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="flex h-full flex-col items-center justify-center gap-4"
-                    >
-                      <Loader2 className="text-primary size-8 animate-spin" />
-                      <p className="text-sm font-medium">
-                        {isRestoringSession
-                          ? "Loading visualization…"
-                          : "Processing recursion…"}
-                      </p>
-                      <p className="text-xs">
-                        {restoreSource === "shared"
-                          ? "Opening the shared recursion run"
-                          : restoreSource === "import"
-                            ? "Importing the saved recursion snapshot"
-                            : restoreSource === "saved"
-                              ? "Loading the saved workspace"
-                              : "Building execution trace"}
-                      </p>
-                    </div>
-                  ) : trace && treeRoot ? (
-                    <VisualizationCanvas
-                      executionId={executionId}
-                      trace={trace}
-                      currentStep={currentStep}
-                      onNodeClick={(node) => setSelectedNode(node)}
-                      onStepChange={setCurrentStep}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center px-6 text-center">
-                      <div className="bg-card max-w-xl space-y-4 rounded-2xl border px-6 py-8 shadow-lg backdrop-blur">
-                        <div className="bg-muted mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm backdrop-blur">
-                          <RefreshCw className="size-10" />
-                        </div>
-                        <div className="space-y-2">
-                          <div className="text-lg font-semibold">
-                            {Config.title}
-                          </div>
-                          <p className="text-sm">{Config.description}</p>
-                        </div>
-                        <p className="text-xs font-semibold tracking-[0.2em]">
-                          By{" "}
-                          <a
-                            href={Config.contact.website}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sky-500 hover:underline"
-                          >
-                            {Config.contact.name}
-                          </a>
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </div>
-            </Card>
-          </div>
-
-          <div className="order-3 lg:min-h-0 lg:pl-1">
-            {isDesktopViewport ? (
-              <ScrollArea className="lg:h-full">
-                {insightPanelsContent}
-              </ScrollArea>
-            ) : (
-              <MobilePanel
-                title="Controls and Insights"
-                description="Open playback controls, comparison mode, stats, and saved workspace tools."
-                open={isInsightsPanelOpen}
-                onOpenChange={setIsInsightsPanelOpen}
-              >
-                <div className="mt-4">{insightPanelsContent}</div>
-              </MobilePanel>
-            )}
-          </div>
-        </div>
+        {isDesktopViewport ? (
+          <DesktopLayout
+            editorPanelsContent={editorPanelsContent}
+            insightsPanelsContent={insightsPanelsContent}
+            canvasContent={canvasContent}
+          />
+        ) : isTabletViewport ? (
+          <TabletLayout
+            templateSelectorContent={templateSelectorContent}
+            editorContent={tabletEditorContent}
+            insightsPanelsContent={insightsPanelsContent}
+            canvasContent={canvasContent}
+            insightsOpen={isTabletInsightsOpen}
+            onInsightsOpenChange={setIsTabletInsightsOpen}
+          />
+        ) : (
+          <MobileLayout
+            canvasContent={canvasContent}
+            editorPanelsContent={editorPanelsContent}
+            optionsContent={
+              <ControlPanel
+                executionSpeed={executionSpeed}
+                onSpeedChange={setExecutionSpeed}
+                enableStepByStepAnimation={enableStepByStepAnimation}
+                onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+                enableMemoization={enableMemoization}
+                onMemoizationToggle={setEnableMemoization}
+              />
+            }
+            insightsPanelsContent={insightsPanelsContent}
+            activePanel={activeMobilePanel}
+            onActivePanelChange={setActiveMobilePanel}
+          />
+        )}
       </main>
     </div>
   )
@@ -914,7 +842,7 @@ function summarizeComparisonSnapshot(
 }
 
 function useMediaQuery(query: string) {
-  const [matches, setMatches] = React.useState(false)
+  const [matches, setMatches] = React.useState<boolean | undefined>(undefined)
 
   React.useEffect(() => {
     if (
@@ -935,39 +863,197 @@ function useMediaQuery(query: string) {
   return matches
 }
 
-function MobilePanel({
-  title,
-  description,
-  open,
-  onOpenChange,
-  children,
+function VisualizationBusyState({
+  isRestoringSession,
+  restoreSource,
 }: {
-  title: string
-  description: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: React.ReactNode
+  isRestoringSession: boolean
+  restoreSource: PendingWorkspaceExecution["source"] | null
 }) {
   return (
-    <section className="border-border/70 bg-card/40 rounded-xl border p-4 shadow-sm backdrop-blur-sm">
-      <button
-        type="button"
-        className="flex w-full items-start justify-between gap-4 text-left"
-        onClick={() => onOpenChange(!open)}
-        aria-expanded={open}
-      >
-        <div className="space-y-1">
-          <div className="text-sm font-semibold">{title}</div>
-          <p className="text-muted-foreground text-xs">{description}</p>
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex h-full flex-col items-center justify-center gap-4"
+    >
+      <Loader2 className="text-primary size-8 animate-spin" />
+      <p className="text-sm font-medium">
+        {isRestoringSession ? "Loading visualization…" : "Processing recursion…"}
+      </p>
+      <p className="text-xs">
+        {restoreSource === "shared"
+          ? "Opening the shared recursion run"
+          : restoreSource === "import"
+            ? "Importing the saved recursion snapshot"
+            : restoreSource === "saved"
+              ? "Loading the saved workspace"
+              : "Building execution trace"}
+      </p>
+    </div>
+  )
+}
+
+function VisualizationEmptyState() {
+  return (
+    <div className="flex h-full items-center justify-center px-6 text-center">
+      <div className="bg-card max-w-xl space-y-4 rounded-2xl border px-6 py-8 shadow-lg backdrop-blur">
+        <div className="bg-muted mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm backdrop-blur">
+          <RefreshCw className="size-10" />
         </div>
-        <ChevronDown
-          className={cn(
-            "text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-      {open && children}
-    </section>
+        <div className="space-y-2">
+          <div className="text-lg font-semibold">{Config.title}</div>
+          <p className="text-sm">{Config.description}</p>
+        </div>
+        <p className="text-xs font-semibold tracking-[0.2em]">
+          By{" "}
+          <a
+            href={Config.contact.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sky-500 hover:underline"
+          >
+            {Config.contact.name}
+          </a>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+
+function InsightsPanels({
+  layout,
+  executionSpeed,
+  onSpeedChange,
+  enableStepByStepAnimation,
+  onStepByStepAnimationToggle,
+  enableMemoization,
+  onMemoizationToggle,
+  canCompare,
+  hasVisualization,
+  comparisonState,
+  onRunComparison,
+  editorState,
+  isBusy,
+  savedSessions,
+  activeSavedSessionId,
+  onSelectedSavedSessionIdChange,
+  onSaveSession,
+  onLoadSession,
+  onDeleteSession,
+  onCreateShareUrl,
+  onExportSession,
+  onImportSession,
+  totalSteps,
+  result,
+  executionTime,
+  memoHits,
+  totalCalls,
+  maxDepth,
+  trace,
+  currentStep,
+  selectedNode,
+}: {
+  layout: "desktop" | "stack"
+  executionSpeed: number
+  onSpeedChange: (speed: number) => void
+  enableStepByStepAnimation: boolean
+  onStepByStepAnimationToggle: (enabled: boolean) => void
+  enableMemoization: boolean
+  onMemoizationToggle: (enabled: boolean) => void
+  canCompare: boolean
+  hasVisualization: boolean
+  comparisonState: ComparisonState
+  onRunComparison: () => void
+  editorState: EditorInputsState
+  isBusy: boolean
+  savedSessions: SavedVisualizationSession[]
+  activeSavedSessionId: string | null
+  onSelectedSavedSessionIdChange: (id: string | null) => void
+  onSaveSession: (name: string) => void
+  onLoadSession: (sessionId: string) => void
+  onDeleteSession: (sessionId: string) => void
+  onCreateShareUrl: () => Promise<string>
+  onExportSession: () => void
+  onImportSession: (rawValue: string) => Promise<void>
+  totalSteps: number
+  result: unknown
+  executionTime: number
+  memoHits: number
+  totalCalls: number
+  maxDepth: number
+  trace: ExecutionTrace | null
+  currentStep: number
+  selectedNode: RecursionNode | null
+}) {
+  return (
+    <div
+      data-onboarding-target="insights-sidebar"
+      className={cn(
+        "grid gap-4",
+        layout === "desktop" && "min-h-full flex-col xl:flex"
+      )}
+    >
+      <ControlPanel
+        executionSpeed={executionSpeed}
+        onSpeedChange={onSpeedChange}
+        enableStepByStepAnimation={enableStepByStepAnimation}
+        onStepByStepAnimationToggle={onStepByStepAnimationToggle}
+        enableMemoization={enableMemoization}
+        onMemoizationToggle={onMemoizationToggle}
+      />
+      <ComparisonPanel
+        canCompare={canCompare}
+        hasVisualization={hasVisualization}
+        isLoading={comparisonState.isLoading}
+        error={comparisonState.error}
+        comparison={comparisonState.comparison}
+        onRunComparison={onRunComparison}
+      />
+      <WorkspacePanel
+        editorState={editorState}
+        hasVisualization={hasVisualization}
+        isLoading={isBusy}
+        savedSessions={savedSessions}
+        selectedSavedSessionId={activeSavedSessionId}
+        onSelectedSavedSessionIdChange={onSelectedSavedSessionIdChange}
+        onSaveSession={onSaveSession}
+        onLoadSession={onLoadSession}
+        onDeleteSession={onDeleteSession}
+        onCreateShareUrl={onCreateShareUrl}
+        onExportSession={onExportSession}
+        onImportSession={onImportSession}
+      />
+      <ExecutionStatsPanel
+        totalSteps={totalSteps}
+        result={result}
+        executionTime={executionTime}
+        memoHits={memoHits}
+        totalCalls={totalCalls}
+        maxDepth={maxDepth}
+      />
+      <StateAnalysisPanel
+        trace={trace}
+        currentStep={currentStep}
+        enableMemoization={enableMemoization}
+      />
+      {selectedNode ? (
+        <NodeDetailsPanel node={selectedNode} />
+      ) : (
+        <div
+          data-onboarding-target="node-details-empty"
+          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+        >
+          <Label>Node Details</Label>
+          <p className="text-muted-foreground text-sm">
+            Click any node in the graph to inspect its arguments and return
+            value.
+          </p>
+          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+            Select a node from the graph after running the visualization.
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
