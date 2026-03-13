@@ -14,6 +14,7 @@ async function downloadFile(
   buttonName: RegExp,
   outputPath: string
 ) {
+  await page.getByRole("button", { name: /open export options/i }).click()
   const downloadPromise = page.waitForEvent("download", { timeout: 30_000 })
   await page.getByRole("button", { name: buttonName }).click()
   const download = await downloadPromise

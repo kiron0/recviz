@@ -1,11 +1,10 @@
+import * as React from "react"
 import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   Download,
-  FileText,
-  Image,
   type LucideIcon,
 } from "lucide-react"
 
@@ -17,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { DialogHelper } from "@/components/dialog-helper"
 
 const STEPPER_BUTTON_CLASS =
   "text-foreground hover:bg-accent/70 hover:text-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:hover:bg-transparent"
@@ -96,27 +96,6 @@ export function CanvasHeader({
       onClick: () => onStepChange(maxTime),
       disabled: currentStep >= maxTime,
     },
-    {
-      key: "download",
-      label: "Download SVG",
-      ariaLabel: "Download SVG",
-      icon: Download,
-      onClick: onDownloadSvg,
-    },
-    {
-      key: "download-png",
-      label: "Download PNG",
-      ariaLabel: "Download PNG",
-      icon: Image,
-      onClick: onDownloadPng,
-    },
-    {
-      key: "export-trace",
-      label: "Export Trace JSON",
-      ariaLabel: "Export Trace JSON",
-      icon: FileText,
-      onClick: onExportTrace,
-    },
   ]
   const mobileActions = [...leadingActions, ...trailingActions]
 
@@ -147,7 +126,7 @@ export function CanvasHeader({
             className="recviz-stepper"
           />
         </div>
-        <div className="grid grid-cols-4 gap-2 sm:hidden">
+        <div className="grid grid-cols-5 gap-2 sm:hidden">
           {mobileActions.map((action) => (
             <HeaderActionButton
               key={action.key}
@@ -156,6 +135,13 @@ export function CanvasHeader({
               tooltipSide="top"
             />
           ))}
+          <ExportOptionsButton
+            onDownloadSvg={onDownloadSvg}
+            onDownloadPng={onDownloadPng}
+            onExportTrace={onExportTrace}
+            className="h-9 w-full"
+            tooltipSide="top"
+          />
         </div>
 
         <div className="hidden items-center gap-2 sm:flex">
@@ -186,6 +172,13 @@ export function CanvasHeader({
               tooltipSide="bottom"
             />
           ))}
+          <ExportOptionsButton
+            onDownloadSvg={onDownloadSvg}
+            onDownloadPng={onDownloadPng}
+            onExportTrace={onExportTrace}
+            className="size-8"
+            tooltipSide="bottom"
+          />
         </div>
       </div>
 
@@ -215,6 +208,93 @@ export function CanvasHeader({
         Execution timeline
       </span>
     </div>
+  )
+}
+
+function ExportOptionsButton({
+  onDownloadSvg,
+  onDownloadPng,
+  onExportTrace,
+  className,
+  tooltipSide,
+}: {
+  onDownloadSvg: () => void
+  onDownloadPng: () => void
+  onExportTrace: () => void
+  className: string
+  tooltipSide: "top" | "bottom"
+}) {
+  const [open, setOpen] = React.useState(false)
+
+  const exportOptions = [
+    {
+      key: "svg",
+      title: "Download SVG",
+      description: "Vector export for slides, docs, and further editing.",
+      onSelect: onDownloadSvg,
+    },
+    {
+      key: "png",
+      title: "Download PNG",
+      description: "Raster export for quick sharing and image embeds.",
+      onSelect: onDownloadPng,
+    },
+    {
+      key: "trace",
+      title: "Export Trace JSON",
+      description: "Structured execution data for offline analysis.",
+      onSelect: onExportTrace,
+    },
+  ] as const
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn(className, STEPPER_BUTTON_CLASS)}
+            aria-label="Open export options"
+            onClick={() => setOpen(true)}
+          >
+            <Download className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side={tooltipSide} sideOffset={8}>
+          Export options
+        </TooltipContent>
+      </Tooltip>
+
+      <DialogHelper
+        open={open}
+        setOpen={setOpen}
+        title="Export Canvas"
+        description="Choose the format that matches how you want to reuse this run."
+        className="max-w-xl"
+      >
+        <div className="grid gap-3">
+          {exportOptions.map((option) => (
+            <Button
+              key={option.key}
+              type="button"
+              variant="outline"
+              className="flex h-auto flex-col items-start gap-1.5 px-4 py-3 text-left"
+              onClick={() => {
+                option.onSelect()
+                setOpen(false)
+              }}
+            >
+              <span className="text-sm font-semibold">{option.title}</span>
+              <span className="text-muted-foreground text-xs leading-relaxed">
+                {option.description}
+              </span>
+            </Button>
+          ))}
+        </div>
+      </DialogHelper>
+    </>
   )
 }
 

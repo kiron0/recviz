@@ -41,7 +41,7 @@ export async function executeCurrentCode(page: Page) {
 
 export async function waitForVisualization(page: Page) {
   await page
-    .getByRole("button", { name: /download svg/i })
+    .getByRole("button", { name: /open export options/i })
     .waitFor({ state: "visible", timeout: 60_000 })
 }
 
