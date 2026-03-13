@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { Config } from "@/config"
 import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -174,7 +175,7 @@ describe("ControlPanel", () => {
   })
 
   it("does not auto-open onboarding after it has been completed", () => {
-    localStorage.setItem("recviz-onboarding-v1", "completed")
+    localStorage.setItem(Config.keys.onboarding, "completed")
 
     render(
       <ControlPanel

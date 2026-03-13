@@ -37,7 +37,7 @@ export function CTA() {
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
             <a
-              href={Config.contact.website}
+              href={Config.author.website}
               target="_blank"
               rel="noopener noreferrer"
               className="border-primary/40 hover:bg-primary hover:text-primary-foreground text-primary bg-background/60 inline-flex items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors duration-300"

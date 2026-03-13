@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { Config } from "@/config"
-import { Loader2, RefreshCw } from "lucide-react"
 
 import {
   DEFAULT_MAX_STEPS,
@@ -17,8 +16,7 @@ import {
   CUSTOM_TEMPLATE_KEY,
   RECURSION_TEMPLATES,
 } from "@/lib/templates"
-import { buildExecutionTree } from "@/lib/tree-builder"
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import type { RecursionNode } from "@/lib/tree-builder"
 import { cn } from "@/lib/utils"
 import {
   buildVisualizationSession,
@@ -34,44 +32,27 @@ import {
   type VisualizationSessionDraftInput,
 } from "@/lib/visualization-session"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
-import { Label } from "@/components/ui/label"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
-import { ComparisonPanel, type ComparisonSnapshot } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
-import { ExecutionStatsPanel } from "./execution-stats-panel"
+import { summarizeComparisonSnapshot } from "./helpers"
+import { useMediaQuery } from "./hooks/use-media-query"
+import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
 import { TabletLayout } from "./layouts/tablet-layout"
-import { NodeDetailsPanel } from "./node-details-panel"
-import { StateAnalysisPanel } from "./state-analysis-panel"
 import { TemplateSelector } from "./template-selector"
-import { WorkspacePanel } from "./workspace-panel"
+import type {
+  ComparisonState,
+  EditorInputsState,
+  PendingWorkspaceExecution,
+} from "./types"
+import { VisualizationBusyState } from "./visualization-busy-state"
+import { VisualizationEmptyState } from "./visualization-empty-state"
 
-const LS_CUSTOM_CODE = "recviz_custom_code"
-const LS_CUSTOM_PARAMS = "recviz_custom_params"
-
-interface EditorInputsState {
-  parameters: Array<{ name: string; value: string }>
-  globals: Array<{ name: string; value: string }>
-}
-
-interface PendingWorkspaceExecution {
-  args: string[]
-  globals: Array<{ name: string; value: string }>
-  animate: boolean
-  source: "shared" | "import" | "saved"
-}
-
-type ComparisonState = {
-  isLoading: boolean
-  error: string | null
-  comparison: {
-    memoized: ComparisonSnapshot
-    plain: ComparisonSnapshot
-  } | null
-}
+const LS_CUSTOM_CODE = Config.keys.customCode
+const LS_CUSTOM_PARAMS = Config.keys.customParams
 
 function loadCustomCode(): string {
   try {
@@ -144,8 +125,8 @@ function parseImportedSession(rawValue: string) {
     trimmed.includes(`${Config.keys.shareParam}=`)
   ) {
     const url = trimmed.startsWith("?")
-      ? new URL(`${Config.contact.website}/visualize${trimmed}`)
-      : new URL(trimmed, `${Config.contact.website}/visualize`)
+      ? new URL(`${Config.website}/visualize${trimmed}`)
+      : new URL(trimmed, `${Config.website}/visualize`)
     const shareValue = url.searchParams.get(Config.keys.shareParam)
 
     if (!shareValue) {
@@ -397,7 +378,6 @@ export function Visualizer() {
         }
       }
     } catch {
-      // Ignore broken persisted state and start from defaults.
     } finally {
       hasHydratedRef.current = true
     }
@@ -424,9 +404,7 @@ export function Visualizer() {
     try {
       const session = buildVisualizationSession(buildDraft(editorInputs))
       localStorage.setItem(Config.keys.storageKey, JSON.stringify(session))
-    } catch {
-      // Ignore persistence failures.
-    }
+    } catch {}
   }, [buildDraft, editorInputs])
 
   React.useEffect(() => {
@@ -437,9 +415,7 @@ export function Visualizer() {
         savedSessionsStorageKey,
         JSON.stringify(savedSessions)
       )
-    } catch {
-      // Ignore persistence failures.
-    }
+    } catch {}
   }, [savedSessions, savedSessionsStorageKey])
 
   const handleTemplateSelect = (templateName: string) => {
@@ -783,9 +759,6 @@ export function Visualizer() {
           isDesktopViewport ? "p-5" : "p-0"
         )}
       >
-        <h1 className="sr-only">
-          {Config.tagLine} — {Config.description}
-        </h1>
         {isDesktopViewport ? (
           <DesktopLayout
             editorPanelsContent={editorPanelsContent}
@@ -821,244 +794,6 @@ export function Visualizer() {
           />
         )}
       </main>
-    </div>
-  )
-}
-
-function summarizeComparisonSnapshot(
-  result: {
-    trace: import("@/lib/executor").ExecutionEvent[]
-    result: unknown
-    executionTime: number
-  },
-  memoizationEnabled: boolean
-): ComparisonSnapshot {
-  const trace = buildExecutionTree(result.trace)
-
-  return {
-    memoizationEnabled,
-    totalCalls: trace.totalCalls,
-    totalSteps: trace.totalSteps,
-    maxDepth: trace.maxDepth,
-    memoHits: trace.memoHits,
-    executionTime: result.executionTime,
-    result: result.result,
-  }
-}
-
-function useMediaQuery(query: string) {
-  const [matches, setMatches] = React.useState<boolean | undefined>(undefined)
-
-  React.useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      typeof window.matchMedia !== "function"
-    ) {
-      return
-    }
-
-    const mediaQuery = window.matchMedia(query)
-    const update = () => setMatches(mediaQuery.matches)
-    update()
-
-    mediaQuery.addEventListener("change", update)
-    return () => mediaQuery.removeEventListener("change", update)
-  }, [query])
-
-  return matches
-}
-
-function VisualizationBusyState({
-  isRestoringSession,
-  restoreSource,
-}: {
-  isRestoringSession: boolean
-  restoreSource: PendingWorkspaceExecution["source"] | null
-}) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex h-full flex-col items-center justify-center gap-4"
-    >
-      <Loader2 className="text-primary size-8 animate-spin" />
-      <p className="text-sm font-medium">
-        {isRestoringSession ? "Loading visualization…" : "Processing recursion…"}
-      </p>
-      <p className="text-xs">
-        {restoreSource === "shared"
-          ? "Opening the shared recursion run"
-          : restoreSource === "import"
-            ? "Importing the saved recursion snapshot"
-            : restoreSource === "saved"
-              ? "Loading the saved workspace"
-              : "Building execution trace"}
-      </p>
-    </div>
-  )
-}
-
-function VisualizationEmptyState() {
-  return (
-    <div className="flex h-full items-center justify-center px-6 text-center">
-      <div className="bg-card max-w-xl space-y-4 rounded-2xl border px-6 py-8 shadow-lg backdrop-blur">
-        <div className="bg-muted mx-auto flex size-18 items-center justify-center rounded-3xl border shadow-sm backdrop-blur">
-          <RefreshCw className="size-10" />
-        </div>
-        <div className="space-y-2">
-          <div className="text-lg font-semibold">{Config.title}</div>
-          <p className="text-sm">{Config.description}</p>
-        </div>
-        <p className="text-xs font-semibold tracking-[0.2em]">
-          By{" "}
-          <a
-            href={Config.contact.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sky-500 hover:underline"
-          >
-            {Config.contact.name}
-          </a>
-        </p>
-      </div>
-    </div>
-  )
-}
-
-
-function InsightsPanels({
-  layout,
-  executionSpeed,
-  onSpeedChange,
-  enableStepByStepAnimation,
-  onStepByStepAnimationToggle,
-  enableMemoization,
-  onMemoizationToggle,
-  canCompare,
-  hasVisualization,
-  comparisonState,
-  onRunComparison,
-  editorState,
-  isBusy,
-  savedSessions,
-  activeSavedSessionId,
-  onSelectedSavedSessionIdChange,
-  onSaveSession,
-  onLoadSession,
-  onDeleteSession,
-  onCreateShareUrl,
-  onExportSession,
-  onImportSession,
-  totalSteps,
-  result,
-  executionTime,
-  memoHits,
-  totalCalls,
-  maxDepth,
-  trace,
-  currentStep,
-  selectedNode,
-}: {
-  layout: "desktop" | "stack"
-  executionSpeed: number
-  onSpeedChange: (speed: number) => void
-  enableStepByStepAnimation: boolean
-  onStepByStepAnimationToggle: (enabled: boolean) => void
-  enableMemoization: boolean
-  onMemoizationToggle: (enabled: boolean) => void
-  canCompare: boolean
-  hasVisualization: boolean
-  comparisonState: ComparisonState
-  onRunComparison: () => void
-  editorState: EditorInputsState
-  isBusy: boolean
-  savedSessions: SavedVisualizationSession[]
-  activeSavedSessionId: string | null
-  onSelectedSavedSessionIdChange: (id: string | null) => void
-  onSaveSession: (name: string) => void
-  onLoadSession: (sessionId: string) => void
-  onDeleteSession: (sessionId: string) => void
-  onCreateShareUrl: () => Promise<string>
-  onExportSession: () => void
-  onImportSession: (rawValue: string) => Promise<void>
-  totalSteps: number
-  result: unknown
-  executionTime: number
-  memoHits: number
-  totalCalls: number
-  maxDepth: number
-  trace: ExecutionTrace | null
-  currentStep: number
-  selectedNode: RecursionNode | null
-}) {
-  return (
-    <div
-      data-onboarding-target="insights-sidebar"
-      className={cn(
-        "grid gap-4",
-        layout === "desktop" && "min-h-full flex-col xl:flex"
-      )}
-    >
-      <ControlPanel
-        executionSpeed={executionSpeed}
-        onSpeedChange={onSpeedChange}
-        enableStepByStepAnimation={enableStepByStepAnimation}
-        onStepByStepAnimationToggle={onStepByStepAnimationToggle}
-        enableMemoization={enableMemoization}
-        onMemoizationToggle={onMemoizationToggle}
-      />
-      <ComparisonPanel
-        canCompare={canCompare}
-        hasVisualization={hasVisualization}
-        isLoading={comparisonState.isLoading}
-        error={comparisonState.error}
-        comparison={comparisonState.comparison}
-        onRunComparison={onRunComparison}
-      />
-      <WorkspacePanel
-        editorState={editorState}
-        hasVisualization={hasVisualization}
-        isLoading={isBusy}
-        savedSessions={savedSessions}
-        selectedSavedSessionId={activeSavedSessionId}
-        onSelectedSavedSessionIdChange={onSelectedSavedSessionIdChange}
-        onSaveSession={onSaveSession}
-        onLoadSession={onLoadSession}
-        onDeleteSession={onDeleteSession}
-        onCreateShareUrl={onCreateShareUrl}
-        onExportSession={onExportSession}
-        onImportSession={onImportSession}
-      />
-      <ExecutionStatsPanel
-        totalSteps={totalSteps}
-        result={result}
-        executionTime={executionTime}
-        memoHits={memoHits}
-        totalCalls={totalCalls}
-        maxDepth={maxDepth}
-      />
-      <StateAnalysisPanel
-        trace={trace}
-        currentStep={currentStep}
-        enableMemoization={enableMemoization}
-      />
-      {selectedNode ? (
-        <NodeDetailsPanel node={selectedNode} />
-      ) : (
-        <div
-          data-onboarding-target="node-details-empty"
-          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-        >
-          <Label>Node Details</Label>
-          <p className="text-muted-foreground text-sm">
-            Click any node in the graph to inspect its arguments and return
-            value.
-          </p>
-          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-            Select a node from the graph after running the visualization.
-          </div>
-        </div>
-      )}
     </div>
   )
 }

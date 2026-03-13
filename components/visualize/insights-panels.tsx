@@ -1,0 +1,116 @@
+import { cn } from "@/lib/utils"
+import { Label } from "@/components/ui/label"
+
+import { ComparisonPanel } from "./comparison-panel"
+import { ControlPanel } from "./control-panel"
+import { ExecutionStatsPanel } from "./execution-stats-panel"
+import { NodeDetailsPanel } from "./node-details-panel"
+import { StateAnalysisPanel } from "./state-analysis-panel"
+import type { InsightsPanelsProps } from "./types"
+import { WorkspacePanel } from "./workspace-panel"
+
+export function InsightsPanels({
+  layout,
+  executionSpeed,
+  onSpeedChange,
+  enableStepByStepAnimation,
+  onStepByStepAnimationToggle,
+  enableMemoization,
+  onMemoizationToggle,
+  canCompare,
+  hasVisualization,
+  comparisonState,
+  onRunComparison,
+  editorState,
+  isBusy,
+  savedSessions,
+  activeSavedSessionId,
+  onSelectedSavedSessionIdChange,
+  onSaveSession,
+  onLoadSession,
+  onDeleteSession,
+  onCreateShareUrl,
+  onExportSession,
+  onImportSession,
+  totalSteps,
+  result,
+  executionTime,
+  memoHits,
+  totalCalls,
+  maxDepth,
+  trace,
+  currentStep,
+  selectedNode,
+}: InsightsPanelsProps) {
+  return (
+    <div
+      data-onboarding-target="insights-sidebar"
+      className={cn(
+        "grid gap-4",
+        layout === "desktop" && "min-h-full flex-col xl:flex"
+      )}
+    >
+      <ControlPanel
+        executionSpeed={executionSpeed}
+        onSpeedChange={onSpeedChange}
+        enableStepByStepAnimation={enableStepByStepAnimation}
+        onStepByStepAnimationToggle={onStepByStepAnimationToggle}
+        enableMemoization={enableMemoization}
+        onMemoizationToggle={onMemoizationToggle}
+      />
+      <ComparisonPanel
+        canCompare={canCompare}
+        hasVisualization={hasVisualization}
+        isLoading={comparisonState.isLoading}
+        error={comparisonState.error}
+        comparison={comparisonState.comparison}
+        onRunComparison={onRunComparison}
+      />
+      <WorkspacePanel
+        editorState={editorState}
+        hasVisualization={hasVisualization}
+        isLoading={isBusy}
+        savedSessions={savedSessions}
+        selectedSavedSessionId={activeSavedSessionId}
+        onSelectedSavedSessionIdChange={onSelectedSavedSessionIdChange}
+        onSaveSession={onSaveSession}
+        onLoadSession={onLoadSession}
+        onDeleteSession={onDeleteSession}
+        onCreateShareUrl={onCreateShareUrl}
+        onExportSession={onExportSession}
+        onImportSession={onImportSession}
+      />
+      <ExecutionStatsPanel
+        totalSteps={totalSteps}
+        result={result}
+        executionTime={executionTime}
+        memoHits={memoHits}
+        totalCalls={totalCalls}
+        maxDepth={maxDepth}
+      />
+      <StateAnalysisPanel
+        trace={trace}
+        currentStep={currentStep}
+        enableMemoization={enableMemoization}
+      />
+      {selectedNode ? (
+        <NodeDetailsPanel node={selectedNode} />
+      ) : (
+        <div
+          data-onboarding-target="node-details-empty"
+          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+        >
+          <Label>Node Details</Label>
+          <p className="text-muted-foreground text-sm">
+            Click any node in the graph to inspect its arguments and return
+            value.
+          </p>
+          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+            The canvas nodes represent individual recursive calls. Select one to
+            inspect its full inputs and output here.
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

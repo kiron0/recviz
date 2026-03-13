@@ -1,5 +1,3 @@
-import packageJson from "../package.json"
-
 const title = "RecViz"
 const tagLine = "Interactive Recursion Visualization"
 
@@ -17,13 +15,11 @@ const siteConfig = {
     "interactive visualization",
     "web development project",
   ],
-  contact: {
+  author: {
     name: "Toufiq Hasan Kiron",
-    email: "hello@kiron.dev",
-    website: "https://recviz.kiron.dev",
-    github: "https://github.com/kiron0",
-    linkedin: "https://linkedin.com/in/toufiq-hasan-kiron",
+    website: "https://kiron.dev",
   },
+  website: "https://recviz.kiron.dev",
   ogImage: "/root.png",
   keys: {
     storageKey: `${title.toLowerCase().replace(" ", "-")}-state-v1`,
@@ -31,10 +27,9 @@ const siteConfig = {
     onboarding: `${title.toLowerCase().replace(" ", "-")}-onboarding-v1`,
     shareParam: "rec",
     hideDuration: 3 * 24 * 60 * 60 * 1000, // 3 days
+    customCode: `${title.toLowerCase().replace(" ", "-")}-custom-code`,
+    customParams: `${title.toLowerCase().replace(" ", "-")}-custom-params`,
   },
 }
 
-export const Config = {
-  ...siteConfig,
-  version: packageJson.version,
-}
+export const Config = siteConfig

@@ -230,11 +230,11 @@ describe("Visualizer", () => {
     const user = userEvent.setup()
 
     localStorage.setItem(
-      "recviz_custom_code",
+      Config.keys.customCode,
       "function customSolve(n) { return n }"
     )
     localStorage.setItem(
-      "recviz_custom_params",
+      Config.keys.customParams,
       JSON.stringify([{ name: "n", type: "number", defaultValue: 3 }])
     )
 

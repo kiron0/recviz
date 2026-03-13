@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next"
 import { Config } from "@/config"
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = Config.contact.website as string
+  const baseUrl = Config.website as string
   const now = new Date()
 
   const routes: MetadataRoute.Sitemap = [

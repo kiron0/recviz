@@ -11,10 +11,10 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: `${Config.contact.website}/visualize`,
+    url: `${Config.website}/visualize`,
     title: "Visualizer",
     description: Config.description,
-    images: [{ url: Config.ogImage }],
+    images: [{ url: new URL(Config.ogImage, Config.website) }],
   },
   twitter: {
     card: "summary_large_image",

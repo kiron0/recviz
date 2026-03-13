@@ -20,11 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     applicationName: Config.title,
     description: Config.description,
-    metadataBase: new URL(Config.contact.website),
+    metadataBase: new URL(Config.website),
     keywords: Config.keywords.join(", "),
-    authors: [{ name: Config.contact.name }],
-    creator: Config.contact.name,
-    publisher: Config.contact.name,
+    authors: [{ name: Config.author.name }],
+    creator: Config.author.name,
+    publisher: Config.author.name,
     robots: {
       index: true,
       follow: true,
@@ -39,13 +39,13 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: "en_GB",
-      url: Config.contact.website,
+      url: Config.website,
       title: Config.title,
       description: Config.description,
       siteName: Config.title,
       images: [
         {
-          url: new URL(Config.ogImage, Config.contact.website),
+          url: new URL(Config.ogImage, Config.website),
           width: 1920,
           height: 1080,
           alt: Config.title,
@@ -56,10 +56,10 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: Config.title,
       description: Config.description,
-      images: [new URL(Config.ogImage, Config.contact.website)],
+      images: [new URL(Config.ogImage, Config.website)],
     },
     alternates: {
-      canonical: Config.contact.website,
+      canonical: Config.website,
     },
     icons: {
       icon: [

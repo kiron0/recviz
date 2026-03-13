@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
       },
     ],
-    host: Config.contact.website,
-    sitemap: `${Config.contact.website}/sitemap.xml`,
+    host: Config.website,
+    sitemap: `${Config.website}/sitemap.xml`,
   }
 }

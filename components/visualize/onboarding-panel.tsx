@@ -645,10 +645,7 @@ export function OnboardingPanel({
               className="text-muted-foreground list-disc space-y-1.5 pl-5 text-sm leading-5"
             >
               {step.highlights.map((highlight) => (
-                <li
-                  key={highlight}
-                  className="marker:text-foreground"
-                >
+                <li key={highlight} className="marker:text-foreground">
                   {highlight}
                 </li>
               ))}

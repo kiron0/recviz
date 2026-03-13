@@ -72,7 +72,10 @@ export function CanvasGraph({
   )
 
   React.useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return
     }
 
@@ -429,8 +432,7 @@ function NodeTooltipDetails({
             tone === "memoized" &&
               "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
             tone === "base" && "bg-secondary text-secondary-foreground",
-            tone === "recursive" &&
-              "bg-muted/25 border-muted-foreground/25"
+            tone === "recursive" && "bg-muted/25 border-muted-foreground/25"
           )}
         >
           {toneLabel}
