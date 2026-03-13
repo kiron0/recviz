@@ -11,7 +11,6 @@ type CalloutPlacement = "top" | "right" | "bottom" | "left"
 
 type OnboardingStep = {
   title: string
-  description: string
   highlights: string[]
   targetSelectors: string[]
   shape: SpotlightShape
@@ -26,60 +25,45 @@ const DEFAULT_PANEL_HEIGHT = 420
 const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     title: "Choose a starting point",
-    description:
-      "Start with a built-in template, or switch to Custom before you shape the inputs for the first run.",
     highlights: [
-      "Fibonacci and Factorial give you a quick first trace.",
-      "Template changes now update the draft only until you click Execute.",
-      "Global variables let you pass arrays, strings, and lookup tables into recursive code.",
+      "Pick a template for a quick start.",
+      "Use Custom to build your own draft.",
     ],
     targetSelectors: ['[data-onboarding-target="template-selector"]'],
     shape: "rounded",
   },
   {
     title: "Wire any shared inputs",
-    description:
-      "Use global read-only variables for arrays, strings, or lookup tables that your recursive function reads without receiving them as direct parameters.",
     highlights: [
-      "These values are injected once for the current draft and run.",
-      "This is the right place for memo tables, source arrays, and helper maps.",
-      "Leave rows empty if the template does not need extra shared state.",
+      "Add arrays, maps, or memo tables here.",
+      "Leave it empty if the function needs none.",
     ],
     targetSelectors: ['[data-onboarding-target="global-variables"]'],
     shape: "rounded",
   },
   {
     title: "Edit the recursive function",
-    description:
-      "This editor is the source of truth for the run. Adjust base cases, recursive branches, and return values here before you execute.",
     highlights: [
-      "Format cleans up the current function body without changing the inputs.",
-      "Custom mode can detect parameter names directly from the function signature.",
-      "Validation catches syntax and argument parsing issues before execution starts.",
+      "Change base cases and recursive branches here.",
+      "Validation catches syntax issues before run.",
     ],
     targetSelectors: ['[data-onboarding-target="function-code"]'],
     shape: "rounded",
   },
   {
     title: "Set the call parameters",
-    description:
-      "These inputs become the arguments for the function call you are about to visualize.",
     highlights: [
-      "Built-in templates provide typed defaults so you can run immediately.",
-      "Custom mode lets you change the type of each detected parameter.",
-      "Changing values here updates the next run without touching the current visualization.",
+      "These values become the next function call.",
+      "Template defaults let you run immediately.",
     ],
     targetSelectors: ['[data-onboarding-target="parameters"]'],
     shape: "rounded",
   },
   {
     title: "Execute when you are ready",
-    description:
-      "The run starts only from this action area. That keeps the current visualization stable while you edit templates or inputs.",
     highlights: [
-      "Execute builds the recursion trace and unlocks the graph panels.",
-      "Clear removes the active run without deleting your draft.",
-      "Validation keeps this button disabled until the current code and inputs are valid.",
+      "Execute builds the recursion trace.",
+      "Clear removes the current run only.",
     ],
     targetSelectors: [
       '[data-onboarding-target="execute-button"]',
@@ -89,12 +73,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Navigate the visualization",
-    description:
-      "This canvas becomes the main playback surface after execution. Scrub the timeline, pan the tree, and click nodes to inspect them.",
     highlights: [
-      "Use First, Previous, Next, and Last to jump through the trace.",
-      "The slider scrubs directly to any execution step.",
-      "When the canvas is focused, Left and Right arrows move one step and Home or End jump to the ends.",
+      "Use controls or slider to move through steps.",
+      "Click nodes to inspect details.",
     ],
     targetSelectors: [
       '[data-onboarding-target="canvas-timeline"]',
@@ -104,24 +85,18 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Adjust playback and help options",
-    description:
-      "This panel controls animation speed, memoization, theme, and access to help or the tour itself.",
     highlights: [
-      "Step-by-step animation slows the trace down so you can follow each event.",
-      "Memoization changes the execution behavior for the next run, not the current one.",
-      "You can reopen this walkthrough anytime from the Tour button in Options.",
+      "Change speed, memoization, and theme here.",
+      "Reopen the tour anytime from Options.",
     ],
     targetSelectors: ['[data-onboarding-target="options-panel"]'],
     shape: "rounded",
   },
   {
     title: "Compare memoized and plain runs",
-    description:
-      "Comparison mode reruns the same inputs with and without memoization so you can measure the difference directly.",
     highlights: [
-      "Use it when a template can benefit from caching repeated recursive calls.",
-      "The comparison summary shows savings in calls, steps, and execution cost.",
-      "Run the template once first so the comparison uses the same draft and inputs.",
+      "Compare memoized and plain execution.",
+      "See savings in calls, steps, and cost.",
     ],
     targetSelectors: [
       '[data-onboarding-target="comparison-panel"]',
@@ -131,12 +106,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Save, export, and share runs",
-    description:
-      "Workspace tools keep useful runs around after execution so you can reload them, export them, or share them with someone else.",
     highlights: [
-      "Workspace tools save named runs, export JSON, and generate share links.",
-      "Import lets you restore a saved snapshot back into the editor and canvas.",
-      "Load restores inputs, settings, and reruns the selected saved session.",
+      "Save runs and export snapshots here.",
+      "Import or reload previous sessions anytime.",
     ],
     targetSelectors: [
       '[data-onboarding-target="workspace-panel"]',
@@ -146,12 +118,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Read the execution summary",
-    description:
-      "After a run finishes, this panel summarizes what happened without making you inspect every node manually.",
     highlights: [
-      "Use total calls, steps, depth, and memo hits to estimate recursion cost.",
-      "Execution time gives you a quick performance signal for the current input.",
-      "The result field reflects the final returned value of the run.",
+      "Check calls, steps, depth, and memo hits.",
+      "See the final result and execution time.",
     ],
     targetSelectors: [
       '[data-onboarding-target="execution-stats"]',
@@ -161,12 +130,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Inspect the runtime state",
-    description:
-      "State analysis tracks what the call stack and memo table look like at each point on the timeline.",
     highlights: [
-      "Step through the trace to see frames appear and unwind over time.",
-      "When memoization is enabled, cached entries and hit counts show up here.",
-      "This panel is useful when you want to understand why repeated calls disappear.",
+      "Watch the call stack change over time.",
+      "See cached values when memoization is on.",
     ],
     targetSelectors: [
       '[data-onboarding-target="state-analysis"]',
@@ -176,12 +142,9 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     title: "Inspect individual nodes",
-    description:
-      "Node details explain one selected call at a time so you can connect the graph with exact arguments and return values.",
     highlights: [
-      "Click any node in the canvas to populate this panel.",
-      "You can inspect depth, execution order, child-call count, and return value.",
-      "Use it together with the timeline to follow how one branch evolves.",
+      "Click a node to inspect that call.",
+      "See arguments, depth, and return value.",
     ],
     targetSelectors: [
       '[data-onboarding-target="node-details"]',
@@ -607,7 +570,6 @@ export function OnboardingPanel({
     calloutStyle,
     spotlight.placement
   )
-
   return createPortal(
     <div className="pointer-events-auto fixed inset-0 z-120">
       {!spotlight.rect && <div className="absolute inset-0 bg-slate-950/68" />}
@@ -647,31 +609,25 @@ export function OnboardingPanel({
           style={arrowStyle}
         />
         <div
-          className="bg-card text-card-foreground border-border rounded-[28px] border p-5 shadow-2xl"
+          className="bg-card text-card-foreground border-border rounded-[24px] border p-4 shadow-2xl"
           style={{
             maxHeight: `calc(100vh - ${VIEWPORT_PADDING * 2}px)`,
             overflowY: "auto",
           }}
         >
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Badge variant="secondary">
                   Step {currentStep + 1} / {ONBOARDING_STEPS.length}
                 </Badge>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <h2
                     id={titleId}
-                    className="text-lg font-semibold tracking-tight"
+                    className="text-base font-semibold tracking-tight"
                   >
                     {step.title}
                   </h2>
-                  <p
-                    id={descriptionId}
-                    className="text-muted-foreground text-sm leading-6"
-                  >
-                    {step.description}
-                  </p>
                 </div>
               </div>
               <Button
@@ -684,11 +640,14 @@ export function OnboardingPanel({
               </Button>
             </div>
 
-            <ul className="space-y-2">
+            <ul
+              id={descriptionId}
+              className="text-muted-foreground list-disc space-y-1.5 pl-5 text-sm leading-5"
+            >
               {step.highlights.map((highlight) => (
                 <li
                   key={highlight}
-                  className="border-border/60 bg-muted/30 rounded-2xl border px-3 py-2.5 text-sm leading-6"
+                  className="marker:text-foreground"
                 >
                   {highlight}
                 </li>
