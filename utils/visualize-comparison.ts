@@ -1,9 +1,8 @@
-import { buildExecutionTree } from "@/lib/tree-builder"
-
-import type { ComparisonSnapshot } from "./comparison-panel"
+import type { ComparisonSnapshot } from "@/types"
+import { buildExecutionTree } from "@/utils"
 
 interface ComparisonSourceResult {
-  trace: import("@/lib/executor").ExecutionEvent[]
+  trace: import("@/utils").ExecutionEvent[]
   result: unknown
   executionTime: number
 }

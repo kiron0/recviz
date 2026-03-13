@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
+import type { ExecutionEvent } from "@/utils"
+import { buildExecutionTree } from "@/utils"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import type { ExecutionEvent } from "@/lib/executor"
-import { buildExecutionTree } from "@/lib/tree-builder"
 import { StateAnalysisPanel } from "@/components/visualize/state-analysis-panel"
 
 const MEMO_TRACE: ExecutionEvent[] = [

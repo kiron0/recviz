@@ -1,11 +1,17 @@
 import * as React from "react"
-
+import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   formatNodeValue,
+  getBezierPath,
+  getEdgeGeometry,
+  getNodeAriaLabel,
+  getNodeDisplayValue,
   getNodeTone,
+  isNearlyStraightEdge,
+  type NodeFontSize,
   type ViewerGraphData,
-} from "@/lib/recursion-visualizer"
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+} from "@/utils"
+
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
@@ -13,15 +19,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { DialogHelper } from "@/components/dialog-helper"
-
-import {
-  getBezierPath,
-  getEdgeGeometry,
-  getNodeAriaLabel,
-  getNodeDisplayValue,
-  isNearlyStraightEdge,
-  type NodeFontSize,
-} from "./helpers"
 
 export interface CanvasGraphTheme {
   primaryText: string

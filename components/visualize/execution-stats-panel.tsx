@@ -1,6 +1,7 @@
 "use client"
 
-import { formatNodeValue } from "@/lib/recursion-visualizer"
+import { formatNodeValue } from "@/utils"
+
 import { Label } from "@/components/ui/label"
 
 interface ExecutionStatsPanelProps {

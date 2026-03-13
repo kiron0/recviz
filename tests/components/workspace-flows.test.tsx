@@ -2,9 +2,6 @@
 
 import * as React from "react"
 import { Config } from "@/config"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-
 import {
   buildVisualizationSession,
   decodeVisualizationSession,
@@ -15,7 +12,10 @@ import {
   type SavedVisualizationSession,
   type VisualizationSession,
   type VisualizationSessionDraftInput,
-} from "@/lib/visualization-session"
+} from "@/utils"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
 import { WorkspacePanel } from "@/components/visualize/workspace-panel"
 
 vi.mock("@/components/ui/select", () => {

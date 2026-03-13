@@ -1,7 +1,8 @@
 "use client"
 
-import { formatNodeValue, getNodeTone } from "@/lib/recursion-visualizer"
-import type { RecursionNode } from "@/lib/tree-builder"
+import type { RecursionNode } from "@/utils"
+import { formatNodeValue, getNodeTone } from "@/utils"
+
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"

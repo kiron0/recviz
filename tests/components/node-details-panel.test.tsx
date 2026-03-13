@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import type { RecursionNode } from "@/utils"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import type { RecursionNode } from "@/lib/tree-builder"
 import { NodeDetailsPanel } from "@/components/visualize/node-details-panel"
 
 function createNode(overrides: Partial<RecursionNode> = {}): RecursionNode {

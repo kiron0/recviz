@@ -1,22 +1,13 @@
 "use client"
 
+import type { ComparisonSnapshot } from "@/types"
+import { formatNodeValue } from "@/utils"
 import { Loader2, SplitSquareHorizontal } from "lucide-react"
 
-import { formatNodeValue } from "@/lib/recursion-visualizer"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-
-export interface ComparisonSnapshot {
-  memoizationEnabled: boolean
-  totalCalls: number
-  totalSteps: number
-  maxDepth: number
-  memoHits: number
-  executionTime: number
-  result: unknown
-}
 
 interface ComparisonPanelProps {
   canCompare: boolean

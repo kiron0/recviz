@@ -2,6 +2,17 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
+import type {
+  ExecutionDiagnostic,
+  RecursionTemplateValue,
+  RecursionTemplateValueType,
+} from "@/utils"
+import {
+  extractFunctionName,
+  formatRecursiveCode,
+  parseArguments,
+  parseGlobalVariables,
+} from "@/utils"
 import { zodResolver } from "@hookform/resolvers/zod"
 import type { Monaco } from "@monaco-editor/react"
 import { Eraser, Play, Plus, WandSparkles } from "lucide-react"
@@ -10,17 +21,6 @@ import { useTheme } from "next-themes"
 import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
-import type { ExecutionDiagnostic } from "@/lib/executor"
-import {
-  extractFunctionName,
-  parseArguments,
-  parseGlobalVariables,
-} from "@/lib/executor"
-import { formatRecursiveCode } from "@/lib/format-code"
-import type {
-  RecursionTemplateValue,
-  RecursionTemplateValueType,
-} from "@/lib/templates"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {

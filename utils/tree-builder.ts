@@ -1,4 +1,4 @@
-import type { ExecutionEvent } from "@/lib/executor"
+import type { ExecutionEvent } from "@/utils"
 
 export interface RecursionNode {
   id: string

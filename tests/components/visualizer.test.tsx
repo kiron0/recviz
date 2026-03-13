@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 
 import { Config } from "@/config"
-import { render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import type {
+  ExecutionDiagnostic,
+  ExecutionTrace,
+  RecursionNode,
+} from "@/utils"
 import {
   buildVisualizationSession,
   encodeVisualizationSession,
   getSavedVisualizationSessionsStorageKey,
-} from "@/lib/visualization-session"
+} from "@/utils"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
 import { Visualizer } from "@/components/visualize"
 
 const componentMocks = (() => {
@@ -60,7 +64,7 @@ const componentMocks = (() => {
       currentStep: 3,
       isLoading: false,
       error: null as string | null,
-      diagnostic: null,
+      diagnostic: null as ExecutionDiagnostic | null,
       executionSpeed: 1,
       result: 8,
       executionTime: 1.23,

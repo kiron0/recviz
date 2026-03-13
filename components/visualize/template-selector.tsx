@@ -4,7 +4,8 @@ import {
   CUSTOM_TEMPLATE_KEY,
   RECURSION_TEMPLATES,
   TEMPLATE_NAMES,
-} from "@/lib/templates"
+} from "@/utils"
+
 import { Label } from "@/components/ui/label"
 import {
   Select,

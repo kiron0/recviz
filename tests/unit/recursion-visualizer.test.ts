@@ -1,13 +1,12 @@
-import { describe, expect, it } from "vitest"
-
-import type { ExecutionEvent } from "@/lib/executor"
+import type { ExecutionEvent } from "@/utils"
 import {
+  buildExecutionTree,
   buildViewerGraph,
   formatNodeValue,
   getNodeTone,
   summarizeNodeValue,
-} from "@/lib/recursion-visualizer"
-import { buildExecutionTree } from "@/lib/tree-builder"
+} from "@/utils"
+import { describe, expect, it } from "vitest"
 
 describe("recursion-visualizer helpers", () => {
   it("derives node tones from base/memoized state", () => {

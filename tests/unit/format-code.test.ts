@@ -1,6 +1,5 @@
+import { formatRecursiveCode } from "@/utils"
 import { describe, expect, it } from "vitest"
-
-import { formatRecursiveCode } from "@/lib/format-code"
 
 describe("formatRecursiveCode", () => {
   it("formats one-line recursive code into readable blocks", () => {

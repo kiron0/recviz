@@ -1,18 +1,15 @@
-import { describe, expect, it } from "vitest"
-
 import {
+  buildExecutionTree,
+  buildViewerGraph,
+  CUSTOM_TEMPLATE_KEY,
   executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
   parseGlobalVariables,
-} from "@/lib/executor"
-import { buildViewerGraph } from "@/lib/recursion-visualizer"
-import {
-  CUSTOM_TEMPLATE_KEY,
   RECURSION_TEMPLATES,
   TEMPLATE_NAMES,
-} from "@/lib/templates"
-import { buildExecutionTree } from "@/lib/tree-builder"
+} from "@/utils"
+import { describe, expect, it } from "vitest"
 
 const builtInTemplateNames = TEMPLATE_NAMES.filter(
   (templateName) => templateName !== CUSTOM_TEMPLATE_KEY

@@ -1,6 +1,4 @@
-import { describe, expect, it } from "vitest"
-
-import type { ExecutionEvent } from "@/lib/executor"
+import type { ExecutionEvent } from "@/utils"
 import {
   buildExecutionTree,
   createRecursionNode,
@@ -8,7 +6,8 @@ import {
   getNodeAtStep,
   getTreeRoot,
   resetCounters,
-} from "@/lib/tree-builder"
+} from "@/utils"
+import { describe, expect, it } from "vitest"
 
 const SAMPLE_TRACE: ExecutionEvent[] = [
   { type: "call", functionName: "fib", arguments: [3] },

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Config } from "@/config"
+import type { SavedVisualizationSession } from "@/utils"
 import {
   Download,
   FolderOpen,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import type { SavedVisualizationSession } from "@/lib/visualization-session"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

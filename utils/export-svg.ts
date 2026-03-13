@@ -1,13 +1,13 @@
-import { buildViewerGraph, getNodeTone } from "@/lib/recursion-visualizer"
-import type { ExecutionTrace } from "@/lib/tree-builder"
-
+import type { ExecutionTrace } from "@/utils"
 import {
+  buildViewerGraph,
   getBezierPath,
   getEdgeGeometry,
   getNodeDisplayValue,
+  getNodeTone,
   isNearlyStraightEdge,
   type NodeFontSize,
-} from "../components/visualize/canvas/helpers"
+} from "@/utils"
 
 export const SVG_EXPORT_THEME = {
   background: "#ffffff",

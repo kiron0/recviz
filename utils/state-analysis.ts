@@ -1,4 +1,4 @@
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import type { ExecutionTrace, RecursionNode } from "@/utils"
 
 export interface CallStackFrameState {
   nodeId: string

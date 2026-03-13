@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react"
 
-import type { PendingWorkspaceExecution } from "./types"
+import type { PendingWorkspaceExecution } from "@/types"
 
 interface VisualizationBusyStateProps {
   isRestoringSession: boolean

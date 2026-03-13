@@ -1,9 +1,5 @@
-import type {
-  DemoSeedEdge,
-  DemoSeedNode,
-  HomeFeature,
-  HomeToolbarPreviewMode,
-} from "@/types"
+import type { DemoSeedEdge, DemoSeedNode } from "@/types/graph"
+import type { HomeFeature, HomeToolbarPreviewMode } from "@/types/home"
 import {
   Layers,
   MousePointer,

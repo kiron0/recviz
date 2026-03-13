@@ -1,5 +1,3 @@
-import { describe, expect, it } from "vitest"
-
 import {
   buildVisualizationSession,
   decodeVisualizationSession,
@@ -7,7 +5,8 @@ import {
   parseSavedVisualizationSessions,
   removeSavedVisualizationSession,
   upsertSavedVisualizationSession,
-} from "@/lib/visualization-session"
+} from "@/utils"
+import { describe, expect, it } from "vitest"
 
 function createDraft() {
   return {

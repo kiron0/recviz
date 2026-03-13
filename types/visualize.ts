@@ -1,11 +1,20 @@
-import type { RecursionTemplateValue } from "@/lib/templates"
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 import type {
+  ExecutionTrace,
+  RecursionNode,
+  RecursionTemplateValue,
   SavedVisualizationSession,
   VisualizationSession,
-} from "@/lib/visualization-session"
+} from "@/utils"
 
-import type { ComparisonSnapshot } from "./comparison-panel"
+export interface ComparisonSnapshot {
+  memoizationEnabled: boolean
+  totalCalls: number
+  totalSteps: number
+  maxDepth: number
+  memoHits: number
+  executionTime: number
+  result: unknown
+}
 
 export interface EditorInputsState {
   parameters: Array<{ name: string; value: string }>

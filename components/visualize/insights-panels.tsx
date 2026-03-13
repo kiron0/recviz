@@ -6,8 +6,8 @@ import { ControlPanel } from "./control-panel"
 import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { StateAnalysisPanel } from "./state-analysis-panel"
-import type { InsightsPanelsProps } from "./types"
 import { WorkspacePanel } from "./workspace-panel"
+import type { InsightsPanelsProps } from "@/types"
 
 export function InsightsPanels({
   layout,

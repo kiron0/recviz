@@ -1,4 +1,4 @@
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
+import type { ExecutionTrace, RecursionNode } from "@/utils"
 
 export type NodeTone = "recursive" | "base" | "memoized"
 export type GraphPoint = [number, number]

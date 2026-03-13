@@ -1,10 +1,9 @@
 "use client"
 
 import * as React from "react"
+import type { ExecutionTrace } from "@/utils"
+import { buildExecutionStepStates, formatNodeValue, getNodeTone } from "@/utils"
 
-import { formatNodeValue, getNodeTone } from "@/lib/recursion-visualizer"
-import { buildExecutionStepStates } from "@/lib/state-analysis"
-import type { ExecutionTrace } from "@/lib/tree-builder"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"

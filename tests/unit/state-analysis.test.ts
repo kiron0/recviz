@@ -1,8 +1,6 @@
+import type { ExecutionEvent } from "@/utils"
+import { buildExecutionStepStates, buildExecutionTree } from "@/utils"
 import { describe, expect, it } from "vitest"
-
-import type { ExecutionEvent } from "@/lib/executor"
-import { buildExecutionStepStates } from "@/lib/state-analysis"
-import { buildExecutionTree } from "@/lib/tree-builder"
 
 const MEMO_TRACE: ExecutionEvent[] = [
   { type: "call", functionName: "fib", arguments: [3] },

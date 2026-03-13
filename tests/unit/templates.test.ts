@@ -1,12 +1,11 @@
-import { describe, expect, it } from "vitest"
-
-import { extractFunctionName } from "@/lib/executor"
 import {
   CUSTOM_BOILERPLATE_CODE,
   CUSTOM_TEMPLATE_KEY,
+  extractFunctionName,
   RECURSION_TEMPLATES,
   TEMPLATE_NAMES,
-} from "@/lib/templates"
+} from "@/utils"
+import { describe, expect, it } from "vitest"
 
 describe("template metadata", () => {
   it("exposes the custom template and boilerplate", () => {

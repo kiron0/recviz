@@ -2,52 +2,47 @@
 
 import * as React from "react"
 import { Config } from "@/config"
-
-import {
-  DEFAULT_MAX_STEPS,
-  executeRecursiveFunction,
-  extractFunctionName,
-  parseArguments,
-  parseGlobalVariables,
-} from "@/lib/executor"
-import type { RecursionTemplateValue } from "@/lib/templates"
-import {
-  CUSTOM_BOILERPLATE_CODE,
-  CUSTOM_TEMPLATE_KEY,
-  RECURSION_TEMPLATES,
-} from "@/lib/templates"
-import type { RecursionNode } from "@/lib/tree-builder"
-import { cn } from "@/lib/utils"
+import type {
+  ComparisonState,
+  EditorInputsState,
+  PendingWorkspaceExecution,
+} from "@/types"
+import type { RecursionNode, RecursionTemplateValue } from "@/utils"
 import {
   buildVisualizationSession,
+  CUSTOM_BOILERPLATE_CODE,
+  CUSTOM_TEMPLATE_KEY,
   decodeVisualizationSession,
+  DEFAULT_MAX_STEPS,
   encodeVisualizationSession,
+  executeRecursiveFunction,
+  extractFunctionName,
   getSavedVisualizationSessionsStorageKey,
+  parseArguments,
+  parseGlobalVariables,
   parseSavedVisualizationSessions,
   parseVisualizationSession,
+  RECURSION_TEMPLATES,
   removeSavedVisualizationSession,
+  summarizeComparisonSnapshot,
   upsertSavedVisualizationSession,
   type SavedVisualizationSession,
   type VisualizationSession,
   type VisualizationSessionDraftInput,
-} from "@/lib/visualization-session"
+} from "@/utils"
+
+import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
-import { summarizeComparisonSnapshot } from "./helpers"
 import { useMediaQuery } from "./hooks/use-media-query"
 import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
 import { TabletLayout } from "./layouts/tablet-layout"
 import { TemplateSelector } from "./template-selector"
-import type {
-  ComparisonState,
-  EditorInputsState,
-  PendingWorkspaceExecution,
-} from "./types"
 import { VisualizationBusyState } from "./visualization-busy-state"
 import { VisualizationEmptyState } from "./visualization-empty-state"
 

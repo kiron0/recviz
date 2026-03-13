@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { RecursionTemplateValue } from "@/lib/templates"
+import type { RecursionTemplateValue } from "@/utils"
 
 export const VISUALIZATION_SESSION_VERSION = 1
 

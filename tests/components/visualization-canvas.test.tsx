@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import { buildExecutionTree } from "@/utils"
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { buildExecutionTree } from "@/lib/tree-builder"
 import { VisualizationCanvas } from "@/components/visualize/canvas"
 
 vi.mock("@/components/ui/slider", () => ({

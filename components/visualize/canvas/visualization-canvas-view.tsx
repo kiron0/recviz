@@ -1,15 +1,20 @@
 "use client"
 
 import * as React from "react"
+import type { ExecutionTrace, RecursionNode } from "@/utils"
+import {
+  buildExportSvg,
+  buildViewerGraph,
+  clamp,
+  getDistance,
+  getNodeFontSize,
+  lerp,
+} from "@/utils"
 
-import { buildExportSvg } from "@/lib/export-svg"
-import { buildViewerGraph } from "@/lib/recursion-visualizer"
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
 import { cn } from "@/lib/utils"
 
 import { CanvasGraph } from "./canvas-graph"
 import { CanvasHeader } from "./canvas-header"
-import { clamp, getDistance, getNodeFontSize, lerp } from "./helpers"
 
 const NODE_DIAMETER_MIN = 52
 const NODE_DIAMETER_MAX = 86

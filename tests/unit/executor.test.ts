@@ -7,7 +7,7 @@ import {
   parseArguments,
   parseGlobalVariables,
   validateCode,
-} from "@/lib/executor"
+} from "@/utils"
 
 const FACTORIAL_CODE = `function factorial(n) {
   if (n <= 1) return 1

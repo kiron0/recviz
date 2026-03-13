@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-
+import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
+  buildExecutionTree,
   createExecutionDiagnostic,
   DEFAULT_MAX_STEPS,
   executeRecursiveFunction,
@@ -11,9 +12,7 @@ import {
   parseGlobalVariables,
   type ExecutionDiagnostic,
   type GlobalVariableInput,
-} from "@/lib/executor"
-import type { ExecutionTrace, RecursionNode } from "@/lib/tree-builder"
-import { buildExecutionTree } from "@/lib/tree-builder"
+} from "@/utils"
 
 export interface UseRecursionExecutionOptions {
   code: string

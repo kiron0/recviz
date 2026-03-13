@@ -1,5 +1,5 @@
-import { formatNodeValue, summarizeNodeValue } from "@/lib/recursion-visualizer"
-import type { RecursionNode } from "@/lib/tree-builder"
+import { formatNodeValue, summarizeNodeValue } from "@/utils"
+import type { RecursionNode } from "@/utils"
 
 export type NodeFontSize = {
   large: number
