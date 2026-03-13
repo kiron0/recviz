@@ -17,6 +17,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Visualizer } from "@/components/visualize"
 
+function mockViewport({
+  isMobile = false,
+  isDesktop = true,
+}: {
+  isMobile?: boolean
+  isDesktop?: boolean
+}) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches:
+      query === "(max-width: 767px)"
+        ? isMobile
+        : query === "(min-width: 1280px)"
+          ? isDesktop
+          : query === "(hover: hover) and (pointer: fine)"
+            ? !isMobile
+            : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
 const componentMocks = (() => {
   const selectedNode: RecursionNode = {
     id: "node-1",
@@ -219,6 +245,7 @@ vi.mock("@/components/visualize/node-details-panel", () => ({
 
 describe("Visualizer", () => {
   beforeEach(() => {
+    mockViewport({ isMobile: false, isDesktop: true })
     localStorage.clear()
     window.history.pushState({}, "", "/visualize")
     componentMocks.state.clearExecution.mockReset()
@@ -245,12 +272,6 @@ describe("Visualizer", () => {
     render(<Visualizer />)
 
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content")
-    expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: /interactive recursion visualization/i,
-      })
-    ).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Choose Custom" }))
 
@@ -485,26 +506,22 @@ describe("Visualizer", () => {
 
   it("shows the mobile collapsible panels and lets them toggle", async () => {
     const user = userEvent.setup()
+    mockViewport({ isMobile: true, isDesktop: false })
 
     render(<Visualizer />)
 
-    expect(
-      screen.getByRole("button", { name: /code and inputs/i })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: /controls and insights/i })
-    ).toBeInTheDocument()
-    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
-
-    await user.click(
-      screen.getByRole("button", { name: /controls and insights/i })
-    )
+    expect(screen.getByRole("button", { name: /open editor/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /open options/i })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /open insights/i })).toBeInTheDocument()
     expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
 
-    await user.click(
-      screen.getByRole("button", { name: /controls and insights/i })
+    await user.click(screen.getByRole("button", { name: /open options/i }))
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /close/i }))
+    await waitFor(() =>
+      expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
     )
-    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
   })
 
   it("renders execution diagnostics in the editor area when a run fails", () => {
