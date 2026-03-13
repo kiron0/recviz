@@ -107,5 +107,20 @@ test.describe("RecViz browser flows", () => {
     expect(memoHits).toBeGreaterThan(0)
     expect(memoCalls).toBeLessThan(baselineCalls)
     expect(memoResult).toBe(baselineResult)
+
+    await expect(
+      page.getByRole("region", { name: /derived insights/i })
+    ).toBeVisible()
+
+    const repeatedSubproblems = Number(
+      await getStatValue(page, "Repeated Subproblems")
+    )
+    expect(repeatedSubproblems).toBeGreaterThan(0)
+
+    await page.getByRole("button", { name: /compare memoized vs plain/i }).click()
+    await expect(page.getByText(/comparison summary/i)).toBeVisible()
+
+    const memoizationSavings = await getStatValue(page, "Memoization Savings")
+    expect(memoizationSavings).toMatch(/%$/)
   })
 })

@@ -42,15 +42,23 @@ export function Footer() {
             </div>
             <div className="space-y-3 md:justify-self-end">
               <p className="text-xs font-semibold tracking-wider uppercase">
-                Workspace
+                Explore
               </p>
-              <Link
-                href="/visualize"
-                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors"
-              >
-                Open Visualizer
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/visualize"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors"
+                >
+                  Open Visualizer
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/learn"
+                  className="border-border/70 hover:bg-muted inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors"
+                >
+                  Learn Recursion
+                </Link>
+              </div>
             </div>
           </motion.div>
           <motion.div

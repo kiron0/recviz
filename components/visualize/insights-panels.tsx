@@ -3,6 +3,7 @@ import { Label } from "@/components/ui/label"
 
 import { ComparisonPanel } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
+import { DerivedInsightsPanel } from "./derived-insights-panel"
 import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { StateAnalysisPanel } from "./state-analysis-panel"
@@ -87,6 +88,10 @@ export function InsightsPanels({
         memoHits={memoHits}
         totalCalls={totalCalls}
         maxDepth={maxDepth}
+      />
+      <DerivedInsightsPanel
+        trace={trace}
+        comparison={comparisonState.comparison}
       />
       <StateAnalysisPanel
         trace={trace}

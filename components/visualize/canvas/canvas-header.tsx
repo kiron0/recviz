@@ -4,6 +4,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Download,
+  FileText,
+  Image,
   type LucideIcon,
 } from "lucide-react"
 
@@ -41,6 +43,8 @@ interface CanvasHeaderProps {
   maxTime: number
   onStepChange: (step: number) => void
   onDownloadSvg: () => void
+  onDownloadPng: () => void
+  onExportTrace: () => void
   currentLog: string
   timelineLabelId: string
   canvasTheme: CanvasHeaderTheme
@@ -51,6 +55,8 @@ export function CanvasHeader({
   maxTime,
   onStepChange,
   onDownloadSvg,
+  onDownloadPng,
+  onExportTrace,
   currentLog,
   timelineLabelId,
   canvasTheme,
@@ -97,6 +103,20 @@ export function CanvasHeader({
       icon: Download,
       onClick: onDownloadSvg,
     },
+    {
+      key: "download-png",
+      label: "Download PNG",
+      ariaLabel: "Download PNG",
+      icon: Image,
+      onClick: onDownloadPng,
+    },
+    {
+      key: "export-trace",
+      label: "Export Trace JSON",
+      ariaLabel: "Export Trace JSON",
+      icon: FileText,
+      onClick: onExportTrace,
+    },
   ]
   const mobileActions = [...leadingActions, ...trailingActions]
 
@@ -127,7 +147,7 @@ export function CanvasHeader({
             className="recviz-stepper"
           />
         </div>
-        <div className="grid grid-cols-5 gap-2 sm:hidden">
+        <div className="grid grid-cols-4 gap-2 sm:hidden">
           {mobileActions.map((action) => (
             <HeaderActionButton
               key={action.key}

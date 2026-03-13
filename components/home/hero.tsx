@@ -6,8 +6,6 @@ import { Config } from "@/config"
 import { ArrowUpRight } from "lucide-react"
 import { motion, useScroll, useTransform } from "motion/react"
 
-import { useAnchorScroll } from "@/hooks/use-anchor-scroll"
-
 interface TreeNode {
   id: number
   label: string
@@ -44,7 +42,6 @@ export function Hero() {
   const animRef = React.useRef<number>(0)
   const sectionRef = React.useRef<HTMLElement>(null)
   const starsRef = React.useRef<Star[]>([])
-  const { scrollToId } = useAnchorScroll()
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -279,13 +276,12 @@ export function Hero() {
               Open Visualizer
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
-            <button
-              type="button"
-              onClick={() => scrollToId("features")}
-              className="border-primary/40 hover:bg-primary hover:text-primary-foreground text-primary bg-background/60 flex w-full items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors duration-300 sm:w-auto"
+            <Link
+              href="/learn"
+              className="border-primary/40 hover:bg-primary hover:text-primary-foreground text-primary bg-background/60 inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors duration-300 sm:w-auto"
             >
-              Learn More
-            </button>
+              Learn recursion
+            </Link>
           </motion.div>
         </motion.div>
       </motion.div>

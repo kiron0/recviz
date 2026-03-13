@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Home } from "lucide-react"
+import { HouseHeart } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,7 +14,7 @@ export function SidebarHomeLink() {
         className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
         aria-label="Back to home"
       >
-        <Home className="h-3.5 w-3.5" />
+        <HouseHeart className="h-3.5 w-3.5" />
         <span>Back to home</span>
       </Link>
     </div>

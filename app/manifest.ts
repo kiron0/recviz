@@ -72,6 +72,19 @@ export default function manifest(): MetadataRoute.Manifest {
           },
         ],
       },
+      {
+        name: "Learn Recursion",
+        short_name: "Learn",
+        description: "Read examples, common mistakes, and best practices.",
+        url: "/learn",
+        icons: [
+          {
+            src: "/android-chrome-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
+          },
+        ],
+      },
     ],
     related_applications: [],
     prefer_related_applications: false,

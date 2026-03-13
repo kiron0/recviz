@@ -31,12 +31,18 @@ test.describe("State analysis panel", () => {
     await page.getByRole("switch", { name: /toggle memoization/i }).click()
     await executeCurrentCode(page)
     await waitForVisualization(page)
+    await expect(
+      page.getByRole("button", { name: /go to last step/i }).first()
+    ).toBeDisabled()
 
     await page
       .getByRole("button", { name: /go to first step/i })
       .first()
       .click()
 
+    await expect(
+      page.getByRole("button", { name: /go to previous step/i }).first()
+    ).toBeDisabled()
     await expect(page.getByText(/Step 1 \/ \d+/i)).toBeVisible()
     await expect(page.getByText("fibonacci(6)").first()).toBeVisible()
     await expect(

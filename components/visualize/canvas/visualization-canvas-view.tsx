@@ -4,6 +4,7 @@ import * as React from "react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   buildExportSvg,
+  buildStructuredTraceExport,
   buildViewerGraph,
   clamp,
   getDistance,
@@ -312,16 +313,19 @@ export function VisualizationCanvasView({
     setIsDragging(false)
   }, [isNodeDialogOpen, stopInertia])
 
-  if (!graph) return null
-
-  const maxTime = Math.max(graph.maxTime, 0)
-  const visibleNodeIds = new Set(
-    Object.values(graph.nodes)
-      .filter((node) => node.times.some((time) => time <= currentStep))
-      .map((node) => node.id)
+  const maxTime = Math.max(graph?.maxTime ?? 0, 0)
+  const visibleNodeIds = React.useMemo(
+    () =>
+      new Set(
+        Object.values(graph?.nodes ?? {})
+          .filter((node) => node.times.some((time) => time <= currentStep))
+          .map((node) => node.id)
+      ),
+    [currentStep, graph]
   )
-  const currentLog =
-    graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
+  const currentLog = graph
+    ? graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
+    : "Ready"
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (isNodeDialogOpen) {
@@ -515,8 +519,12 @@ export function VisualizationCanvasView({
     scheduleTransform(1, { x: 0, y: 0 })
   }
 
-  const handleDownloadSvg = () => {
-    const svgText = buildExportSvg({
+  const buildCurrentExportSvg = React.useCallback(() => {
+    if (!graph) {
+      return ""
+    }
+
+    return buildExportSvg({
       graph,
       trace,
       currentStep,
@@ -527,17 +535,112 @@ export function VisualizationCanvasView({
       edgeLabelSize,
       visibleNodeIds,
     })
+  }, [
+    currentStep,
+    edgeLabelSize,
+    graph,
+    nodeBorderWidth,
+    nodeDiameter,
+    nodeFontSize,
+    nodeRadius,
+    trace,
+    visibleNodeIds,
+  ])
 
-    const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" })
+  const downloadBlob = React.useCallback((blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = "recviz-canvas.svg"
+    a.download = fileName
     document.body.appendChild(a)
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
-  }
+  }, [])
+
+  const handleDownloadSvg = React.useCallback(() => {
+    if (!graph) {
+      return
+    }
+
+    const svgText = buildCurrentExportSvg()
+    downloadBlob(
+      new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }),
+      "recviz-canvas.svg"
+    )
+  }, [buildCurrentExportSvg, downloadBlob, graph])
+
+  const handleDownloadPng = React.useCallback(async () => {
+    if (!graph) {
+      return
+    }
+
+    const svgText = buildCurrentExportSvg()
+    const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" })
+    const svgUrl = URL.createObjectURL(svgBlob)
+    const image = new Image()
+
+    try {
+      const loadedImage = await new Promise<HTMLImageElement>(
+        (resolve, reject) => {
+          image.onload = () => resolve(image)
+          image.onerror = () =>
+            reject(new Error("Failed to rasterize canvas SVG export."))
+          image.src = svgUrl
+        }
+      )
+
+      const scale = window.devicePixelRatio > 1 ? 2 : 1
+      const canvas = document.createElement("canvas")
+      canvas.width = loadedImage.width * scale
+      canvas.height = loadedImage.height * scale
+
+      const context = canvas.getContext("2d")
+      if (!context) {
+        throw new Error("Canvas 2D context is not available for PNG export.")
+      }
+
+      context.fillStyle = "#ffffff"
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.scale(scale, scale)
+      context.drawImage(loadedImage, 0, 0)
+
+      const pngBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            resolve(blob)
+            return
+          }
+
+          reject(new Error("Failed to encode PNG export."))
+        }, "image/png")
+      })
+
+      downloadBlob(pngBlob, "recviz-canvas.png")
+    } finally {
+      URL.revokeObjectURL(svgUrl)
+    }
+  }, [buildCurrentExportSvg, downloadBlob, graph])
+
+  const handleExportTrace = React.useCallback(() => {
+    if (!graph) {
+      return
+    }
+
+    const traceExport = buildStructuredTraceExport({
+      trace,
+      currentStep,
+    })
+
+    downloadBlob(
+      new Blob([JSON.stringify(traceExport, null, 2)], {
+        type: "application/json;charset=utf-8",
+      }),
+      "recviz-trace.json"
+    )
+  }, [currentStep, downloadBlob, graph, trace])
+
+  if (!graph) return null
 
   const handleKeyboardNavigation = (
     event: React.KeyboardEvent<HTMLDivElement>
@@ -583,6 +686,8 @@ export function VisualizationCanvasView({
         maxTime={maxTime}
         onStepChange={onStepChange}
         onDownloadSvg={handleDownloadSvg}
+        onDownloadPng={handleDownloadPng}
+        onExportTrace={handleExportTrace}
         currentLog={currentLog}
         timelineLabelId={timelineLabelId}
         canvasTheme={canvasTheme}

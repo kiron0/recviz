@@ -47,6 +47,18 @@ export function Navbar() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
+          <Link
+            href="/learn"
+            className="text-muted-foreground hover:text-foreground hidden text-sm font-medium transition-colors sm:inline-flex"
+          >
+            Learn
+          </Link>
+          <Link
+            href="/visualize"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center rounded-full px-4 py-2 text-sm font-medium transition-colors"
+          >
+            Open App
+          </Link>
           <ThemeSwitcher className="text-primary" />
         </div>
       </div>
