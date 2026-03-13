@@ -770,7 +770,12 @@ export function Visualizer() {
   )
 
   return (
-    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
+    <div
+      className={cn(
+        "bg-background text-foreground flex flex-col overflow-hidden",
+        isMobileViewport ? "h-svh" : "h-dvh"
+      )}
+    >
       <main
         id="main-content"
         className={cn(

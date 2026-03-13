@@ -5,6 +5,7 @@ import { BarChart3, Code2, Home, Settings } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DialogHelper } from "@/components/dialog-helper"
+import { ThemeSwitcher } from "@/components/theme-switcher"
 
 import { VisualizationCanvasSurface } from "./shared"
 
@@ -79,39 +80,37 @@ function MobileBottomNav({
     <div className="border-border bg-background/90 absolute bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border px-3 py-1.5 shadow-lg backdrop-blur-sm">
       <Button asChild variant="ghost" size="icon" className="size-10">
         <Link href="/" aria-label="Back to home">
-          <Home className="size-5" />
+          <Home />
         </Link>
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="size-10"
         onClick={onEditorOpen}
         aria-label="Open editor"
       >
-        <Code2 className="size-5" />
+        <Code2 />
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="size-10"
         onClick={onOptionsOpen}
         aria-label="Open options"
       >
-        <Settings className="size-5" />
+        <Settings />
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="size-10"
         onClick={onInsightsOpen}
         aria-label="Open insights"
       >
-        <BarChart3 className="size-5" />
+        <BarChart3 />
       </Button>
+      <ThemeSwitcher />
     </div>
   )
 }
@@ -135,8 +134,9 @@ function MobileOverlayPanel({
       setOpen={onOpenChange}
       title={title}
       description={description}
+      className="flex max-h-[90svh] flex-col overflow-hidden"
     >
-      {children}
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
     </DialogHelper>
   )
 }

@@ -4,7 +4,7 @@ import { Config } from "@/config"
 import { Visualizer } from "@/components/visualize"
 
 export const metadata: Metadata = {
-  title: `Visualizer | ${Config.title}`,
+  title: "Visualizer",
   description: Config.description,
   alternates: {
     canonical: "/visualize",
@@ -12,13 +12,13 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: `${Config.contact.website}/visualize`,
-    title: `Visualizer | ${Config.title}`,
+    title: "Visualizer",
     description: Config.description,
     images: [{ url: Config.ogImage }],
   },
   twitter: {
     card: "summary_large_image",
-    title: `Visualizer | ${Config.title}`,
+    title: "Visualizer",
     description: Config.description,
     images: [Config.ogImage],
   },
