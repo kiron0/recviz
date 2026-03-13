@@ -14,6 +14,10 @@ import { clamp, getDistance, getNodeFontSize, lerp } from "./helpers"
 
 const NODE_DIAMETER_MIN = 52
 const NODE_DIAMETER_MAX = 86
+const MIN_ZOOM = 0.7
+const MAX_ZOOM = 2.75
+const INERTIA_DAMPING = 0.92
+const INERTIA_MIN_SPEED = 0.02
 
 export function VisualizationCanvas({
   executionId,
@@ -91,9 +95,17 @@ function VisualizationCanvasView({
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasViewProps) {
+  const transformFrameRef = React.useRef<number | null>(null)
+  const inertiaFrameRef = React.useRef<number | null>(null)
   const activePointersRef = React.useRef(
     new Map<number, { x: number; y: number }>()
   )
+  const velocityRef = React.useRef({ x: 0, y: 0 })
+  const lastDragSampleRef = React.useRef<{
+    x: number
+    y: number
+    timeStamp: number
+  } | null>(null)
   const dragRef = React.useRef<{
     pointerId: number
     startX: number
@@ -104,14 +116,18 @@ function VisualizationCanvasView({
   const pinchRef = React.useRef<{
     distance: number
     zoom: number
-    midX: number
-    midY: number
+    anchorX: number
+    anchorY: number
     panStartX: number
     panStartY: number
   } | null>(null)
-  const [zoom, setZoom] = React.useState(1)
-  const [pan, setPan] = React.useState({ x: 0, y: 0 })
+  const [viewTransform, setViewTransform] = React.useState(() => ({
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+  }))
+  const viewTransformRef = React.useRef(viewTransform)
   const [isDragging, setIsDragging] = React.useState(false)
+  const [isNodeDialogOpen, setIsNodeDialogOpen] = React.useState(false)
   const canvasTheme = {
     headerBackground: "color-mix(in oklab, var(--card) 80%, transparent)",
     border: "color-mix(in oklab, var(--border) 88%, transparent)",
@@ -162,6 +178,7 @@ function VisualizationCanvasView({
           1
         )
       : 1
+  const { zoom, pan } = viewTransform
   const effectiveScale = baseScale * zoom
   const graphBottomRight = graph?.bottomRight ?? [0, 0]
   const scaledWidth = graphBottomRight[0] * effectiveScale
@@ -170,10 +187,134 @@ function VisualizationCanvasView({
   const canvasDescriptionId = "recviz-canvas-description"
   const canvasKeyboardHelpId = "recviz-canvas-keyboard-help"
 
+  const stopInertia = React.useCallback(() => {
+    if (inertiaFrameRef.current !== null) {
+      cancelAnimationFrame(inertiaFrameRef.current)
+      inertiaFrameRef.current = null
+    }
+    velocityRef.current = { x: 0, y: 0 }
+    lastDragSampleRef.current = null
+  }, [])
+
+  const scheduleTransform = React.useCallback(
+    (nextZoom: number, nextPan: { x: number; y: number }) => {
+      viewTransformRef.current = {
+        zoom: nextZoom,
+        pan: nextPan,
+      }
+
+      if (transformFrameRef.current !== null) {
+        return
+      }
+
+      transformFrameRef.current = requestAnimationFrame(() => {
+        transformFrameRef.current = null
+        setViewTransform(viewTransformRef.current)
+      })
+    },
+    []
+  )
+
+  const getViewportAnchor = React.useCallback(
+    () => ({
+      x: viewportSize.width / 2,
+      y: isCompactViewport ? viewportPadding : viewportSize.height / 2,
+    }),
+    [isCompactViewport, viewportPadding, viewportSize.height, viewportSize.width]
+  )
+
+  const getRelativeViewportPoint = React.useCallback(
+    (clientX: number, clientY: number) => {
+      if (!viewportElement) {
+        return getViewportAnchor()
+      }
+
+      const rect = viewportElement.getBoundingClientRect()
+
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+      }
+    },
+    [getViewportAnchor, viewportElement]
+  )
+
+  const getAnchoredPan = React.useCallback(
+    (
+      focalPoint: { x: number; y: number },
+      nextZoom: number,
+      startZoom: number,
+      startPan: { x: number; y: number }
+    ) => {
+      if (startZoom === nextZoom) {
+        return startPan
+      }
+
+      const anchor = getViewportAnchor()
+      const ratio = nextZoom / startZoom
+
+      return {
+        x: startPan.x * ratio + (focalPoint.x - anchor.x) * (1 - ratio),
+        y: startPan.y * ratio + (focalPoint.y - anchor.y) * (1 - ratio),
+      }
+    },
+    [getViewportAnchor]
+  )
+
+  const startInertia = React.useCallback(() => {
+    if (Math.hypot(velocityRef.current.x, velocityRef.current.y) < 0.08) {
+      return
+    }
+
+    stopInertia()
+
+    const tick = () => {
+      const { zoom: currentZoom, pan: currentPan } = viewTransformRef.current
+      const nextVelocity = {
+        x: velocityRef.current.x * INERTIA_DAMPING,
+        y: velocityRef.current.y * INERTIA_DAMPING,
+      }
+
+      if (
+        Math.abs(nextVelocity.x) < INERTIA_MIN_SPEED &&
+        Math.abs(nextVelocity.y) < INERTIA_MIN_SPEED
+      ) {
+        stopInertia()
+        return
+      }
+
+      velocityRef.current = nextVelocity
+      scheduleTransform(currentZoom, {
+        x: currentPan.x + nextVelocity.x * 16,
+        y: currentPan.y + nextVelocity.y * 16,
+      })
+
+      inertiaFrameRef.current = requestAnimationFrame(tick)
+    }
+
+    inertiaFrameRef.current = requestAnimationFrame(tick)
+  }, [scheduleTransform, stopInertia])
+
   const handleWheel = React.useEffectEvent((event: WheelEvent) => {
+    if (isNodeDialogOpen) {
+      return
+    }
+
     event.preventDefault()
+    stopInertia()
+
+    const focalPoint = getRelativeViewportPoint(event.clientX, event.clientY)
+    const { zoom: currentZoom, pan: currentPan } = viewTransformRef.current
     const zoomDelta = event.deltaY < 0 ? 0.12 : -0.12
-    setZoom((currentZoom) => clamp(currentZoom + zoomDelta, 0.7, 2.75))
+    const nextZoom = clamp(currentZoom + zoomDelta, MIN_ZOOM, MAX_ZOOM)
+    const nextPan = getAnchoredPan(
+      focalPoint,
+      nextZoom,
+      currentZoom,
+      currentPan
+    )
+
+    scheduleTransform(nextZoom, nextPan)
   })
 
   React.useEffect(() => {
@@ -190,6 +331,30 @@ function VisualizationCanvasView({
     }
   }, [viewportElement])
 
+  React.useEffect(() => {
+    return () => {
+      if (transformFrameRef.current !== null) {
+        cancelAnimationFrame(transformFrameRef.current)
+      }
+
+      if (inertiaFrameRef.current !== null) {
+        cancelAnimationFrame(inertiaFrameRef.current)
+      }
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (!isNodeDialogOpen) {
+      return
+    }
+
+    stopInertia()
+    activePointersRef.current.clear()
+    dragRef.current = null
+    pinchRef.current = null
+    setIsDragging(false)
+  }, [isNodeDialogOpen, stopInertia])
+
   if (!graph) return null
 
   const maxTime = Math.max(graph.maxTime, 0)
@@ -202,11 +367,16 @@ function VisualizationCanvasView({
     graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (isNodeDialogOpen) {
+      return
+    }
+
     const target = event.target as HTMLElement
     if (target.closest('[data-node-button="true"]')) {
       return
     }
 
+    stopInertia()
     activePointersRef.current.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
@@ -215,13 +385,21 @@ function VisualizationCanvasView({
     event.currentTarget.setPointerCapture(event.pointerId)
 
     if (activePointersRef.current.size === 1) {
+      const currentPan = viewTransformRef.current.pan
+
       dragRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        panStartX: pan.x,
-        panStartY: pan.y,
+        panStartX: currentPan.x,
+        panStartY: currentPan.y,
       }
+      lastDragSampleRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        timeStamp: event.timeStamp,
+      }
+      velocityRef.current = { x: 0, y: 0 }
       pinchRef.current = null
       setIsDragging(true)
       return
@@ -231,20 +409,32 @@ function VisualizationCanvasView({
       const [firstPoint, secondPoint] = Array.from(
         activePointersRef.current.values()
       )
+      const anchorPoint = getRelativeViewportPoint(
+        (firstPoint.x + secondPoint.x) / 2,
+        (firstPoint.y + secondPoint.y) / 2
+      )
+      const { zoom: currentZoom, pan: currentPan } = viewTransformRef.current
+
       pinchRef.current = {
         distance: getDistance(firstPoint, secondPoint),
-        zoom,
-        midX: (firstPoint.x + secondPoint.x) / 2,
-        midY: (firstPoint.y + secondPoint.y) / 2,
-        panStartX: pan.x,
-        panStartY: pan.y,
+        zoom: currentZoom,
+        anchorX: anchorPoint.x,
+        anchorY: anchorPoint.y,
+        panStartX: currentPan.x,
+        panStartY: currentPan.y,
       }
+      velocityRef.current = { x: 0, y: 0 }
+      lastDragSampleRef.current = null
       dragRef.current = null
       setIsDragging(false)
     }
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (isNodeDialogOpen) {
+      return
+    }
+
     if (!activePointersRef.current.has(event.pointerId)) return
 
     activePointersRef.current.set(event.pointerId, {
@@ -257,32 +447,69 @@ function VisualizationCanvasView({
         activePointersRef.current.values()
       )
       const distance = getDistance(firstPoint, secondPoint)
-      const midX = (firstPoint.x + secondPoint.x) / 2
-      const midY = (firstPoint.y + secondPoint.y) / 2
-
-      setZoom(
-        clamp(
-          pinchRef.current.zoom * (distance / pinchRef.current.distance),
-          0.7,
-          2.75
-        )
+      const focalPoint = getRelativeViewportPoint(
+        (firstPoint.x + secondPoint.x) / 2,
+        (firstPoint.y + secondPoint.y) / 2
       )
-      setPan({
-        x: pinchRef.current.panStartX + (midX - pinchRef.current.midX),
-        y: pinchRef.current.panStartY + (midY - pinchRef.current.midY),
+      const nextZoom = clamp(
+        pinchRef.current.zoom * (distance / pinchRef.current.distance),
+        MIN_ZOOM,
+        MAX_ZOOM
+      )
+      const anchoredPan = getAnchoredPan(
+        { x: pinchRef.current.anchorX, y: pinchRef.current.anchorY },
+        nextZoom,
+        pinchRef.current.zoom,
+        {
+          x: pinchRef.current.panStartX,
+          y: pinchRef.current.panStartY,
+        }
+      )
+
+      scheduleTransform(nextZoom, {
+        x: anchoredPan.x + (focalPoint.x - pinchRef.current.anchorX),
+        y: anchoredPan.y + (focalPoint.y - pinchRef.current.anchorY),
       })
       return
     }
 
     if (dragRef.current?.pointerId === event.pointerId) {
-      setPan({
+      const nextPan = {
         x: dragRef.current.panStartX + (event.clientX - dragRef.current.startX),
         y: dragRef.current.panStartY + (event.clientY - dragRef.current.startY),
-      })
+      }
+      const lastSample = lastDragSampleRef.current
+
+      if (lastSample) {
+        const elapsed = Math.max(event.timeStamp - lastSample.timeStamp, 1)
+        const sampleVelocityX = (event.clientX - lastSample.x) / elapsed
+        const sampleVelocityY = (event.clientY - lastSample.y) / elapsed
+
+        velocityRef.current = {
+          x: velocityRef.current.x * 0.65 + sampleVelocityX * 0.35,
+          y: velocityRef.current.y * 0.65 + sampleVelocityY * 0.35,
+        }
+      }
+
+      lastDragSampleRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        timeStamp: event.timeStamp,
+      }
+
+      scheduleTransform(viewTransformRef.current.zoom, nextPan)
     }
   }
 
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (isNodeDialogOpen) {
+      return
+    }
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+
     activePointersRef.current.delete(event.pointerId)
 
     if (activePointersRef.current.size < 2) {
@@ -295,6 +522,7 @@ function VisualizationCanvasView({
 
     if (activePointersRef.current.size === 0) {
       setIsDragging(false)
+      startInertia()
       return
     }
 
@@ -302,15 +530,32 @@ function VisualizationCanvasView({
       const [remainingPointerId, remainingPoint] = Array.from(
         activePointersRef.current.entries()
       )[0]
+      const currentPan = viewTransformRef.current.pan
+
       dragRef.current = {
         pointerId: remainingPointerId,
         startX: remainingPoint.x,
         startY: remainingPoint.y,
-        panStartX: pan.x,
-        panStartY: pan.y,
+        panStartX: currentPan.x,
+        panStartY: currentPan.y,
       }
+      lastDragSampleRef.current = {
+        x: remainingPoint.x,
+        y: remainingPoint.y,
+        timeStamp: event.timeStamp,
+      }
+      velocityRef.current = { x: 0, y: 0 }
       setIsDragging(true)
     }
+  }
+
+  const handleDoubleClick = () => {
+    if (isNodeDialogOpen) {
+      return
+    }
+
+    stopInertia()
+    scheduleTransform(1, { x: 0, y: 0 })
   }
 
   const handleDownloadSvg = () => {
@@ -392,18 +637,20 @@ function VisualizationCanvasView({
         aria-keyshortcuts="ArrowLeft ArrowRight Home End"
         tabIndex={0}
         className={cn(
-          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2",
+          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
         style={{
           backgroundImage: `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
           backgroundSize: "28px 28px",
+          overscrollBehavior: "none",
         }}
         onKeyDown={handleKeyboardNavigation}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onDoubleClick={handleDoubleClick}
       >
         <p id={canvasDescriptionId} className="sr-only">
           Interactive recursion graph. Use the timeline controls to move through
@@ -417,7 +664,7 @@ function VisualizationCanvasView({
         </p>
         <div className="absolute inset-0 overflow-hidden">
           <div
-            className="absolute"
+            className="absolute will-change-transform"
             style={{
               left: `calc(50% + ${pan.x}px)`,
               top: isCompactViewport
@@ -431,6 +678,7 @@ function VisualizationCanvasView({
             }}
           >
             <div
+              className="will-change-transform"
               style={{
                 width: graph.bottomRight[0],
                 height: graph.bottomRight[1],
@@ -450,6 +698,7 @@ function VisualizationCanvasView({
                 nodeFontSize={nodeFontSize}
                 canvasTheme={canvasTheme}
                 onNodeClick={onNodeClick}
+                onNodeDialogOpenChange={setIsNodeDialogOpen}
               />
             </div>
           </div>
