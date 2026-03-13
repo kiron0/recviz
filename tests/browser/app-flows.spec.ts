@@ -17,7 +17,7 @@ test.describe("RecViz browser flows", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await primeTheme(page, "light")
-    await page.goto("/")
+    await page.goto("/visualize")
     await waitForEditor(page)
     await expectDarkClass(page, false)
   })
@@ -49,7 +49,7 @@ test.describe("RecViz browser flows", () => {
       )
     ).toBeVisible()
     await expect(
-      page.getByText(/Recursive call|Base case|Memoized/)
+      page.getByText(/Recursive call|Base case|Memoized/).first()
     ).toBeVisible()
     await expect(page.getByText("Return Value")).toBeVisible()
   })
@@ -65,9 +65,9 @@ test.describe("RecViz browser flows", () => {
       page.getByRole("heading", { name: /how to use/i })
     ).toBeHidden()
 
-    await page.getByRole("switch", { name: /switch to dark theme/i }).click()
+    await page.getByRole("button", { name: /switch to dark theme/i }).click()
     await expectDarkClass(page, true)
-    await page.getByRole("switch", { name: /switch to light theme/i }).click()
+    await page.getByRole("button", { name: /switch to light theme/i }).click()
     await expectDarkClass(page, false)
   })
 
@@ -82,7 +82,7 @@ test.describe("RecViz browser flows", () => {
     await expect(
       page.getByRole("region", { name: /execution stats/i })
     ).toBeVisible()
-    await expect(page.getByText("120")).toBeVisible()
+    expect(await getStatValue(page, "Result")).toBe("120")
     await expect(page.getByText("Memo Hits")).toBeVisible()
   })
 
@@ -96,7 +96,7 @@ test.describe("RecViz browser flows", () => {
     const baselineCalls = Number(await getStatValue(page, "Total Calls"))
     const baselineResult = await getStatValue(page, "Result")
 
-    await page.getByRole("switch", { name: /enable memoization/i }).click()
+    await page.getByRole("switch", { name: /toggle memoization/i }).click()
     await executeCurrentCode(page)
     await waitForVisualization(page)
 

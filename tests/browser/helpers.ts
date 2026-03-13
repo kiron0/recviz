@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright/test"
 import { expect } from "playwright/test"
+import { Config } from "@/config"
 
 export async function waitForEditor(page: Page) {
   const loadingEditor = page.getByText(/loading editor/i).first()
@@ -9,10 +10,14 @@ export async function waitForEditor(page: Page) {
 }
 
 export async function primeTheme(page: Page, theme: "dark" | "light") {
-  await page.addInitScript((nextTheme) => {
-    localStorage.setItem("theme", nextTheme)
-    document.documentElement.classList.toggle("dark", nextTheme === "dark")
-  }, theme)
+  await page.addInitScript(
+    ({ nextTheme, onboardingKey }) => {
+      localStorage.setItem("theme", nextTheme)
+      localStorage.setItem(onboardingKey, "completed")
+      document.documentElement.classList.toggle("dark", nextTheme === "dark")
+    },
+    { nextTheme: theme, onboardingKey: Config.keys.onboarding }
+  )
 }
 
 export async function setNumericParameter(
@@ -20,8 +25,7 @@ export async function setNumericParameter(
   labelText: RegExp | string,
   value: string
 ) {
-  const label = page.getByText(labelText).first()
-  const input = label.locator("xpath=following::input[1]")
+  const input = page.getByLabel(labelText).first()
   await input.waitFor({ state: "visible", timeout: 30_000 })
   await input.fill(value)
 }

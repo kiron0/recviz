@@ -39,7 +39,7 @@ test.describe("SVG download", () => {
 
       await page.setViewportSize({ width: 1440, height: 1000 })
       await primeTheme(page, appTheme)
-      await page.goto("/")
+      await page.goto("/visualize")
       await waitForEditor(page)
       await expectDarkClass(page, appTheme === "dark")
       await runFibonacci(page, 6)

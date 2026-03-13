@@ -28,7 +28,7 @@ test.describe("State analysis panel", () => {
       page.getByText(/Memoization was off for this run/i)
     ).toBeVisible()
 
-    await page.getByRole("switch", { name: /enable memoization/i }).click()
+    await page.getByRole("switch", { name: /toggle memoization/i }).click()
     await executeCurrentCode(page)
     await waitForVisualization(page)
 
