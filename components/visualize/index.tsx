@@ -106,34 +106,14 @@ function buildTemplateEditorInputs(
 function parseImportedSession(rawValue: string) {
   const trimmed = rawValue.trim()
   if (!trimmed) {
-    throw new Error("Paste a share URL, share code, or exported JSON.")
+    throw new Error("Provide an exported JSON snapshot.")
   }
 
-  if (trimmed.startsWith("{")) {
-    return parseVisualizationSession(JSON.parse(trimmed))
+  if (!trimmed.startsWith("{")) {
+    throw new Error("Imports only support exported JSON snapshots.")
   }
 
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("?") ||
-    trimmed.includes(`${Config.keys.shareParam}=`)
-  ) {
-    const url = trimmed.startsWith("?")
-      ? new URL(`${Config.website}/visualize${trimmed}`)
-      : new URL(trimmed, `${Config.website}/visualize`)
-    const shareValue = url.searchParams.get(Config.keys.shareParam)
-
-    if (!shareValue) {
-      throw new Error(
-        `The provided link does not contain a ${Config.title} share code.`
-      )
-    }
-
-    return decodeVisualizationSession(shareValue)
-  }
-
-  return decodeVisualizationSession(trimmed)
+  return parseVisualizationSession(JSON.parse(trimmed))
 }
 
 export function Visualizer() {
