@@ -20,6 +20,7 @@ export function TabletLayout({
   insightsPanelsContent,
   canvasContent,
   insightsOpen,
+  insightsLocked,
   onInsightsOpenChange,
 }: {
   templateSelectorContent: React.ReactNode
@@ -27,6 +28,7 @@ export function TabletLayout({
   insightsPanelsContent: React.ReactNode
   canvasContent: React.ReactNode
   insightsOpen: boolean
+  insightsLocked?: boolean
   onInsightsOpenChange: (open: boolean) => void
 }) {
   return (
@@ -60,8 +62,33 @@ export function TabletLayout({
         </div>
       </div>
 
-      <Sheet open={insightsOpen} onOpenChange={onInsightsOpenChange}>
-        <SheetContent side="right" className="w-[360px] sm:max-w-[360px]">
+      <Sheet
+        open={insightsOpen}
+        onOpenChange={(open) => {
+          if (!open && insightsLocked) return
+          onInsightsOpenChange(open)
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="w-[360px] sm:max-w-[360px]"
+          showCloseButton={!insightsLocked}
+          onEscapeKeyDown={(event) => {
+            if (insightsLocked) {
+              event.preventDefault()
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            if (insightsLocked) {
+              event.preventDefault()
+            }
+          }}
+          onInteractOutside={(event) => {
+            if (insightsLocked) {
+              event.preventDefault()
+            }
+          }}
+        >
           <SheetHeader className="border-border border-b px-5 py-4 text-left">
             <SheetTitle>Controls and Insights</SheetTitle>
             <SheetDescription>

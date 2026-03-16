@@ -207,6 +207,7 @@ describe("OnboardingPanel", () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     const onComplete = vi.fn()
+    const onStepChange = vi.fn()
 
     render(
       <>
@@ -226,12 +227,14 @@ describe("OnboardingPanel", () => {
           open
           onOpenChange={onOpenChange}
           onComplete={onComplete}
+          onStepChange={onStepChange}
         />
       </>
     )
 
     await screen.findByRole("dialog")
 
+    expect(onStepChange).toHaveBeenCalledWith(0)
     expect(screen.getByText("Step 1 / 12")).toBeInTheDocument()
     expect(screen.getByText("Choose a starting point")).toBeInTheDocument()
     expect(screen.getByTestId("onboarding-spotlight")).toHaveAttribute(
@@ -244,6 +247,7 @@ describe("OnboardingPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("Wire any shared inputs")).toBeInTheDocument()
     })
+    expect(onStepChange).toHaveBeenCalledWith(1)
 
     await user.click(screen.getByRole("button", { name: "Next" }))
     await waitFor(() => {
@@ -360,5 +364,85 @@ describe("OnboardingPanel", () => {
 
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("notifies the parent before step 7 becomes active", async () => {
+    const user = userEvent.setup()
+    const onStepChange = vi.fn()
+
+    render(
+      <>
+        <div data-onboarding-target="template-selector" />
+        <div data-onboarding-target="global-variables" />
+        <div data-onboarding-target="function-code" />
+        <div data-onboarding-target="parameters" />
+        <div data-onboarding-target="execute-button" />
+        <div data-onboarding-target="canvas-timeline" />
+        <div data-onboarding-target="options-panel" />
+        <OnboardingPanel
+          open
+          onOpenChange={vi.fn()}
+          onComplete={vi.fn()}
+          onStepChange={onStepChange}
+        />
+      </>
+    )
+
+    await screen.findByRole("dialog")
+
+    for (let step = 0; step < 5; step += 1) {
+      await user.click(screen.getByRole("button", { name: "Next" }))
+    }
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Navigate the visualization")
+      ).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    await waitFor(() => {
+      expect(
+        screen.getByText("Adjust playback and help options")
+      ).toBeInTheDocument()
+    })
+    expect(onStepChange).toHaveBeenCalledWith(6)
+  })
+
+  it("waits for the pre-step hook before advancing", async () => {
+    const user = userEvent.setup()
+    let resumeTransition!: () => void
+    const onBeforeStepChange = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resumeTransition = resolve
+        })
+    )
+
+    render(
+      <>
+        <div data-onboarding-target="template-selector" />
+        <div data-onboarding-target="global-variables" />
+        <OnboardingPanel
+          open
+          onOpenChange={vi.fn()}
+          onComplete={vi.fn()}
+          onBeforeStepChange={onBeforeStepChange}
+        />
+      </>
+    )
+
+    await screen.findByRole("dialog")
+    await user.click(screen.getByRole("button", { name: "Next" }))
+
+    expect(onBeforeStepChange).toHaveBeenCalledWith(1, 0)
+    expect(screen.getByText("Choose a starting point")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled()
+
+    resumeTransition()
+
+    await waitFor(() => {
+      expect(screen.getByText("Wire any shared inputs")).toBeInTheDocument()
+    })
   })
 })

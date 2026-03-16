@@ -11,7 +11,7 @@ import {
   encodeVisualizationSession,
   getSavedVisualizationSessionsStorageKey,
 } from "@/utils"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -196,14 +196,39 @@ vi.mock("@/components/visualize/onboarding-panel", () => ({
   OnboardingPanel: ({
     open,
     onOpenChange,
+    onStepChange,
+    onBeforeStepChange,
   }: {
     open: boolean
     onOpenChange: (open: boolean) => void
     onComplete: () => void
+    onStepChange?: (step: number) => void
+    onBeforeStepChange?: (
+      nextStep: number,
+      currentStep: number
+    ) => void | Promise<void>
   }) =>
     open ? (
       <div>
         <div>Mock Onboarding Panel</div>
+        <button
+          type="button"
+          onClick={async () => {
+            await onBeforeStepChange?.(6, 5)
+            onStepChange?.(6)
+          }}
+        >
+          Advance Onboarding To Step 7
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            await onBeforeStepChange?.(5, 6)
+            onStepChange?.(5)
+          }}
+        >
+          Return Onboarding To Step 6
+        </button>
         <button type="button" onClick={() => onOpenChange(false)}>
           Close Onboarding
         </button>
@@ -558,6 +583,86 @@ describe("Visualizer", () => {
     await waitFor(() =>
       expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
     )
+  })
+
+  it("opens the tablet insights sheet before onboarding reaches step 7", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: false, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+    expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
+    )
+
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+  })
+
+  it("closes the tablet insights sheet when going back from step 7 to step 6", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: false, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
+    )
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
+    await waitFor(() =>
+      expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+    )
+  })
+
+  it("reopens the tablet insights sheet when returning to step 7 again", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: false, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
+    )
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
+    await waitFor(() =>
+      expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+    )
+
+    fireEvent.click(screen.getByText("Advance Onboarding To Step 7"))
+
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+  })
+
+  it("does not allow the tablet insights sheet to close during onboarding", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: false, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
+    )
+
+    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /^close$/i })
+    ).not.toBeInTheDocument()
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+
+    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
   })
 
   it("renders execution diagnostics in the editor area when a run fails", () => {

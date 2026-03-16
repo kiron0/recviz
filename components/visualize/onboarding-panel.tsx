@@ -212,6 +212,11 @@ interface OnboardingPanelProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onComplete: () => void
+  onStepChange?: (step: number) => void
+  onBeforeStepChange?: (
+    nextStep: number,
+    currentStep: number
+  ) => void | Promise<void>
 }
 
 type SpotlightState = {
@@ -464,10 +469,13 @@ export function OnboardingPanel({
   open,
   onOpenChange,
   onComplete,
+  onStepChange,
+  onBeforeStepChange,
 }: OnboardingPanelProps) {
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const [currentStep, setCurrentStep] = React.useState(0)
   const [mounted, setMounted] = React.useState(false)
+  const [isTransitioning, setIsTransitioning] = React.useState(false)
   const [spotlight, setSpotlight] = React.useState<SpotlightState>({
     rect: null,
     placement: "bottom",
@@ -495,7 +503,14 @@ export function OnboardingPanel({
     if (!open) return
 
     setCurrentStep(0)
+    setIsTransitioning(false)
   }, [open])
+
+  React.useEffect(() => {
+    if (!open) return
+
+    onStepChange?.(currentStep)
+  }, [currentStep, onStepChange, open])
 
   React.useEffect(() => {
     if (!open) return
@@ -614,6 +629,22 @@ export function OnboardingPanel({
     onOpenChange(false)
   }, [onComplete, onOpenChange])
 
+  const goToStep = React.useCallback(
+    async (nextStep: number) => {
+      if (nextStep === currentStep || isTransitioning) return
+
+      setIsTransitioning(true)
+
+      try {
+        await onBeforeStepChange?.(nextStep, currentStep)
+        setCurrentStep(nextStep)
+      } finally {
+        setIsTransitioning(false)
+      }
+    },
+    [currentStep, isTransitioning, onBeforeStepChange]
+  )
+
   if (!mounted || !open) {
     return null
   }
@@ -680,21 +711,24 @@ export function OnboardingPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() =>
-                    setCurrentStep((value) => Math.max(0, value - 1))
-                  }
-                  disabled={isFirstStep}
+                  onClick={() => goToStep(Math.max(0, currentStep - 1))}
+                  disabled={isFirstStep || isTransitioning}
                 >
                   Back
                 </Button>
                 {isLastStep ? (
-                  <Button type="button" onClick={closeAndComplete}>
+                  <Button
+                    type="button"
+                    onClick={closeAndComplete}
+                    disabled={isTransitioning}
+                  >
                     Start exploring
                   </Button>
                 ) : (
                   <Button
                     type="button"
-                    onClick={() => setCurrentStep((value) => value + 1)}
+                    onClick={() => goToStep(currentStep + 1)}
+                    disabled={isTransitioning}
                   >
                     Next
                   </Button>
@@ -802,21 +836,24 @@ export function OnboardingPanel({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() =>
-                  setCurrentStep((value) => Math.max(0, value - 1))
-                }
-                disabled={isFirstStep}
+                onClick={() => goToStep(Math.max(0, currentStep - 1))}
+                disabled={isFirstStep || isTransitioning}
               >
                 Back
               </Button>
               {isLastStep ? (
-                <Button type="button" onClick={closeAndComplete}>
+                <Button
+                  type="button"
+                  onClick={closeAndComplete}
+                  disabled={isTransitioning}
+                >
                   Start exploring
                 </Button>
               ) : (
                 <Button
                   type="button"
-                  onClick={() => setCurrentStep((value) => value + 1)}
+                  onClick={() => goToStep(currentStep + 1)}
+                  disabled={isTransitioning}
                 >
                   Next
                 </Button>

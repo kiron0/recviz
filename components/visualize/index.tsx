@@ -49,6 +49,7 @@ import { VisualizationEmptyState } from "./visualization-empty-state"
 
 const LS_CUSTOM_CODE = Config.keys.customCode
 const LS_CUSTOM_PARAMS = Config.keys.customParams
+const TABLET_ONBOARDING_SHEET_DELAY_MS = 350
 
 function loadCustomCode(): string {
   try {
@@ -414,6 +415,33 @@ export function Visualizer() {
     } catch {}
   }, [])
 
+  const handleBeforeOnboardingStepChange = React.useCallback(
+    async (nextStep: number, currentStep: number) => {
+      if (!isTabletViewport) {
+        return
+      }
+
+      if (currentStep === 5 && nextStep === 6) {
+        setIsTabletInsightsOpen(true)
+
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, TABLET_ONBOARDING_SHEET_DELAY_MS)
+        )
+
+        return
+      }
+
+      if (currentStep === 6 && nextStep === 5) {
+        setIsTabletInsightsOpen(false)
+
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, TABLET_ONBOARDING_SHEET_DELAY_MS)
+        )
+      }
+    },
+    [isTabletViewport]
+  )
+
   const handleTemplateSelect = (templateName: string) => {
     const nextInputs =
       templateName === CUSTOM_TEMPLATE_KEY
@@ -769,6 +797,7 @@ export function Visualizer() {
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
             insightsOpen={isTabletInsightsOpen}
+            insightsLocked={showOnboarding && isTabletInsightsOpen}
             onInsightsOpenChange={setIsTabletInsightsOpen}
           />
         ) : (
@@ -801,6 +830,7 @@ export function Visualizer() {
           }
         }}
         onComplete={completeOnboarding}
+        onBeforeStepChange={handleBeforeOnboardingStepChange}
       />
     </div>
   )
