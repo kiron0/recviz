@@ -1,7 +1,10 @@
 import {
   CUSTOM_BOILERPLATE_CODE,
   CUSTOM_TEMPLATE_KEY,
+  EXECUTION_LANGUAGES,
   extractFunctionName,
+  getTemplate,
+  getTemplateNamesForLanguage,
   RECURSION_TEMPLATES,
   TEMPLATE_NAMES,
 } from "@/utils"
@@ -25,6 +28,33 @@ describe("template metadata", () => {
     expect(RECURSION_TEMPLATES.depthFirstTraversal).toBeDefined()
     expect(RECURSION_TEMPLATES.editDistance).toBeDefined()
     expect(RECURSION_TEMPLATES.binarySearch).toBeDefined()
+  })
+
+  it("exposes built-in templates for every supported language", () => {
+    for (const language of EXECUTION_LANGUAGES) {
+      expect(getTemplateNamesForLanguage(language)).toEqual(TEMPLATE_NAMES)
+
+      for (const templateName of TEMPLATE_NAMES) {
+        const template = getTemplate(templateName, language)
+        expect(template.language).toBe(language)
+        expect(template.editorLanguage.length).toBeGreaterThan(0)
+
+        if (templateName !== CUSTOM_TEMPLATE_KEY) {
+          expect(extractFunctionName(template.code, language)).toBeTruthy()
+        }
+      }
+    }
+  })
+
+  it("does not leak node global metadata into compiled-language templates", () => {
+    expect(getTemplate("subsetSum", "c").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "c").globalVariables).toBeUndefined()
+
+    expect(getTemplate("subsetSum", "cpp").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "cpp").globalVariables).toBeUndefined()
+
+    expect(getTemplate("subsetSum", "java").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "java").globalVariables).toBeUndefined()
   })
 
   it("defines valid shape for every template", () => {

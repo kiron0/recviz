@@ -116,13 +116,21 @@ vi.mock("@/hooks/use-recursion-execution", () => ({
 
 vi.mock("@/components/visualize/template-selector", () => ({
   TemplateSelector: ({
+    selectedLanguage,
+    onLanguageSelect,
     selectedTemplate,
     onTemplateSelect,
   }: {
+    selectedLanguage: string
+    onLanguageSelect: (language: string) => void
     selectedTemplate: string
     onTemplateSelect: (templateName: string) => void
   }) => (
     <div>
+      <div data-testid="selected-language">{selectedLanguage}</div>
+      <button type="button" onClick={() => onLanguageSelect("python")}>
+        Choose Python
+      </button>
       <div data-testid="selected-template">{selectedTemplate}</div>
       <button type="button" onClick={() => onTemplateSelect("custom")}>
         Choose Custom
@@ -344,6 +352,7 @@ describe("Visualizer", () => {
   it("hydrates a shared visualization from the URL", async () => {
     const sharedSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "custom",
         code: "function sharedSolve(n) { return n }",
         customParams: [{ name: "n", type: "number", defaultValue: 4 }],
@@ -406,10 +415,30 @@ describe("Visualizer", () => {
     ).not.toBeInTheDocument()
   }, 10_000)
 
+  it("preserves built-in template selection when switching languages", async () => {
+    const user = userEvent.setup()
+
+    render(<Visualizer />)
+
+    await user.click(screen.getByRole("button", { name: "Choose Factorial" }))
+    expect(screen.getByTestId("selected-template")).toHaveTextContent(
+      "factorial"
+    )
+
+    await user.click(screen.getByRole("button", { name: "Choose Python" }))
+
+    expect(screen.getByTestId("selected-language")).toHaveTextContent("python")
+    expect(screen.getByTestId("selected-template")).toHaveTextContent(
+      "factorial"
+    )
+    expect(screen.getByTestId("editor-mode")).toHaveTextContent("built-in")
+  })
+
   it("loads a saved workspace and reruns its visualization", async () => {
     const user = userEvent.setup()
     const savedSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "factorial",
         code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
         customParams: [],
@@ -464,6 +493,7 @@ describe("Visualizer", () => {
 
     const savedSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "fibonacci",
         code: "function fibonacci(n) { return n }",
         customParams: [],
@@ -501,6 +531,7 @@ describe("Visualizer", () => {
     const user = userEvent.setup()
     const firstSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "fibonacci",
         code: "function fibonacci(n) { return n }",
         customParams: [],
@@ -520,6 +551,7 @@ describe("Visualizer", () => {
     )
     const secondSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "factorial",
         code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
         customParams: [],

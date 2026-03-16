@@ -39,7 +39,7 @@ export type ComparisonState = {
 
 export type VisualizationSessionDraft = Pick<
   VisualizationSession,
-  "selectedTemplate" | "code" | "parameters" | "globals"
+  "language" | "selectedTemplate" | "code" | "parameters" | "globals"
 > & {
   customParams: RecursionTemplateValue[]
 }

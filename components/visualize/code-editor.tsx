@@ -3,14 +3,19 @@
 import * as React from "react"
 import type {
   ExecutionDiagnostic,
+  ExecutionLanguage,
+  MonacoEditorLanguage,
   RecursionTemplateValue,
   RecursionTemplateValueType,
 } from "@/utils"
 import {
   extractFunctionName,
+  extractFunctionSignature,
   formatRecursiveCode,
   parseArguments,
   parseGlobalVariables,
+  supportsManualParameterTypes,
+  validateCode,
 } from "@/utils"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Eraser, Play, Plus, WandSparkles } from "lucide-react"
@@ -47,9 +52,12 @@ type EditorFormValues = {
 }
 
 interface CodeEditorProps {
+  language: ExecutionLanguage
+  editorLanguage: MonacoEditorLanguage
   code: string
   onCodeChange: (code: string) => void
   globalVariables?: RecursionTemplateValue[]
+  supportsGlobals?: boolean
   parameters: RecursionTemplateValue[]
   initialParameterValues?: Array<{ name: string; value: string }>
   initialGlobalValues?: Array<{ name: string; value: string }>
@@ -70,22 +78,17 @@ interface CodeEditorProps {
   isCustomMode?: boolean
   onCustomParametersChange?: (params: RecursionTemplateValue[]) => void
   constrainedLayout?: boolean
+  canFormat?: boolean
 }
 
 const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
-const identifierRegex = /^[A-Za-z_$][A-Za-z0-9_$]*$/
-
-function extractParamNames(code: string): string[] {
-  const match = code.match(/function\s+\w+\s*\(([^)]*)\)/)
-  if (!match) return []
-  return match[1]
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean)
-}
+const JS_IDENTIFIER_REGEX = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+const STANDARD_IDENTIFIER_REGEX = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 function buildEditorSchema(
   getArgumentTypes: () => ArgumentType[],
+  language: ExecutionLanguage,
+  supportsGlobals: boolean,
   isCustomMode: boolean
 ) {
   return z
@@ -94,25 +97,12 @@ function buildEditorSchema(
         .string()
         .min(1, "Function code is required")
         .superRefine((value, ctx) => {
-          try {
-            extractFunctionName(value)
-          } catch {
+          const validation = validateCode(value, language)
+          if (!validation.valid) {
             ctx.addIssue({
               code: "custom",
-              message:
-                "Must contain a named function declaration, e.g. function foo(...) { ... }",
+              message: validation.error ?? "Invalid function definition",
             })
-            return
-          }
-
-          try {
-            new Function(value)
-          } catch (error) {
-            const message =
-              error instanceof SyntaxError
-                ? `Syntax error: ${error.message}`
-                : "Invalid function definition"
-            ctx.addIssue({ code: "custom", message })
           }
         }),
       parameters: z.array(
@@ -130,6 +120,8 @@ function buildEditorSchema(
           .superRefine((row, ctx) => {
             const name = row.name.trim()
             const value = row.value.trim()
+            const identifierRegex =
+              language === "node" ? JS_IDENTIFIER_REGEX : STANDARD_IDENTIFIER_REGEX
 
             if (!name && !value) return
 
@@ -146,7 +138,10 @@ function buildEditorSchema(
               ctx.addIssue({
                 code: "custom",
                 path: ["name"],
-                message: "Must be a valid JS identifier",
+                message:
+                  language === "node"
+                    ? "Must be a valid JS identifier"
+                    : "Must be a valid identifier",
               })
             }
 
@@ -163,51 +158,70 @@ function buildEditorSchema(
     .superRefine((value, ctx) => {
       let functionName: string
       try {
-        functionName = extractFunctionName(value.code)
+        functionName = extractFunctionName(value.code, language)
       } catch {
         return
       }
 
-      if (!isCustomMode) {
-        try {
-          parseArguments(
-            value.parameters.map((parameter) => parameter.value),
-            getArgumentTypes()
-          )
-        } catch (error) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["parameters"],
-            message:
-              error instanceof Error
-                ? error.message
-                : "Invalid parameter values",
-          })
-        }
-      }
-
       try {
-        parseGlobalVariables(
-          value.globals
-            .filter((row) => row.name.trim() && row.value.trim())
-            .map((row) => ({ name: row.name, value: row.value })),
-          functionName
+        const argumentTypes = getArgumentTypes()
+        const hasEmptyCustomValues =
+          isCustomMode &&
+          value.parameters.some((parameter) => !parameter.value.trim())
+
+        if (isCustomMode && argumentTypes.length !== value.parameters.length) {
+          return
+        }
+
+        if (hasEmptyCustomValues) {
+          return
+        }
+
+        parseArguments(
+          value.parameters.map((parameter) => parameter.value),
+          argumentTypes
         )
       } catch (error) {
         ctx.addIssue({
           code: "custom",
-          path: ["globals"],
+          path: ["parameters"],
           message:
-            error instanceof Error ? error.message : "Invalid global variables",
+            error instanceof Error
+              ? error.message
+              : "Invalid parameter values",
         })
+      }
+
+      if (supportsGlobals || value.globals.some((row) => row.name || row.value)) {
+        try {
+          parseGlobalVariables(
+            value.globals
+              .filter((row) => row.name.trim() && row.value.trim())
+              .map((row) => ({ name: row.name, value: row.value })),
+            functionName,
+            language
+          )
+        } catch (error) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["globals"],
+            message:
+              error instanceof Error
+                ? error.message
+                : "Invalid global variables",
+          })
+        }
       }
     })
 }
 
 export function CodeEditor({
+  language,
+  editorLanguage,
   code,
   onCodeChange,
   globalVariables = EMPTY_GLOBAL_VARIABLES,
+  supportsGlobals = true,
   parameters,
   initialParameterValues,
   initialGlobalValues,
@@ -222,12 +236,18 @@ export function CodeEditor({
   isCustomMode = false,
   onCustomParametersChange,
   constrainedLayout = false,
+  canFormat = true,
 }: CodeEditorProps) {
   const schema = React.useMemo(() => {
     const snapshot = parameters.map((parameter) => parameter.type)
-    return buildEditorSchema(() => snapshot, isCustomMode)
+    return buildEditorSchema(
+      () => snapshot,
+      language,
+      supportsGlobals,
+      isCustomMode
+    )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCustomMode])
+  }, [isCustomMode, language, supportsGlobals])
 
   const seededParameters = React.useMemo(
     () =>
@@ -298,36 +318,49 @@ export function CodeEditor({
 
       if (!isCustomMode || !onCustomParametersChange) return
 
-      const detectedNames = extractParamNames(codeWatch)
+      let detectedParams: RecursionTemplateValue[] = []
+      try {
+        detectedParams = extractFunctionSignature(codeWatch, language).parameters.map(
+          (parameter) => ({
+            name: parameter.name,
+            type: parameter.type,
+            defaultValue: "",
+          })
+        )
+      } catch {
+        detectedParams = []
+      }
+
       const currentParams = form.getValues("parameters")
 
-      const mergedParams: RecursionTemplateValue[] = detectedNames.map(
-        (name) => {
+      const mergedParams: RecursionTemplateValue[] = detectedParams.map(
+        (detectedParam) => {
           const existing = parameters.find(
-            (parameter) => parameter.name === name
+            (parameter) => parameter.name === detectedParam.name
           )
 
           return (
             existing ?? {
-              name,
-              type: "number" as RecursionTemplateValueType,
-              defaultValue: "",
+              ...detectedParam,
+              type: detectedParam.type ?? ("number" as RecursionTemplateValueType),
             }
           )
         }
       )
 
-      const mergedRows = detectedNames.map((name) => {
+      const mergedRows = detectedParams.map((parameter) => {
         const current = currentParams.find(
-          (parameter) => parameter.name === name
+          (entry) => entry.name === parameter.name
         )
-        return { name, value: current?.value ?? "" }
+        return { name: parameter.name, value: current?.value ?? "" }
       })
 
       const currentNames = currentParams.map((parameter) => parameter.name)
       const namesChanged =
-        currentNames.length !== detectedNames.length ||
-        currentNames.some((name, index) => name !== detectedNames[index])
+        currentNames.length !== detectedParams.length ||
+        currentNames.some(
+          (name, index) => name !== detectedParams[index]?.name
+        )
 
       if (namesChanged) {
         parametersArray.replace(mergedRows)
@@ -341,6 +374,7 @@ export function CodeEditor({
     codeWatch,
     form,
     isCustomMode,
+    language,
     onCustomParametersChange,
     parameters,
     parametersArray,
@@ -393,12 +427,14 @@ export function CodeEditor({
     form.handleSubmit((values) => {
       onExecute(
         values.parameters.map((parameter) => parameter.value),
-        values.globals
-          .filter((row) => row.name.trim() || row.value.trim())
-          .map((row) => ({
-            name: row.name,
-            value: row.value,
-          }))
+        supportsGlobals
+          ? values.globals
+              .filter((row) => row.name.trim() || row.value.trim())
+              .map((row) => ({
+                name: row.name,
+                value: row.value,
+              }))
+          : []
       )
     })()
   }
@@ -453,92 +489,94 @@ export function CodeEditor({
           )}
         >
           <div className="space-y-4 pb-4">
-            <section
-              aria-labelledby="globals-heading"
-              data-onboarding-target="global-variables"
-              className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-            >
-              <div className="flex items-center justify-between">
-                <Label id="globals-heading">Global read-only variables</Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleAddGlobalVariable}
-                  disabled={!canAddGlobalVariable}
-                  aria-label="Add variable"
-                  className="text-muted-foreground hover:text-foreground size-7 disabled:opacity-50"
-                >
-                  <Plus className="size-4" />
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                {globalsArray.fields.map((field, index) => (
-                  <div
-                    key={field.id}
-                    className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2"
+            {supportsGlobals ? (
+              <section
+                aria-labelledby="globals-heading"
+                data-onboarding-target="global-variables"
+                className="border-border/70 bg-card/40 space-y-4 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <Label id="globals-heading">Global read-only variables</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleAddGlobalVariable}
+                    disabled={!canAddGlobalVariable}
+                    aria-label="Add variable"
+                    className="text-muted-foreground hover:text-foreground size-7 disabled:opacity-50"
                   >
-                    <FormField
-                      control={form.control}
-                      name={`globals.${index}.name`}
-                      render={({ field: inputField }) => (
-                        <FormItem className="space-y-1">
-                          <Label
-                            htmlFor={`global-name-${index}`}
-                            className="sr-only"
-                          >
-                            Global variable {index + 1} name
-                          </Label>
-                          <FormControl>
-                            <Input
-                              id={`global-name-${index}`}
-                              type="text"
-                              className="text-sm"
-                              placeholder="name"
-                              {...inputField}
-                            />
-                          </FormControl>
-                          <FormMessage className="text-xs" />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="text-muted-foreground flex items-center justify-center text-sm">
-                      =
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
+
+                <div className="space-y-3">
+                  {globalsArray.fields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="grid grid-cols-[minmax(0,120px)_20px_minmax(0,1fr)] gap-2"
+                    >
+                      <FormField
+                        control={form.control}
+                        name={`globals.${index}.name`}
+                        render={({ field: inputField }) => (
+                          <FormItem className="space-y-1">
+                            <Label
+                              htmlFor={`global-name-${index}`}
+                              className="sr-only"
+                            >
+                              Global variable {index + 1} name
+                            </Label>
+                            <FormControl>
+                              <Input
+                                id={`global-name-${index}`}
+                                type="text"
+                                className="text-sm"
+                                placeholder="name"
+                                {...inputField}
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="text-muted-foreground flex items-center justify-center text-sm">
+                        =
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name={`globals.${index}.value`}
+                        render={({ field: inputField }) => (
+                          <FormItem className="space-y-1">
+                            <Label
+                              htmlFor={`global-value-${index}`}
+                              className="sr-only"
+                            >
+                              Global variable {index + 1} value
+                            </Label>
+                            <FormControl>
+                              <Input
+                                id={`global-value-${index}`}
+                                type="text"
+                                className="text-sm"
+                                placeholder="[1, 3, 4]"
+                                {...inputField}
+                              />
+                            </FormControl>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
                     </div>
-                    <FormField
-                      control={form.control}
-                      name={`globals.${index}.value`}
-                      render={({ field: inputField }) => (
-                        <FormItem className="space-y-1">
-                          <Label
-                            htmlFor={`global-value-${index}`}
-                            className="sr-only"
-                          >
-                            Global variable {index + 1} value
-                          </Label>
-                          <FormControl>
-                            <Input
-                              id={`global-value-${index}`}
-                              type="text"
-                              className="text-sm"
-                              placeholder="[1, 3, 4]"
-                              {...inputField}
-                            />
-                          </FormControl>
-                          <FormMessage className="text-xs" />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                ))}
-              </div>
-              {typeof form.formState.errors.globals?.message === "string" && (
-                <p className="text-destructive text-xs" role="alert">
-                  {form.formState.errors.globals.message}
-                </p>
-              )}
-            </section>
+                  ))}
+                </div>
+                {typeof form.formState.errors.globals?.message === "string" && (
+                  <p className="text-destructive text-xs" role="alert">
+                    {form.formState.errors.globals.message}
+                  </p>
+                )}
+              </section>
+            ) : null}
 
             <section
               aria-labelledby="function-code-heading"
@@ -547,17 +585,19 @@ export function CodeEditor({
             >
               <div className="flex items-center justify-between">
                 <Label id="function-code-heading">Function Code</Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleFormat}
-                  aria-label="Format code"
-                  className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
-                >
-                  <WandSparkles className="size-3" />
-                  Format
-                </Button>
+                {canFormat ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleFormat}
+                    aria-label="Format code"
+                    className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
+                  >
+                    <WandSparkles className="size-3" />
+                    Format
+                  </Button>
+                ) : null}
               </div>
 
               <FormField
@@ -573,7 +613,7 @@ export function CodeEditor({
                       >
                         <MonacoCodeEditor
                           height="192px"
-                          language="javascript"
+                          language={editorLanguage}
                           value={field.value}
                           ariaLabel="Function code editor"
                           onChange={(value) => {
@@ -624,31 +664,39 @@ export function CodeEditor({
                                 >
                                   {paramName}
                                 </span>
-                                <Select
-                                  value={paramMeta?.type ?? "number"}
-                                  onValueChange={(value) =>
-                                    handleCustomParamTypeChange(
-                                      index,
-                                      value as RecursionTemplateValueType
-                                    )
-                                  }
-                                >
-                                  <SelectTrigger
-                                    aria-label={`${paramName} parameter type`}
-                                    className="h-6 w-full text-xs"
+                                {supportsManualParameterTypes(language) ? (
+                                  <Select
+                                    value={paramMeta?.type ?? "number"}
+                                    onValueChange={(value) =>
+                                      handleCustomParamTypeChange(
+                                        index,
+                                        value as RecursionTemplateValueType
+                                      )
+                                    }
                                   >
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="number">
-                                      number
-                                    </SelectItem>
-                                    <SelectItem value="string">
-                                      string
-                                    </SelectItem>
-                                    <SelectItem value="array">array</SelectItem>
-                                  </SelectContent>
-                                </Select>
+                                    <SelectTrigger
+                                      aria-label={`${paramName} parameter type`}
+                                      className="h-6 w-full text-xs"
+                                    >
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="number">
+                                        number
+                                      </SelectItem>
+                                      <SelectItem value="string">
+                                        string
+                                      </SelectItem>
+                                      <SelectItem value="array">
+                                        array
+                                      </SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                ) : (
+                                  <span className="text-muted-foreground text-xs">
+                                    {paramMeta?.type ?? "number"}
+                                  </span>
+                                )}
                               </div>
                             ) : (
                               <Label

@@ -138,9 +138,10 @@ function createProps() {
     isLoading: false,
     savedSessions: [
       {
-        version: 1 as const,
+        version: 2 as const,
         id: "session-1",
         name: "Saved fib",
+        language: "node" as const,
         selectedTemplate: "fibonacci",
         code: "function fibonacci(n) { return n }",
         customParams: [],

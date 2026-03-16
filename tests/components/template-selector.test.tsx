@@ -78,6 +78,8 @@ describe("TemplateSelector", () => {
 
     render(
       <TemplateSelector
+        selectedLanguage="node"
+        onLanguageSelect={vi.fn()}
         selectedTemplate="fibonacci"
         onTemplateSelect={onTemplateSelect}
       />
@@ -92,5 +94,19 @@ describe("TemplateSelector", () => {
 
     fireEvent.click(screen.getByRole("option", { name: "Factorial" }))
     expect(onTemplateSelect).toHaveBeenCalledWith("factorial")
+  })
+
+  it("keeps built-in templates available for non-node languages", () => {
+    render(
+      <TemplateSelector
+        selectedLanguage="python"
+        onLanguageSelect={vi.fn()}
+        selectedTemplate="fibonacci"
+        onTemplateSelect={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("Built-in templates")).toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "Factorial" })).toBeInTheDocument()
   })
 })

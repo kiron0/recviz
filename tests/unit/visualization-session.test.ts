@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest"
 
 function createDraft() {
   return {
+    language: "node" as const,
     selectedTemplate: "fibonacci",
     code: "function fibonacci(n) { if (n <= 1) return n; return fibonacci(n - 1) + fibonacci(n - 2) }",
     customParams: [],
@@ -70,5 +71,30 @@ describe("visualization session helpers", () => {
 
   it("drops invalid saved-session payloads instead of throwing", () => {
     expect(parseSavedVisualizationSessions([{ nope: true }])).toEqual([])
+  })
+
+  it("migrates version 1 sessions to node language", () => {
+    const migrated = parseSavedVisualizationSessions([
+      {
+        version: 1,
+        id: "session-legacy",
+        name: "Legacy fib",
+        selectedTemplate: "fibonacci",
+        code: createDraft().code,
+        customParams: [],
+        parameters: [{ name: "n", value: "6" }],
+        globals: [{ name: "", value: "" }],
+        settings: {
+          enableStepByStepAnimation: true,
+          enableMemoization: false,
+          executionSpeed: 1,
+        },
+        createdAt: "2026-03-12T10:00:00.000Z",
+        updatedAt: "2026-03-12T10:00:00.000Z",
+      },
+    ])
+
+    expect(migrated[0]?.language).toBe("node")
+    expect(migrated[0]?.version).toBe(2)
   })
 })

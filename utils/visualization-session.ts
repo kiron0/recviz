@@ -1,8 +1,10 @@
 import { z } from "zod"
 
+import { EXECUTION_LANGUAGES } from "@/utils/languages"
+
 import type { RecursionTemplateValue } from "@/utils"
 
-export const VISUALIZATION_SESSION_VERSION = 1
+export const VISUALIZATION_SESSION_VERSION = 2
 
 const sessionValueSchema = z.object({
   name: z.string(),
@@ -15,10 +17,29 @@ const sessionInputRowSchema = z.object({
   value: z.string(),
 })
 
+const visualizationSessionV1Schema = z.object({
+  version: z.literal(1),
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(80).optional(),
+  selectedTemplate: z.string().min(1),
+  code: z.string().min(1),
+  customParams: z.array(sessionValueSchema),
+  parameters: z.array(sessionInputRowSchema),
+  globals: z.array(sessionInputRowSchema),
+  settings: z.object({
+    enableStepByStepAnimation: z.boolean(),
+    enableMemoization: z.boolean(),
+    executionSpeed: z.number().min(0.5).max(6),
+  }),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+})
+
 const visualizationSessionSchema = z.object({
   version: z.literal(VISUALIZATION_SESSION_VERSION),
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80).optional(),
+  language: z.enum(EXECUTION_LANGUAGES),
   selectedTemplate: z.string().min(1),
   code: z.string().min(1),
   customParams: z.array(sessionValueSchema),
@@ -38,6 +59,7 @@ const savedVisualizationSessionSchema = visualizationSessionSchema.extend({
 })
 
 export interface VisualizationSessionDraftInput {
+  language: (typeof EXECUTION_LANGUAGES)[number]
   selectedTemplate: string
   code: string
   customParams: RecursionTemplateValue[]
@@ -103,6 +125,7 @@ export function buildVisualizationSession(
     version: VISUALIZATION_SESSION_VERSION,
     id: overrides?.id ?? createSessionId(),
     name: overrides?.name?.trim() || undefined,
+    language: input.language,
     selectedTemplate: input.selectedTemplate,
     code: input.code,
     customParams: input.customParams,
@@ -117,6 +140,20 @@ export function buildVisualizationSession(
 export function parseVisualizationSession(
   rawValue: unknown
 ): VisualizationSession {
+  const parsedV2 = visualizationSessionSchema.safeParse(rawValue)
+  if (parsedV2.success) {
+    return parsedV2.data
+  }
+
+  const parsedV1 = visualizationSessionV1Schema.safeParse(rawValue)
+  if (parsedV1.success) {
+    return visualizationSessionSchema.parse({
+      ...parsedV1.data,
+      version: VISUALIZATION_SESSION_VERSION,
+      language: "node",
+    })
+  }
+
   return visualizationSessionSchema.parse(rawValue)
 }
 
@@ -133,12 +170,29 @@ export function decodeVisualizationSession(
 export function parseSavedVisualizationSessions(
   rawValue: unknown
 ): SavedVisualizationSession[] {
-  const parsed = z.array(savedVisualizationSessionSchema).safeParse(rawValue)
-  if (!parsed.success) {
+  if (!Array.isArray(rawValue)) {
     return []
   }
 
-  return parsed.data.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return rawValue
+    .flatMap((entry) => {
+      try {
+        const session = parseVisualizationSession(entry)
+        if (!session.name?.trim()) {
+          return []
+        }
+
+        return [
+          savedVisualizationSessionSchema.parse({
+            ...session,
+            name: session.name,
+          }),
+        ]
+      } catch {
+        return []
+      }
+    })
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
 export function upsertSavedVisualizationSession(

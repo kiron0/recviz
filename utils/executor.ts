@@ -1,4 +1,10 @@
 import { Config } from "@/config"
+import type { ExecutionLanguage } from "@/utils/languages"
+import { supportsGlobalVariables } from "@/utils/languages"
+import {
+  extractFunctionName as extractSourceFunctionName,
+  validateCode as validateSourceCode,
+} from "@/utils/source-inspection"
 
 export type ExecutionEvent = {
   type: "call" | "return"
@@ -64,7 +70,8 @@ interface CoreExecutionResult {
   result: unknown
 }
 
-const IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+const JS_IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+const STANDARD_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
 const STRING_LITERAL_PATTERN = /^(["']).*\1$/
 
 const UNSAFE_SOURCE_RULES = [
@@ -573,9 +580,26 @@ export function parseArguments(
 
 export function parseGlobalVariables(
   rawValues: Array<{ name: string; value: string }>,
-  functionName: string
+  functionName: string,
+  language: ExecutionLanguage = "node"
 ): GlobalVariableInput[] {
   try {
+    if (!supportsGlobalVariables(language)) {
+      const hasAnyValues = rawValues.some(
+        (row) => row.name.trim() || row.value.trim()
+      )
+
+      if (hasAnyValues) {
+        throw new Error(
+          "Global variables are only supported for Node.js and Python in this version"
+        )
+      }
+
+      return []
+    }
+
+    const identifierPattern =
+      language === "node" ? JS_IDENTIFIER_PATTERN : STANDARD_IDENTIFIER_PATTERN
     const seenNames = new Set<string>()
 
     return rawValues.flatMap((rawValue, index) => {
@@ -592,9 +616,9 @@ export function parseGlobalVariables(
         )
       }
 
-      if (!IDENTIFIER_PATTERN.test(name)) {
+      if (!identifierPattern.test(name)) {
         throw new Error(
-          `Global variable "${name}" is not a valid JavaScript identifier`
+          `Global variable "${name}" is not a valid ${language === "node" ? "JavaScript" : "identifier"}`
         )
       }
 
@@ -637,29 +661,30 @@ export function parseGlobalVariables(
   }
 }
 
-export function extractFunctionName(code: string): string {
-  const match = code.match(/function\s+(\w+)\s*\(/)
-  if (match) {
-    return match[1]
-  }
-
-  throw new Error("Could not extract function name from code")
+export function extractFunctionName(
+  code: string,
+  language: ExecutionLanguage = "node"
+): string {
+  return extractSourceFunctionName(code, language)
 }
 
-export function validateCode(code: string): { valid: boolean; error?: string } {
-  try {
-    if (!code.includes("function")) {
-      return { valid: false, error: "Code must contain a function declaration" }
-    }
+export function validateCode(
+  code: string,
+  language: ExecutionLanguage = "node"
+): { valid: boolean; error?: string } {
+  if (language === "node" && !code.includes("function")) {
+    return { valid: false, error: "Code must contain a function declaration" }
+  }
 
+  if (language === "node") {
     const codeIssue = findUnsafeSource(code, "Function code")
     if (codeIssue) {
       return { valid: false, error: codeIssue }
     }
+  }
 
-    new Function(code)
-
-    return { valid: true }
+  try {
+    return validateSourceCode(code, language)
   } catch (error) {
     return {
       valid: false,

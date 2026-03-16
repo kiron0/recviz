@@ -7,22 +7,27 @@ import type {
   EditorInputsState,
   PendingWorkspaceExecution,
 } from "@/types"
-import type { RecursionNode, RecursionTemplateValue } from "@/utils"
+import type {
+  ExecutionLanguage,
+  RecursionNode,
+  RecursionTemplateValue,
+} from "@/utils"
 import {
   buildVisualizationSession,
-  CUSTOM_BOILERPLATE_CODE,
+  CUSTOM_BOILERPLATE_BY_LANGUAGE,
   CUSTOM_TEMPLATE_KEY,
   decodeVisualizationSession,
   DEFAULT_MAX_STEPS,
   encodeVisualizationSession,
-  executeRecursiveFunction,
+  executeRecursiveFunctionRemotely,
+  EXECUTION_LANGUAGES,
   extractFunctionName,
   getSavedVisualizationSessionsStorageKey,
+  getTemplate,
   parseArguments,
   parseGlobalVariables,
   parseSavedVisualizationSessions,
   parseVisualizationSession,
-  RECURSION_TEMPLATES,
   removeSavedVisualizationSession,
   summarizeComparisonSnapshot,
   upsertSavedVisualizationSession,
@@ -47,27 +52,13 @@ import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
 import { VisualizationEmptyState } from "./visualization-empty-state"
 
-const LS_CUSTOM_CODE = Config.keys.customCode
-const LS_CUSTOM_PARAMS = Config.keys.customParams
+type CustomDraft = {
+  code: string
+  customParams: RecursionTemplateValue[]
+  inputs: EditorInputsState
+}
+
 const TABLET_ONBOARDING_SHEET_DELAY_MS = 350
-
-function loadCustomCode(): string {
-  try {
-    return localStorage.getItem(LS_CUSTOM_CODE) ?? CUSTOM_BOILERPLATE_CODE
-  } catch {
-    return CUSTOM_BOILERPLATE_CODE
-  }
-}
-
-function loadCustomParams(): RecursionTemplateValue[] {
-  try {
-    const raw = localStorage.getItem(LS_CUSTOM_PARAMS)
-    if (!raw) return []
-    return JSON.parse(raw) as RecursionTemplateValue[]
-  } catch {
-    return []
-  }
-}
 
 function buildParameterRows(parameters: RecursionTemplateValue[]) {
   return parameters.map((parameter) => ({
@@ -88,21 +79,85 @@ function buildGlobalRows(globalVariables?: RecursionTemplateValue[]) {
 }
 
 function buildTemplateEditorInputs(
+  language: ExecutionLanguage,
   templateName: string,
   customParams: RecursionTemplateValue[] = []
 ): EditorInputsState {
-  const template =
-    templateName === CUSTOM_TEMPLATE_KEY
-      ? {
-          ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY],
-          parameters: customParams,
-        }
-      : RECURSION_TEMPLATES[templateName]
+  const template = getTemplate(templateName, language, customParams)
 
   return {
     parameters: buildParameterRows(template.parameters),
     globals: buildGlobalRows(template.globalVariables),
   }
+}
+
+function buildCustomDraft(language: ExecutionLanguage): CustomDraft {
+  return {
+    code: CUSTOM_BOILERPLATE_BY_LANGUAGE[language],
+    customParams: [],
+    inputs: buildTemplateEditorInputs(language, CUSTOM_TEMPLATE_KEY),
+  }
+}
+
+function buildDefaultCustomDrafts() {
+  return EXECUTION_LANGUAGES.reduce<Record<ExecutionLanguage, CustomDraft>>(
+    (accumulator, language) => {
+      accumulator[language] = buildCustomDraft(language)
+      return accumulator
+    },
+    {} as Record<ExecutionLanguage, CustomDraft>
+  )
+}
+
+function mergeCustomDrafts(
+  drafts: Partial<Record<ExecutionLanguage, Partial<CustomDraft>>>
+) {
+  const defaults = buildDefaultCustomDrafts()
+
+  for (const language of EXECUTION_LANGUAGES) {
+    const candidate = drafts[language]
+    if (!candidate) continue
+
+    defaults[language] = {
+      code: candidate.code || defaults[language].code,
+      customParams: candidate.customParams || defaults[language].customParams,
+      inputs: candidate.inputs || defaults[language].inputs,
+    }
+  }
+
+  return defaults
+}
+
+function loadCustomDrafts() {
+  try {
+    const rawDrafts = localStorage.getItem(Config.keys.customDrafts)
+    if (rawDrafts) {
+      return mergeCustomDrafts(
+        JSON.parse(rawDrafts) as Partial<Record<ExecutionLanguage, Partial<CustomDraft>>>
+      )
+    }
+  } catch {}
+
+  const migratedDrafts = buildDefaultCustomDrafts()
+
+  try {
+    const legacyCode =
+      localStorage.getItem(Config.keys.customCode) ??
+      CUSTOM_BOILERPLATE_BY_LANGUAGE.node
+    const legacyParams = JSON.parse(
+      localStorage.getItem(Config.keys.customParams) ?? "[]"
+    ) as RecursionTemplateValue[]
+
+    migratedDrafts.node = {
+      code: legacyCode,
+      customParams: legacyParams,
+      inputs: buildTemplateEditorInputs("node", CUSTOM_TEMPLATE_KEY, legacyParams),
+    }
+
+    localStorage.setItem(Config.keys.customDrafts, JSON.stringify(migratedDrafts))
+  } catch {}
+
+  return migratedDrafts
 }
 
 function parseImportedSession(rawValue: string) {
@@ -119,8 +174,10 @@ function parseImportedSession(rawValue: string) {
 }
 
 export function Visualizer() {
+  const [selectedLanguage, setSelectedLanguage] =
+    React.useState<ExecutionLanguage>("node")
   const [selectedTemplate, setSelectedTemplate] = React.useState("fibonacci")
-  const [code, setCode] = React.useState(RECURSION_TEMPLATES.fibonacci.code)
+  const [code, setCode] = React.useState(getTemplate("fibonacci", "node").code)
   const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
     React.useState(true)
   const [enableMemoization, setEnableMemoization] = React.useState(false)
@@ -131,7 +188,7 @@ export function Visualizer() {
     RecursionTemplateValue[]
   >([])
   const [editorInputs, setEditorInputs] = React.useState<EditorInputsState>(
-    () => buildTemplateEditorInputs("fibonacci")
+    () => buildTemplateEditorInputs("node", "fibonacci")
   )
   const [editorSeedVersion, setEditorSeedVersion] = React.useState(0)
   const [savedSessions, setSavedSessions] = React.useState<
@@ -160,14 +217,15 @@ export function Visualizer() {
   const hasHydratedRef = React.useRef(false)
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
-  const lastCustomDraftRef = React.useRef<{
-    code: string
-    customParams: RecursionTemplateValue[]
-    inputs: EditorInputsState
-  }>({
-    code: CUSTOM_BOILERPLATE_CODE,
-    customParams: [],
-    inputs: buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY),
+  const lastCustomDraftRef = React.useRef(buildDefaultCustomDrafts())
+  const lastTemplateByLanguageRef = React.useRef<
+    Record<ExecutionLanguage, string>
+  >({
+    node: "fibonacci",
+    python: "fibonacci",
+    c: "fibonacci",
+    cpp: "fibonacci",
+    java: "fibonacci",
   })
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
@@ -176,9 +234,10 @@ export function Visualizer() {
     []
   )
 
-  const template = isCustomMode
-    ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
-    : RECURSION_TEMPLATES[selectedTemplate]
+  const template = React.useMemo(
+    () => getTemplate(selectedTemplate, selectedLanguage, customParams),
+    [customParams, selectedLanguage, selectedTemplate]
+  )
   const resetComparisonState = React.useCallback(() => {
     setComparisonState({
       isLoading: false,
@@ -203,6 +262,7 @@ export function Visualizer() {
     setExecutionSpeed,
     getTreeRoot,
   } = useRecursionExecution({
+    language: selectedLanguage,
     code,
     argumentTypes: template.parameters.map((parameter) => parameter.type),
     enableStepByStepAnimation,
@@ -236,6 +296,7 @@ export function Visualizer() {
 
   const buildDraft = React.useCallback(
     (inputs: EditorInputsState): VisualizationSessionDraftInput => ({
+      language: selectedLanguage,
       selectedTemplate,
       code,
       customParams,
@@ -253,6 +314,7 @@ export function Visualizer() {
       enableMemoization,
       enableStepByStepAnimation,
       executionSpeed,
+      selectedLanguage,
       selectedTemplate,
     ]
   )
@@ -266,21 +328,36 @@ export function Visualizer() {
         source?: PendingWorkspaceExecution["source"]
       }
     ) => {
+      const nextLanguage = session.language
       const nextSelectedTemplate = session.selectedTemplate
       const nextCustomParams = session.customParams ?? []
       const nextInputs = {
         parameters:
           session.parameters.length > 0
             ? session.parameters
-            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
-                .parameters,
+            : buildTemplateEditorInputs(
+                nextLanguage,
+                nextSelectedTemplate,
+                nextCustomParams
+              ).parameters,
         globals:
           session.globals.length > 0
             ? session.globals
-            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
-                .globals,
+            : buildTemplateEditorInputs(
+                nextLanguage,
+                nextSelectedTemplate,
+                nextCustomParams
+              ).globals,
       }
 
+      lastTemplateByLanguageRef.current[nextLanguage] = nextSelectedTemplate
+      lastCustomDraftRef.current[nextLanguage] = {
+        code: session.code,
+        customParams: nextCustomParams,
+        inputs: nextInputs,
+      }
+
+      setSelectedLanguage(nextLanguage)
       setSelectedTemplate(nextSelectedTemplate)
       setCode(session.code)
       setCustomParams(nextCustomParams)
@@ -343,6 +420,7 @@ export function Visualizer() {
 
       const searchParams = new URLSearchParams(window.location.search)
       const sharedState = searchParams.get(Config.keys.shareParam)
+      lastCustomDraftRef.current = loadCustomDrafts()
       if (sharedState) {
         applySession(decodeVisualizationSession(sharedState), {
           rerun: true,
@@ -364,17 +442,20 @@ export function Visualizer() {
   React.useEffect(() => {
     if (!isCustomMode) return
 
-    lastCustomDraftRef.current = {
+    lastCustomDraftRef.current[selectedLanguage] = {
       code,
       customParams,
       inputs: editorInputs,
     }
+    lastTemplateByLanguageRef.current[selectedLanguage] = CUSTOM_TEMPLATE_KEY
 
     try {
-      localStorage.setItem(LS_CUSTOM_CODE, code)
-      localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
+      localStorage.setItem(
+        Config.keys.customDrafts,
+        JSON.stringify(lastCustomDraftRef.current)
+      )
     } catch {}
-  }, [code, customParams, editorInputs, isCustomMode])
+  }, [code, customParams, editorInputs, isCustomMode, selectedLanguage])
 
   React.useEffect(() => {
     if (!hasHydratedRef.current) return
@@ -443,26 +524,26 @@ export function Visualizer() {
   )
 
   const handleTemplateSelect = (templateName: string) => {
+    lastTemplateByLanguageRef.current[selectedLanguage] = templateName
     const nextInputs =
       templateName === CUSTOM_TEMPLATE_KEY
         ? (() => {
-            const remembered = lastCustomDraftRef.current
-            if (remembered.code !== CUSTOM_BOILERPLATE_CODE) {
+            const remembered = lastCustomDraftRef.current[selectedLanguage]
+            if (remembered.code !== CUSTOM_BOILERPLATE_BY_LANGUAGE[selectedLanguage]) {
               setCustomParams(remembered.customParams)
               setCode(remembered.code)
               return remembered.inputs
             }
 
-            const savedCode = loadCustomCode()
-            const savedParams = loadCustomParams()
-            setCustomParams(savedParams)
-            setCode(savedCode)
-            return buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY, savedParams)
+            const fallback = buildCustomDraft(selectedLanguage)
+            setCustomParams(fallback.customParams)
+            setCode(fallback.code)
+            return fallback.inputs
           })()
-        : buildTemplateEditorInputs(templateName)
+        : buildTemplateEditorInputs(selectedLanguage, templateName)
 
     if (templateName !== CUSTOM_TEMPLATE_KEY) {
-      setCode(RECURSION_TEMPLATES[templateName].code)
+      setCode(getTemplate(templateName, selectedLanguage).code)
     }
 
     setSelectedTemplate(templateName)
@@ -470,6 +551,37 @@ export function Visualizer() {
     setEditorSeedVersion((value) => value + 1)
     setActiveSavedSessionId(null)
     resetComparisonState()
+  }
+
+  const handleLanguageSelect = (language: ExecutionLanguage) => {
+    const targetTemplate =
+      selectedTemplate !== CUSTOM_TEMPLATE_KEY
+        ? selectedTemplate
+        : (lastTemplateByLanguageRef.current[language] ?? CUSTOM_TEMPLATE_KEY)
+
+    setSelectedLanguage(language)
+    setSelectedNode(null)
+    setActiveSavedSessionId(null)
+    resetComparisonState()
+    clearExecution()
+
+    lastTemplateByLanguageRef.current[language] = targetTemplate
+
+    if (targetTemplate === CUSTOM_TEMPLATE_KEY) {
+      const draft = lastCustomDraftRef.current[language]
+      setSelectedTemplate(CUSTOM_TEMPLATE_KEY)
+      setCustomParams(draft.customParams)
+      setCode(draft.code)
+      setEditorInputs(draft.inputs)
+    } else {
+      const nextTemplateMeta = getTemplate(targetTemplate, language)
+      setSelectedTemplate(targetTemplate)
+      setCustomParams([])
+      setCode(nextTemplateMeta.code)
+      setEditorInputs(buildTemplateEditorInputs(language, targetTemplate))
+    }
+
+    setEditorSeedVersion((value) => value + 1)
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
@@ -480,16 +592,21 @@ export function Visualizer() {
     args: string[],
     globalVariables: Array<{ name: string; value: string }>
   ) => {
+    const nextGlobals =
+      template.supportsGlobals && globalVariables.length > 0
+        ? globalVariables
+        : buildGlobalRows(template.globalVariables)
+
     setEditorInputs((current) => ({
       parameters: current.parameters.map((parameter, index) => ({
         name: parameter.name,
         value: args[index] ?? parameter.value,
       })),
-      globals: globalVariables.length > 0 ? globalVariables : current.globals,
+      globals: template.supportsGlobals ? nextGlobals : current.globals,
     }))
     setSelectedNode(null)
     resetComparisonState()
-    executeWithArgs(args, globalVariables)
+    executeWithArgs(args, template.supportsGlobals ? globalVariables : [])
   }
 
   const handleClear = () => {
@@ -605,7 +722,7 @@ export function Visualizer() {
         comparison: null,
       })
 
-      const functionName = extractFunctionName(code)
+      const functionName = extractFunctionName(code, selectedLanguage)
       const args = parseArguments(
         editorInputs.parameters.map((parameter) => parameter.value),
         template.parameters.map((parameter) => parameter.type)
@@ -617,26 +734,29 @@ export function Visualizer() {
             name: row.name,
             value: row.value,
           })),
-        functionName
+        functionName,
+        selectedLanguage
       )
 
       const [plainResult, memoizedResult] = await Promise.all([
-        executeRecursiveFunction(
+        executeRecursiveFunctionRemotely({
+          language: selectedLanguage,
           code,
           functionName,
           args,
           globalVariables,
-          false,
-          DEFAULT_MAX_STEPS
-        ),
-        executeRecursiveFunction(
+          enableMemoization: false,
+          maxSteps: DEFAULT_MAX_STEPS,
+        }),
+        executeRecursiveFunctionRemotely({
+          language: selectedLanguage,
           code,
           functionName,
           args,
           globalVariables,
-          true,
-          DEFAULT_MAX_STEPS
-        ),
+          enableMemoization: true,
+          maxSteps: DEFAULT_MAX_STEPS,
+        }),
       ])
 
       if (!plainResult.success) {
@@ -669,7 +789,13 @@ export function Visualizer() {
         comparison: null,
       })
     }
-  }, [code, editorInputs.globals, editorInputs.parameters, template.parameters])
+  }, [
+    code,
+    editorInputs.globals,
+    editorInputs.parameters,
+    selectedLanguage,
+    template.parameters,
+  ])
 
   if (isMobileViewport === undefined || isDesktopViewport === undefined) {
     return null
@@ -677,15 +803,20 @@ export function Visualizer() {
 
   const templateSelectorContent = (
     <TemplateSelector
+      selectedLanguage={selectedLanguage}
+      onLanguageSelect={handleLanguageSelect}
       selectedTemplate={selectedTemplate}
       onTemplateSelect={handleTemplateSelect}
     />
   )
 
   const codeEditorProps = {
+    language: selectedLanguage,
+    editorLanguage: template.editorLanguage,
     code,
     onCodeChange: setCode,
     globalVariables: template.globalVariables,
+    supportsGlobals: template.supportsGlobals,
     parameters: template.parameters,
     initialParameterValues: editorInputs.parameters,
     initialGlobalValues: editorInputs.globals,
@@ -699,18 +830,19 @@ export function Visualizer() {
     diagnostic,
     isCustomMode,
     onCustomParametersChange: handleCustomParametersChange,
+    canFormat: selectedLanguage === "node",
   }
 
   const editorPanelsContent = (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {templateSelectorContent}
-      <CodeEditor key={selectedTemplate} {...codeEditorProps} />
+      <CodeEditor key={`${selectedLanguage}-${selectedTemplate}`} {...codeEditorProps} />
     </div>
   )
 
   const tabletEditorContent = (
     <CodeEditor
-      key={`tablet-${selectedTemplate}`}
+      key={`tablet-${selectedLanguage}-${selectedTemplate}`}
       {...codeEditorProps}
       constrainedLayout
     />

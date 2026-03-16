@@ -22,13 +22,14 @@ const siteConfig = {
   website: "https://recviz.kiron.dev",
   ogImage: "/root.png",
   keys: {
-    storageKey: `${title.toLowerCase().replace(" ", "-")}-state-v1`,
+    storageKey: `${title.toLowerCase().replace(" ", "-")}-state`,
     installPrompt: `${title.toLowerCase().replace(" ", "-")}-install-prompt`,
-    onboarding: `${title.toLowerCase().replace(" ", "-")}-onboarding-v1`,
+    onboarding: `${title.toLowerCase().replace(" ", "-")}-onboarding`,
     shareParam: "rec",
     hideDuration: 3 * 24 * 60 * 60 * 1000, // 3 days
     customCode: `${title.toLowerCase().replace(" ", "-")}-custom-code`,
     customParams: `${title.toLowerCase().replace(" ", "-")}-custom-params`,
+    customDrafts: `${title.toLowerCase().replace(" ", "-")}-custom-drafts-v1`,
   },
 }
 

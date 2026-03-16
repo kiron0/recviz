@@ -163,6 +163,7 @@ function WorkspaceHarness() {
 
   const buildDraft = React.useCallback(
     (inputs: EditorSnapshot): VisualizationSessionDraftInput => ({
+      language: "node",
       selectedTemplate,
       code,
       customParams: [],
@@ -562,6 +563,7 @@ describe("workspace flows", () => {
 
     const importedSession = buildVisualizationSession(
       {
+        language: "node",
         selectedTemplate: "custom",
         code: "function importedSolve(n) { return n }",
         customParams: [{ name: "n", type: "number", defaultValue: 4 }],

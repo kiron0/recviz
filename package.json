@@ -7,6 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "runners:build": "docker compose build runner-node runner-python runner-c runner-cpp runner-java",
+    "runners:rebuild": "docker compose build --no-cache runner-node runner-python runner-c runner-cpp runner-java",
     "lint": "eslint",
     "test": "vitest run",
     "test:browser": "playwright test",
