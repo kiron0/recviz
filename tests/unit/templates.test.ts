@@ -47,14 +47,20 @@ describe("template metadata", () => {
   })
 
   it("does not leak node global metadata into compiled-language templates", () => {
-    expect(getTemplate("subsetSum", "c").supportsGlobals).toBe(false)
-    expect(getTemplate("subsetSum", "c").globalVariables).toBeUndefined()
-
     expect(getTemplate("subsetSum", "cpp").supportsGlobals).toBe(false)
     expect(getTemplate("subsetSum", "cpp").globalVariables).toBeUndefined()
 
     expect(getTemplate("subsetSum", "java").supportsGlobals).toBe(false)
     expect(getTemplate("subsetSum", "java").globalVariables).toBeUndefined()
+
+    expect(getTemplate("subsetSum", "csharp").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "csharp").globalVariables).toBeUndefined()
+
+    expect(getTemplate("subsetSum", "go").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "go").globalVariables).toBeUndefined()
+
+    expect(getTemplate("subsetSum", "rust").supportsGlobals).toBe(false)
+    expect(getTemplate("subsetSum", "rust").globalVariables).toBeUndefined()
   })
 
   it("defines valid shape for every template", () => {

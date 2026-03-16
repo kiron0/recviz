@@ -223,9 +223,11 @@ export function Visualizer() {
   >({
     node: "fibonacci",
     python: "fibonacci",
-    c: "fibonacci",
     cpp: "fibonacci",
     java: "fibonacci",
+    csharp: "fibonacci",
+    go: "fibonacci",
+    rust: "fibonacci",
   })
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY

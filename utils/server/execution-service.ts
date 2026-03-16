@@ -24,13 +24,15 @@ export interface DockerExecutionRequest {
 const DOCKER_IMAGE_BY_LANGUAGE: Record<ExecutionLanguage, string> = {
   node: "recviz-runner-node",
   python: "recviz-runner-python",
-  c: "recviz-runner-c",
   cpp: "recviz-runner-cpp",
   java: "recviz-runner-java",
+  csharp: "recviz-runner-csharp",
+  go: "recviz-runner-go",
+  rust: "recviz-runner-rust",
 }
 
 const EXECUTION_TIMEOUT_MS = 3000
-const COMPILE_TIMEOUT_MS = 10000
+const COMPILE_TIMEOUT_MS = 30000
 
 type ScalarKind = "number" | "string"
 
@@ -65,12 +67,20 @@ function escapeJavaString(value: string) {
 function inferScalarKind(language: ExecutionLanguage, nativeType: string): ScalarKind {
   const normalized = nativeType.replace(/\s+/g, " ").trim().toLowerCase()
 
-  if (language === "java") {
+  if (language === "java" || language === "csharp") {
     if (normalized === "string") {
       return "string"
     }
 
     return "number"
+  }
+
+  if (language === "go") {
+    return normalized === "string" ? "string" : "number"
+  }
+
+  if (language === "rust") {
+    return normalized === "string" ? "string" : "number"
   }
 
   if (
@@ -305,261 +315,48 @@ except Exception as error:
 `
 }
 
-function replaceCompiledFunctionName(
+function renameCompiledFunction(
   code: string,
-  functionName: string
+  functionName: string,
+  language: ExecutionLanguage
 ) {
-  return code.replace(
-    new RegExp(
-      `(^\\s*[A-Za-z_][\\w\\s:*&<>]*?\\s+)${escapeRegExp(functionName)}(\\s*\\([^)]*\\)\\s*\\{)`,
-      "m"
-    ),
-    `$1__recviz_impl_${functionName}$2`
-  )
-}
-
-function cValueConstructor(kind: ScalarKind, variableName: string) {
-  return kind === "string"
-    ? `recviz_value_string(${variableName})`
-    : `recviz_value_number((double)(${variableName}))`
-}
-
-function cValueLiteral(kind: ScalarKind, value: unknown) {
-  if (kind === "string") {
-    return `"${escapeCString(String(value ?? ""))}"`
+  switch (language) {
+    case "cpp":
+      return code.replace(
+        new RegExp(
+          `(^\\s*[A-Za-z_][\\w\\s:*&<>]*?\\s+)${escapeRegExp(functionName)}(\\s*\\([^)]*\\)\\s*\\{)`,
+          "m"
+        ),
+        `$1__recviz_impl_${functionName}$2`
+      )
+    case "java":
+    case "csharp":
+      return code.replace(
+        new RegExp(
+          `(\\b(?:public|private|protected|internal)?\\s*static\\s+[A-Za-z_][\\w.<>\\[\\]?]*\\s+)${escapeRegExp(functionName)}(\\s*\\([^)]*\\)\\s*\\{)`,
+          "m"
+        ),
+        `$1__recviz_impl_${functionName}$2`
+      )
+    case "go":
+      return code.replace(
+        new RegExp(
+          `(^\\s*func\\s+)${escapeRegExp(functionName)}(\\s*\\([^)]*\\)\\s*(?:[A-Za-z_][\\w\\[\\]*]*|\\([^)]*\\))?\\s*\\{)`,
+          "m"
+        ),
+        `$1__recviz_impl_${functionName}$2`
+      )
+    case "rust":
+      return code.replace(
+        new RegExp(
+          `(^\\s*(?:pub\\s+)?fn\\s+)${escapeRegExp(functionName)}(\\s*\\([^)]*\\)\\s*(?:->\\s*[^\\{]+)?\\s*\\{)`,
+          "m"
+        ),
+        `$1__recviz_impl_${functionName}$2`
+      )
+    default:
+      return code
   }
-
-  return `${Number(value)}`
-}
-
-function cFromMemo(kind: ScalarKind, nativeType: string, sourceName: string) {
-  if (kind === "string") {
-    return `(${nativeType})${sourceName}.string_value`
-  }
-
-  return `(${nativeType})${sourceName}.number_value`
-}
-
-function cToKeyFragment(kind: ScalarKind, valueExpression: string) {
-  return kind === "string"
-    ? `snprintf(fragment, sizeof(fragment), "S:%s", ${valueExpression} ? ${valueExpression} : "");`
-    : `snprintf(fragment, sizeof(fragment), "N:%.15g", (double)(${valueExpression}));`
-}
-
-function buildCProgram(request: Required<DockerExecutionRequest>) {
-  const signature = assertSupportedCompiledSignature(request)
-  const renamedCode = replaceCompiledFunctionName(request.code, request.functionName)
-  const signatureText = `${signature.returnType} ${request.functionName}(${signature.parameters
-    .map((parameter) => `${parameter.nativeType} ${parameter.name}`)
-    .join(", ")})`
-  const implSignatureText = `${signature.returnType} __recviz_impl_${request.functionName}(${signature.parameters
-    .map((parameter) => `${parameter.nativeType} ${parameter.name}`)
-    .join(", ")})`
-  const argValueArray = signature.parameters
-    .map((parameter) => cValueConstructor(parameter.kind, parameter.name))
-    .join(", ")
-  const argKeyFragments = signature.parameters
-    .map(
-      (parameter) => `
-  ${cToKeyFragment(parameter.kind, parameter.name)}
-  strncat(key, fragment, sizeof(key) - strlen(key) - 1);
-  strncat(key, "|", sizeof(key) - strlen(key) - 1);`
-    )
-    .join("\n")
-  const callArgs = signature.parameters.map((parameter) => parameter.name).join(", ")
-  const resultDeclaration =
-    signature.returnKind === "string"
-      ? `${signature.returnType} result = NULL;`
-      : `${signature.returnType} result = 0;`
-  const memoAssignment =
-    signature.returnKind === "string"
-      ? `result = ${cFromMemo(signature.returnKind, signature.returnType, "cached_value")};`
-      : `result = ${cFromMemo(signature.returnKind, signature.returnType, "cached_value")};`
-  const mainArgs = signature.parameters
-    .map(
-      (parameter, index) =>
-        `  ${parameter.nativeType} arg_${index} = ${cValueLiteral(parameter.kind, request.args[index])};`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters
-    .map((_, index) => `arg_${index}`)
-    .join(", ")
-
-  return `#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-typedef enum { RECVIZ_NUMBER, RECVIZ_STRING } recviz_kind;
-
-typedef struct {
-  recviz_kind kind;
-  double number_value;
-  const char* string_value;
-} recviz_value;
-
-typedef struct {
-  int used;
-  char key[1024];
-  recviz_value value;
-} recviz_memo_entry;
-
-static const int RECVIZ_ENABLE_MEMO = ${request.enableMemoization ? 1 : 0};
-static const int RECVIZ_MAX_STEPS = ${request.maxSteps};
-static int recviz_step_count = 0;
-static int recviz_trace_needs_comma = 0;
-static recviz_memo_entry recviz_memo[1024];
-
-static recviz_value recviz_value_number(double value) {
-  recviz_value boxed;
-  boxed.kind = RECVIZ_NUMBER;
-  boxed.number_value = value;
-  boxed.string_value = NULL;
-  return boxed;
-}
-
-static recviz_value recviz_value_string(const char* value) {
-  recviz_value boxed;
-  boxed.kind = RECVIZ_STRING;
-  boxed.number_value = 0;
-  boxed.string_value = value;
-  return boxed;
-}
-
-static void recviz_json_string(const char* value) {
-  putchar('"');
-  if (value != NULL) {
-    for (const char* cursor = value; *cursor; cursor++) {
-      if (*cursor == '\\\\' || *cursor == '"') {
-        putchar('\\\\');
-        putchar(*cursor);
-      } else if (*cursor == '\\n') {
-        fputs("\\\\n", stdout);
-      } else if (*cursor == '\\r') {
-        fputs("\\\\r", stdout);
-      } else if (*cursor == '\\t') {
-        fputs("\\\\t", stdout);
-      } else {
-        putchar(*cursor);
-      }
-    }
-  }
-  putchar('"');
-}
-
-static void recviz_print_value(recviz_value value) {
-  if (value.kind == RECVIZ_STRING) {
-    recviz_json_string(value.string_value);
-    return;
-  }
-
-  fprintf(stdout, "%.15g", value.number_value);
-}
-
-static int recviz_lookup_memo(const char* key, recviz_value* out) {
-  for (int index = 0; index < 1024; index++) {
-    if (recviz_memo[index].used && strcmp(recviz_memo[index].key, key) == 0) {
-      *out = recviz_memo[index].value;
-      return 1;
-    }
-  }
-
-  return 0;
-}
-
-static void recviz_store_memo(const char* key, recviz_value value) {
-  for (int index = 0; index < 1024; index++) {
-    if (!recviz_memo[index].used) {
-      recviz_memo[index].used = 1;
-      strncpy(recviz_memo[index].key, key, sizeof(recviz_memo[index].key) - 1);
-      recviz_memo[index].value = value;
-      return;
-    }
-  }
-}
-
-static void recviz_emit_call(const char* function_name, int argc, recviz_value* args, int is_memoized) {
-  if (recviz_trace_needs_comma) {
-    putchar(',');
-  } else {
-    recviz_trace_needs_comma = 1;
-  }
-
-  fputs("{\\"type\\":\\"call\\",\\"functionName\\":", stdout);
-  recviz_json_string(function_name);
-  fputs(",\\"arguments\\":[", stdout);
-  for (int index = 0; index < argc; index++) {
-    if (index > 0) {
-      putchar(',');
-    }
-    recviz_print_value(args[index]);
-  }
-  fprintf(stdout, "],\\"isMemoized\\":%s}", is_memoized ? "true" : "false");
-}
-
-static void recviz_emit_return(const char* function_name, recviz_value value) {
-  if (recviz_trace_needs_comma) {
-    putchar(',');
-  } else {
-    recviz_trace_needs_comma = 1;
-  }
-
-  fputs("{\\"type\\":\\"return\\",\\"functionName\\":", stdout);
-  recviz_json_string(function_name);
-  fputs(",\\"returnValue\\":", stdout);
-  recviz_print_value(value);
-  putchar('}');
-}
-
-${signatureText};
-${implSignatureText};
-
-${renamedCode}
-
-${signatureText} {
-  if (recviz_step_count >= RECVIZ_MAX_STEPS) {
-    fprintf(stderr, "Maximum execution steps exceeded");
-    exit(1);
-  }
-
-  recviz_step_count++;
-  recviz_value args_values[] = {${argValueArray}};
-  char key[1024] = "";
-  char fragment[256];
-${argKeyFragments}
-
-  int is_memoized = 0;
-  recviz_value cached_value;
-  ${resultDeclaration}
-
-  if (RECVIZ_ENABLE_MEMO && recviz_lookup_memo(key, &cached_value)) {
-    is_memoized = 1;
-  }
-
-  recviz_emit_call("${request.functionName}", ${signature.parameters.length}, args_values, is_memoized);
-
-  if (is_memoized) {
-    ${memoAssignment}
-  } else {
-    result = __recviz_impl_${request.functionName}(${callArgs});
-    if (RECVIZ_ENABLE_MEMO) {
-      recviz_store_memo(key, ${cValueConstructor(signature.returnKind, "result")});
-    }
-  }
-
-  recviz_emit_return("${request.functionName}", ${cValueConstructor(signature.returnKind, "result")});
-  return result;
-}
-
-int main(void) {
-${mainArgs}
-  fputs("{\\"trace\\":[", stdout);
-  ${signature.returnType} result = ${request.functionName}(${invokeArgs});
-  fputs("],\\"result\\":", stdout);
-  recviz_print_value(${cValueConstructor(signature.returnKind, "result")});
-  putchar('}');
-  return 0;
-}
-`
 }
 
 function cppValueLiteral(kind: ScalarKind, value: unknown) {
@@ -570,7 +367,11 @@ function cppValueLiteral(kind: ScalarKind, value: unknown) {
 
 function buildCppProgram(request: Required<DockerExecutionRequest>) {
   const signature = assertSupportedCompiledSignature(request)
-  const renamedCode = replaceCompiledFunctionName(request.code, request.functionName)
+  const renamedCode = renameCompiledFunction(
+    request.code,
+    request.functionName,
+    request.language
+  )
   const signatureText = `${signature.returnType} ${request.functionName}(${signature.parameters
     .map((parameter) => `${parameter.nativeType} ${parameter.name}`)
     .join(", ")})`
@@ -790,6 +591,20 @@ function javaNumberRead(nativeType: string, source: string) {
   }
 }
 
+function csharpValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
+  if (kind === "string") {
+    return `"${escapeJavaString(String(value ?? ""))}"`
+  }
+
+  const numeric = Number(value)
+  const normalized = nativeType.trim().toLowerCase()
+  if (normalized === "long") return `${Math.trunc(numeric)}L`
+  if (normalized === "float") return `${numeric}f`
+  if (normalized === "double") return `${numeric}d`
+  if (normalized === "decimal") return `${numeric}m`
+  return `${Math.trunc(numeric)}`
+}
+
 function buildJavaProgram(request: Required<DockerExecutionRequest>) {
   const signature = assertSupportedCompiledSignature(request)
   if (!signature.className) {
@@ -982,6 +797,416 @@ ${argDeclarations}
   return `${renamedCode.slice(0, classCloseIndex)}${insertion}\n${renamedCode.slice(classCloseIndex)}`
 }
 
+function buildCSharpProgram(request: Required<DockerExecutionRequest>) {
+  const signature = assertSupportedCompiledSignature(request)
+  if (!signature.className) {
+    throw new Error("C# source must contain a class with one static method")
+  }
+
+  const renamedCode = renameCompiledFunction(
+    request.code,
+    request.functionName,
+    request.language
+  )
+  const classCloseIndex = renamedCode.lastIndexOf("}")
+  if (classCloseIndex < 0) {
+    throw new Error("C# source must contain a class body")
+  }
+
+  const wrapperSignature = `public static ${signature.returnType} ${request.functionName}(${signature.parameters
+    .map((parameter) => `${parameter.nativeType} ${parameter.name}`)
+    .join(", ")})`
+  const resultDefault =
+    signature.returnKind === "string"
+      ? `${signature.returnType} result = string.Empty;`
+      : `${signature.returnType} result = 0;`
+  const argDeclarations = signature.parameters
+    .map(
+      (parameter, index) =>
+        `    ${parameter.nativeType} arg${index} = ${csharpValueLiteral(
+          parameter.kind,
+          parameter.nativeType,
+          request.args[index]
+        )};`
+    )
+    .join("\n")
+  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
+  const traceArgs = signature.parameters.map((parameter) => parameter.name).join(", ")
+  const insertion = `
+  private static readonly bool __recvizEnableMemo = ${request.enableMemoization ? "true" : "false"};
+  private static readonly int __recvizMaxSteps = ${request.maxSteps};
+  private static int __recvizStepCount = 0;
+  private static readonly System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object?>> __recvizTrace = new();
+  private static readonly System.Collections.Generic.Dictionary<string, object?> __recvizMemo = new();
+
+  ${wrapperSignature} {
+    if (__recvizStepCount >= __recvizMaxSteps) {
+      throw new System.Exception("Maximum execution steps exceeded");
+    }
+
+    __recvizStepCount++;
+    string key = System.Text.Json.JsonSerializer.Serialize(new object?[] { ${traceArgs} });
+    bool isMemoized = __recvizEnableMemo && __recvizMemo.ContainsKey(key);
+    __recvizTrace.Add(new System.Collections.Generic.Dictionary<string, object?> {
+      ["type"] = "call",
+      ["functionName"] = "${request.functionName}",
+      ["arguments"] = new object?[] { ${traceArgs} },
+      ["isMemoized"] = isMemoized,
+    });
+
+    ${resultDefault}
+    if (isMemoized) {
+      result = (${signature.returnType}) __recvizMemo[key]!;
+    } else {
+      result = __recviz_impl_${request.functionName}(${traceArgs});
+      if (__recvizEnableMemo) {
+        __recvizMemo[key] = result;
+      }
+    }
+
+    __recvizTrace.Add(new System.Collections.Generic.Dictionary<string, object?> {
+      ["type"] = "return",
+      ["functionName"] = "${request.functionName}",
+      ["returnValue"] = result,
+    });
+    return result;
+  }
+
+  public static void Main() {
+    try {
+${argDeclarations}
+      var result = ${request.functionName}(${invokeArgs});
+      System.Console.Write(
+        System.Text.Json.JsonSerializer.Serialize(
+          new System.Collections.Generic.Dictionary<string, object?> {
+            ["trace"] = __recvizTrace,
+            ["result"] = result,
+          }
+        )
+      );
+    } catch (System.Exception error) {
+      System.Console.Error.Write(error.Message);
+      System.Environment.Exit(1);
+    }
+  }
+`
+
+  return `${renamedCode.slice(0, classCloseIndex)}${insertion}\n${renamedCode.slice(classCloseIndex)}`
+}
+
+function goValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
+  if (kind === "string") {
+    return `"${escapeCString(String(value ?? ""))}"`
+  }
+
+  const numeric = Number(value)
+  const normalized = nativeType.trim().toLowerCase()
+  if (normalized.startsWith("float")) {
+    return `${numeric}`
+  }
+
+  return `${Math.trunc(numeric)}`
+}
+
+function buildGoProgram(request: Required<DockerExecutionRequest>) {
+  const signature = assertSupportedCompiledSignature(request)
+  if (!signature.returnType) {
+    throw new Error("Go source must declare a return type")
+  }
+
+  const renamedCode = renameCompiledFunction(
+    request.code,
+    request.functionName,
+    request.language
+  )
+  const wrapperSignature = `func ${request.functionName}(${signature.parameters
+    .map((parameter) => `${parameter.name} ${parameter.nativeType}`)
+    .join(", ")}) ${signature.returnType}`
+  const resultDefault = `var result ${signature.returnType}`
+  const argDeclarations = signature.parameters
+    .map(
+      (parameter, index) =>
+        `\tvar arg${index} ${parameter.nativeType} = ${goValueLiteral(
+          parameter.kind,
+          parameter.nativeType,
+          request.args[index]
+        )}`
+    )
+    .join("\n")
+  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
+  const traceArgs = signature.parameters.map((parameter) => parameter.name).join(", ")
+
+  return `package main
+
+import (
+\t"encoding/json"
+\t"fmt"
+\t"os"
+\t"strconv"
+\t"strings"
+)
+
+var _ = strconv.Itoa
+var _ = strings.Join
+
+type recvizTraceEvent struct {
+\tType string \`json:"type"\`
+\tFunctionName string \`json:"functionName"\`
+\tArguments []any \`json:"arguments,omitempty"\`
+\tReturnValue any \`json:"returnValue,omitempty"\`
+\tIsMemoized bool \`json:"isMemoized,omitempty"\`
+}
+
+var recvizTrace = make([]recvizTraceEvent, 0)
+var recvizStepCount = 0
+var recvizMemo = map[string]${signature.returnType}{}
+
+func recvizBuildKey(args []any) string {
+\tkeyBytes, _ := json.Marshal(args)
+\treturn string(keyBytes)
+}
+
+${renamedCode}
+
+${wrapperSignature} {
+\tif recvizStepCount >= ${request.maxSteps} {
+\t\tpanic("Maximum execution steps exceeded")
+\t}
+
+\trecvizStepCount++
+\tkey := recvizBuildKey([]any{${traceArgs}})
+\tcachedResult, found := recvizMemo[key]
+\tisMemoized := ${request.enableMemoization ? "true" : "false"} && found
+\trecvizTrace = append(recvizTrace, recvizTraceEvent{
+\t\tType: "call",
+\t\tFunctionName: "${request.functionName}",
+\t\tArguments: []any{${traceArgs}},
+\t\tIsMemoized: isMemoized,
+\t})
+
+\t${resultDefault}
+\tif isMemoized {
+\t\tresult = cachedResult
+\t} else {
+\t\tresult = __recviz_impl_${request.functionName}(${traceArgs})
+\t\tif ${request.enableMemoization ? "true" : "false"} {
+\t\t\trecvizMemo[key] = result
+\t\t}
+\t}
+
+\trecvizTrace = append(recvizTrace, recvizTraceEvent{
+\t\tType: "return",
+\t\tFunctionName: "${request.functionName}",
+\t\tReturnValue: result,
+\t})
+\treturn result
+}
+
+func main() {
+\tdefer func() {
+\t\tif recovered := recover(); recovered != nil {
+\t\t\tfmt.Fprint(os.Stderr, recovered)
+\t\t\tos.Exit(1)
+\t\t}
+\t}()
+
+${argDeclarations}
+\tresult := ${request.functionName}(${invokeArgs})
+\tencoder := json.NewEncoder(os.Stdout)
+\tencoder.SetEscapeHTML(false)
+\t_ = encoder.Encode(map[string]any{
+\t\t"trace": recvizTrace,
+\t\t"result": result,
+\t})
+}
+`
+}
+
+function rustValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
+  if (kind === "string") {
+    return `String::from("${escapeCString(String(value ?? ""))}")`
+  }
+
+  const numeric = Number(value)
+  const normalized = nativeType.trim().toLowerCase()
+  if (normalized === "f32" || normalized === "f64") {
+    return `${numeric}`
+  }
+
+  return `${Math.trunc(numeric)}`
+}
+
+function rustJsonExpr(kind: ScalarKind, valueExpression: string) {
+  return kind === "string"
+    ? `recviz_json_string(&${valueExpression})`
+    : `${valueExpression}.to_string()`
+}
+
+function rustKeyExpr(parameterNames: string[]) {
+  if (parameterNames.length === 0) {
+    return "String::new()"
+  }
+
+  return `format!("{:?}", (${parameterNames.map((name) => `${name}.clone()`).join(", ")}))`
+}
+
+function buildRustProgram(request: Required<DockerExecutionRequest>) {
+  const signature = assertSupportedCompiledSignature(request)
+  if (!signature.returnType) {
+    throw new Error("Rust source must declare a return type")
+  }
+
+  const normalizedReturnType = signature.returnType.replace(/\s+/g, "")
+  if (normalizedReturnType.includes("&")) {
+    throw new Error("Rust references are not supported. Use owned String or numeric scalar types.")
+  }
+
+  const renamedCode = renameCompiledFunction(
+    request.code,
+    request.functionName,
+    request.language
+  )
+  const wrapperSignature = `fn ${request.functionName}(${signature.parameters
+    .map((parameter) => `${parameter.name}: ${parameter.nativeType}`)
+    .join(", ")}) -> ${signature.returnType}`
+  const argDeclarations = signature.parameters
+    .map(
+      (parameter, index) =>
+        `        let arg${index}: ${parameter.nativeType} = ${rustValueLiteral(
+          parameter.kind,
+          parameter.nativeType,
+          request.args[index]
+        )};`
+    )
+    .join("\n")
+  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
+  const parameterNames = signature.parameters.map((parameter) => parameter.name)
+  const argsJson = signature.parameters.length
+    ? `vec![${signature.parameters
+        .map((parameter) => rustJsonExpr(parameter.kind, parameter.name))
+        .join(", ")}].join(",")`
+    : `String::new()`
+  const returnJson = rustJsonExpr(signature.returnKind, "result")
+
+  return `use std::cell::RefCell;
+use std::collections::HashMap;
+
+${renamedCode}
+
+struct RecvizState {
+    trace: Vec<String>,
+    step_count: usize,
+    memo: HashMap<String, ${signature.returnType}>,
+}
+
+impl RecvizState {
+    fn new() -> Self {
+        Self {
+            trace: Vec::new(),
+            step_count: 0,
+            memo: HashMap::new(),
+        }
+    }
+}
+
+std::thread_local! {
+    static RECVIZ_STATE: RefCell<RecvizState> = RefCell::new(RecvizState::new());
+}
+
+fn recviz_json_string(value: &str) -> String {
+    let mut escaped = String::from("\\"");
+    for ch in value.chars() {
+        match ch {
+            '\\\\' => escaped.push_str("\\\\\\\\"),
+            '"' => escaped.push_str("\\\\\\""),
+            '\\n' => escaped.push_str("\\\\n"),
+            '\\r' => escaped.push_str("\\\\r"),
+            '\\t' => escaped.push_str("\\\\t"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped.push('"');
+    escaped
+}
+
+${wrapperSignature} {
+    let key = ${rustKeyExpr(parameterNames)};
+    let (is_memoized, cached_result) = RECVIZ_STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.step_count >= ${request.maxSteps} {
+            panic!("Maximum execution steps exceeded");
+        }
+
+        state.step_count += 1;
+        let is_memoized = ${request.enableMemoization ? "true" : "false"} && state.memo.contains_key(&key);
+        let args_json = ${argsJson};
+        state.trace.push(format!(
+            "{{\\"type\\":\\"call\\",\\"functionName\\":\\"${request.functionName}\\",\\"arguments\\":[{}],\\"isMemoized\\":{}}}",
+            args_json,
+            if is_memoized { "true" } else { "false" }
+        ));
+        let cached = if is_memoized {
+            state.memo.get(&key).cloned()
+        } else {
+            None
+        };
+
+        (is_memoized, cached)
+    });
+
+    let mut result: ${signature.returnType} = Default::default();
+    if is_memoized {
+        result = cached_result.expect("memoized value should exist");
+    } else {
+        result = __recviz_impl_${request.functionName}(${parameterNames.join(", ")});
+        if ${request.enableMemoization ? "true" : "false"} {
+            RECVIZ_STATE.with(|state| {
+                state.borrow_mut().memo.insert(key.clone(), result.clone());
+            });
+        }
+    }
+
+    RECVIZ_STATE.with(|state| {
+        state.borrow_mut().trace.push(format!(
+            "{{\\"type\\":\\"return\\",\\"functionName\\":\\"${request.functionName}\\",\\"returnValue\\":{}}}",
+            ${returnJson}
+        ));
+    });
+    result
+}
+
+fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
+
+    let result = std::panic::catch_unwind(|| {
+${argDeclarations}
+        ${request.functionName}(${invokeArgs})
+    });
+
+    match result {
+        Ok(result) => {
+            let trace = RECVIZ_STATE.with(|state| state.borrow().trace.join(","));
+            print!(
+                "{{\\"trace\\":[{}],\\"result\\":{}}}",
+                trace,
+                ${rustJsonExpr(signature.returnKind, "result")}
+            );
+        }
+        Err(error) => {
+            if let Some(message) = error.downcast_ref::<&str>() {
+                eprint!("{}", message);
+            } else if let Some(message) = error.downcast_ref::<String>() {
+                eprint!("{}", message);
+            } else {
+                eprint!("Execution failed");
+            }
+            std::process::exit(1);
+        }
+    }
+}
+`
+}
+
 function getRunnerFiles(request: Required<DockerExecutionRequest>) {
   switch (request.language) {
     case "node":
@@ -996,13 +1221,6 @@ function getRunnerFiles(request: Required<DockerExecutionRequest>) {
         source: toPythonRunnerSource(request),
         command: "cat >/tmp/runner.py && timeout -s KILL 3s python /tmp/runner.py",
       }
-    case "c":
-      return {
-        filename: "runner.c",
-        source: buildCProgram(request),
-        command:
-          "cat >/tmp/runner.c && gcc -std=c11 -O0 -Wall /tmp/runner.c -o /tmp/runner && timeout -s KILL 3s /tmp/runner",
-      }
     case "cpp":
       return {
         filename: "runner.cpp",
@@ -1011,13 +1229,39 @@ function getRunnerFiles(request: Required<DockerExecutionRequest>) {
           "cat >/tmp/runner.cpp && g++ -std=c++17 -O0 -Wall /tmp/runner.cpp -o /tmp/runner && timeout -s KILL 3s /tmp/runner",
       }
     case "java": {
-      const { className = "RecursionProgram" } = assertSupportedCompiledSignature(request)
+      const { className = "RecursionProgram" } = assertSupportedCompiledSignature(
+        request
+      )
       return {
         filename: `${className}.java`,
         source: buildJavaProgram(request),
         command: `cat >/tmp/${className}.java && javac -encoding UTF-8 -d /tmp /tmp/${className}.java && timeout -s KILL 3s java -cp /tmp ${className}`,
       }
     }
+    case "csharp": {
+      const { className = "RecursionProgram" } = assertSupportedCompiledSignature(
+        request
+      )
+      return {
+        filename: `${className}.cs`,
+        source: buildCSharpProgram(request),
+        command: `mkdir -p /tmp/csharp && cat >/tmp/csharp/${className}.cs && printf '%s' '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>' >/tmp/csharp/runner.csproj && dotnet build /tmp/csharp/runner.csproj -nologo -clp:ErrorsOnly -o /tmp/csharp/out >/tmp/csharp/build.log 2>&1 || { cat /tmp/csharp/build.log >&2; exit 1; } && timeout -s KILL 3s dotnet /tmp/csharp/out/runner.dll`,
+      }
+    }
+    case "go":
+      return {
+        filename: "runner.go",
+        source: buildGoProgram(request),
+        command:
+          "mkdir -p /tmp/go-build /tmp/go-tmp /tmp/.cache && cat >/tmp/runner.go && go build -o /tmp/runner /tmp/runner.go && timeout -s KILL 3s /tmp/runner",
+      }
+    case "rust":
+      return {
+        filename: "runner.rs",
+        source: buildRustProgram(request),
+        command:
+          "cat >/tmp/runner.rs && rustc --edition=2021 -O /tmp/runner.rs -o /tmp/runner && timeout -s KILL 3s /tmp/runner",
+      }
   }
 }
 
@@ -1042,17 +1286,31 @@ async function runDockerCommand(
           "--network",
           "none",
           "--memory",
-          "256m",
+          "512m",
           "--cpus",
           "1",
           "--pids-limit",
           "128",
           "--read-only",
           "--tmpfs",
-          "/tmp:exec,mode=1777,size=64m",
+          "/tmp:exec,mode=1777,size=256m",
+          "--env",
+          "HOME=/tmp",
+          "--env",
+          "TMPDIR=/tmp",
+          "--env",
+          "XDG_CACHE_HOME=/tmp/.cache",
+          "--env",
+          "GOCACHE=/tmp/go-build",
+          "--env",
+          "GOTMPDIR=/tmp/go-tmp",
+          "--env",
+          "DOTNET_CLI_HOME=/tmp/dotnet",
+          "--env",
+          "NUGET_PACKAGES=/tmp/nuget",
           image,
           "sh",
-          "-lc",
+          "-c",
           command,
         ],
         {

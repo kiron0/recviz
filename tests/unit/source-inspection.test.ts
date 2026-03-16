@@ -22,10 +22,6 @@ describe("language-aware source inspection", () => {
   })
 
   it("extracts compiled signatures and inferred scalar types", () => {
-    const cSignature = extractFunctionSignature(
-      "int factorial(int n) { return n; }",
-      "c"
-    )
     const cppSignature = extractFunctionSignature(
       "std::string echo(std::string value) { return value; }",
       "cpp"
@@ -34,18 +30,39 @@ describe("language-aware source inspection", () => {
       "public final class RecursionProgram { public static int solve(int n) { return n; } }",
       "java"
     )
+    const csharpSignature = extractFunctionSignature(
+      "public static class RecursionProgram { public static string Echo(string value) { return value; } }",
+      "csharp"
+    )
+    const goSignature = extractFunctionSignature(
+      "func solve(n int, value string) int { return n }",
+      "go"
+    )
+    const rustSignature = extractFunctionSignature(
+      "fn solve(n: i32, value: String) -> i32 { n }",
+      "rust"
+    )
 
-    expect(cSignature.parameters[0]?.type).toBe("number")
     expect(cppSignature.parameters[0]?.type).toBe("string")
     expect(javaSignature.className).toBe("RecursionProgram")
-    expect(extractFunctionName("int solve(int n) { return n; }", "c")).toBe(
-      "solve"
-    )
+    expect(csharpSignature.parameters[0]?.type).toBe("string")
+    expect(goSignature.parameters[1]?.type).toBe("string")
+    expect(rustSignature.parameters[0]?.type).toBe("number")
+    expect(
+      extractFunctionName(
+        "public static class Demo { public static int Solve(int n) { return n; } }",
+        "csharp"
+      )
+    ).toBe("Solve")
   })
 
   it("rejects globals for compiled languages", () => {
     expect(() =>
-      parseGlobalVariables([{ name: "memo", value: "[1,2,3]" }], "solve", "c")
+      parseGlobalVariables(
+        [{ name: "memo", value: "[1,2,3]" }],
+        "solve",
+        "csharp"
+      )
     ).toThrow(/only supported for Node\.js and Python/i)
   })
 

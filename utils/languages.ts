@@ -1,9 +1,11 @@
 export const EXECUTION_LANGUAGES = [
   "node",
   "python",
-  "c",
   "cpp",
   "java",
+  "csharp",
+  "go",
+  "rust",
 ] as const
 
 export type ExecutionLanguage = (typeof EXECUTION_LANGUAGES)[number]
@@ -11,16 +13,20 @@ export type ExecutionLanguage = (typeof EXECUTION_LANGUAGES)[number]
 export type MonacoEditorLanguage =
   | "javascript"
   | "python"
-  | "c"
   | "cpp"
   | "java"
+  | "csharp"
+  | "go"
+  | "rust"
 
 export const LANGUAGE_LABELS: Record<ExecutionLanguage, string> = {
   node: "Node.js",
   python: "Python",
-  c: "C",
   cpp: "C++",
   java: "Java",
+  csharp: "C#",
+  go: "Go",
+  rust: "Rust",
 }
 
 export function getMonacoLanguage(
@@ -29,12 +35,16 @@ export function getMonacoLanguage(
   switch (language) {
     case "python":
       return "python"
-    case "c":
-      return "c"
     case "cpp":
       return "cpp"
     case "java":
       return "java"
+    case "csharp":
+      return "csharp"
+    case "go":
+      return "go"
+    case "rust":
+      return "rust"
     case "node":
     default:
       return "javascript"
@@ -54,5 +64,11 @@ export function supportsArrays(language: ExecutionLanguage) {
 }
 
 export function isCompiledLanguage(language: ExecutionLanguage) {
-  return language === "c" || language === "cpp" || language === "java"
+  return (
+    language === "cpp" ||
+    language === "java" ||
+    language === "csharp" ||
+    language === "go" ||
+    language === "rust"
+  )
 }

@@ -1,24 +1,4 @@
 services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    image: recviz-app
-    ports:
-      - "3000:3000"
-    environment:
-      WATCHPACK_POLLING: "true"
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - runner-node
-      - runner-python
-      - runner-c
-      - runner-cpp
-      - runner-java
-
   runner-node:
     build:
       context: .
@@ -33,13 +13,6 @@ services:
     image: recviz-runner-python
     command: ["sh", "-lc", "sleep infinity"]
 
-  runner-c:
-    build:
-      context: .
-      dockerfile: docker/runners/c/Dockerfile
-    image: recviz-runner-c
-    command: ["sh", "-lc", "sleep infinity"]
-
   runner-cpp:
     build:
       context: .
@@ -52,4 +25,25 @@ services:
       context: .
       dockerfile: docker/runners/java/Dockerfile
     image: recviz-runner-java
+    command: ["sh", "-lc", "sleep infinity"]
+
+  runner-csharp:
+    build:
+      context: .
+      dockerfile: docker/runners/csharp/Dockerfile
+    image: recviz-runner-csharp
+    command: ["sh", "-lc", "sleep infinity"]
+
+  runner-go:
+    build:
+      context: .
+      dockerfile: docker/runners/go/Dockerfile
+    image: recviz-runner-go
+    command: ["sh", "-lc", "sleep infinity"]
+
+  runner-rust:
+    build:
+      context: .
+      dockerfile: docker/runners/rust/Dockerfile
+    image: recviz-runner-rust
     command: ["sh", "-lc", "sleep infinity"]

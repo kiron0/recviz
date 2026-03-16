@@ -30,7 +30,9 @@ function inferCompiledValueType(nativeType: string): RecursionTemplateValueType 
   if (
     normalized.includes("char*") ||
     normalized.includes("char *") ||
-    normalized.includes("string")
+    normalized.includes("std::string") ||
+    normalized === "string" ||
+    normalized.includes("&str")
   ) {
     return "string"
   }
@@ -108,10 +110,109 @@ function parseCStyleSignature(code: string): ExtractedFunctionSignature {
   }
 }
 
+function parseGoParameter(rawValue: string): ExtractedFunctionParameter[] {
+  const cleaned = rawValue.replace(/\s*=\s*.+$/, "").trim()
+  const match = cleaned.match(/^([A-Za-z_][A-Za-z0-9_,\s]*)\s+(.+)$/)
+
+  if (!match) {
+    throw new Error(`Unsupported parameter declaration "${rawValue}"`)
+  }
+
+  const names = match[1]!
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+  const nativeType = match[2]!.trim()
+
+  return names.map((name) => {
+    if (!COMPILED_IDENTIFIER.test(name)) {
+      throw new Error(`Unsupported parameter declaration "${rawValue}"`)
+    }
+
+    return {
+      name,
+      type: inferCompiledValueType(nativeType),
+      nativeType,
+    }
+  })
+}
+
+function parseGoSignature(code: string): ExtractedFunctionSignature {
+  const match = code.match(
+    /^\s*func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:([A-Za-z_][\w\[\]*]*)|(\([^)]*\)))?\s*\{/m
+  )
+  if (!match) {
+    throw new Error("Could not extract function name from code")
+  }
+
+  return {
+    functionName: match[1]!,
+    returnType: (match[3] ?? match[4] ?? "").trim() || undefined,
+    parameters:
+      match[2]!.trim() && match[2]!.trim() !== "void"
+        ? splitParameterList(match[2]!).flatMap(parseGoParameter)
+        : [],
+  }
+}
+
+function parseRustParameter(rawValue: string): ExtractedFunctionParameter {
+  const cleaned = rawValue.replace(/\s*=\s*.+$/, "").trim()
+  const match = cleaned.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/)
+
+  if (!match) {
+    throw new Error(`Unsupported parameter declaration "${rawValue}"`)
+  }
+
+  return {
+    name: match[1]!,
+    type: inferCompiledValueType(match[2]!),
+    nativeType: match[2]!.trim(),
+  }
+}
+
+function parseRustSignature(code: string): ExtractedFunctionSignature {
+  const match = code.match(
+    /^\s*(?:pub\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:->\s*([^{]+))?\s*\{/m
+  )
+  if (!match) {
+    throw new Error("Could not extract function name from code")
+  }
+
+  return {
+    functionName: match[1]!,
+    returnType: match[3]?.trim(),
+    parameters:
+      match[2]!.trim() && match[2]!.trim() !== "void"
+        ? splitParameterList(match[2]!).map(parseRustParameter)
+        : [],
+  }
+}
+
 function parseJavaSignature(code: string): ExtractedFunctionSignature {
   const classMatch = code.match(/\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b/)
   const methodMatch = code.match(
     /\b(?:public|private|protected)?\s*static\s+([A-Za-z_][\w.<>\[\]]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*\{/m
+  )
+
+  if (!classMatch || !methodMatch) {
+    throw new Error("Could not extract function name from code")
+  }
+
+  return {
+    className: classMatch[1],
+    returnType: methodMatch[1]!.trim(),
+    functionName: methodMatch[2]!,
+    parameters:
+      methodMatch[3]!.trim() && methodMatch[3]!.trim() !== "void"
+        ? splitParameterList(methodMatch[3]!).map(parseCompiledParameter)
+        : [],
+  }
+}
+
+function parseCSharpSignature(code: string): ExtractedFunctionSignature {
+  const classMatch = code.match(/\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b/)
+  const methodMatch = code.match(
+    /\b(?:public|private|protected|internal)?\s*static\s+([A-Za-z_][\w.<>\[\]?]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*\{/m
   )
 
   if (!classMatch || !methodMatch) {
@@ -136,11 +237,16 @@ export function extractFunctionSignature(
   switch (language) {
     case "python":
       return parsePythonSignature(code)
-    case "c":
     case "cpp":
       return parseCStyleSignature(code)
     case "java":
       return parseJavaSignature(code)
+    case "csharp":
+      return parseCSharpSignature(code)
+    case "go":
+      return parseGoSignature(code)
+    case "rust":
+      return parseRustSignature(code)
     case "node":
     default:
       return parseJavaScriptSignature(code)

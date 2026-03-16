@@ -1,11 +1,15 @@
 import type { ExecutionLanguage } from "@/utils/languages"
 import { getMonacoLanguage, supportsGlobalVariables } from "@/utils/languages"
 
-import { C_CUSTOM_BOILERPLATE, C_TEMPLATE_OVERRIDES } from "./template-definitions/c"
+import {
+  CSHARP_CUSTOM_BOILERPLATE,
+  CSHARP_TEMPLATE_OVERRIDES,
+} from "./template-definitions/csharp"
 import {
   CPP_CUSTOM_BOILERPLATE,
   CPP_TEMPLATE_OVERRIDES,
 } from "./template-definitions/cpp"
+import { GO_CUSTOM_BOILERPLATE, GO_TEMPLATE_OVERRIDES } from "./template-definitions/go"
 import {
   JAVA_CUSTOM_BOILERPLATE,
   JAVA_TEMPLATE_OVERRIDES,
@@ -18,6 +22,10 @@ import {
   PYTHON_CUSTOM_BOILERPLATE,
   PYTHON_TEMPLATE_OVERRIDES,
 } from "./template-definitions/python"
+import {
+  RUST_CUSTOM_BOILERPLATE,
+  RUST_TEMPLATE_OVERRIDES,
+} from "./template-definitions/rust"
 import {
   BUILT_IN_TEMPLATE_KEYS,
   CUSTOM_TEMPLATE_DEFINITION,
@@ -46,17 +54,21 @@ const TEMPLATE_OVERRIDES_BY_LANGUAGE: Record<
   Record<BuiltInTemplateName, TemplateOverride>
 > = {
   python: PYTHON_TEMPLATE_OVERRIDES,
-  c: C_TEMPLATE_OVERRIDES,
   cpp: CPP_TEMPLATE_OVERRIDES,
   java: JAVA_TEMPLATE_OVERRIDES,
+  csharp: CSHARP_TEMPLATE_OVERRIDES,
+  go: GO_TEMPLATE_OVERRIDES,
+  rust: RUST_TEMPLATE_OVERRIDES,
 }
 
 export const CUSTOM_BOILERPLATE_BY_LANGUAGE: Record<ExecutionLanguage, string> = {
   node: NODE_CUSTOM_BOILERPLATE,
   python: PYTHON_CUSTOM_BOILERPLATE,
-  c: C_CUSTOM_BOILERPLATE,
   cpp: CPP_CUSTOM_BOILERPLATE,
   java: JAVA_CUSTOM_BOILERPLATE,
+  csharp: CSHARP_CUSTOM_BOILERPLATE,
+  go: GO_CUSTOM_BOILERPLATE,
+  rust: RUST_CUSTOM_BOILERPLATE,
 }
 
 export const CUSTOM_BOILERPLATE_CODE = CUSTOM_BOILERPLATE_BY_LANGUAGE.node
