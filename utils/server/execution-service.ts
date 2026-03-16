@@ -1,8 +1,12 @@
 import { spawn } from "node:child_process"
+import { createHash } from "node:crypto"
+import { mkdir, stat, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import type { Writable } from "node:stream"
 
 import type { ExecutionLanguage } from "@/utils/languages"
-import { isCompiledLanguage, supportsGlobalVariables } from "@/utils/languages"
+import { supportsGlobalVariables } from "@/utils/languages"
 import { extractFunctionSignature } from "@/utils/source-inspection"
 import {
   createExecutionDiagnostic,
@@ -33,8 +37,33 @@ const DOCKER_IMAGE_BY_LANGUAGE: Record<ExecutionLanguage, string> = {
 
 const EXECUTION_TIMEOUT_MS = 3000
 const COMPILE_TIMEOUT_MS = 30000
+const COMPILED_CACHE_ROOT = path.join(os.tmpdir(), "recviz-compiled")
 
 type ScalarKind = "number" | "string"
+
+interface DockerMount {
+  hostPath: string
+  containerPath: string
+  readOnly?: boolean
+}
+
+type StreamRunnerFiles = {
+  kind: "stream"
+  source: string
+  command: string
+}
+
+type CompiledRunnerFiles = {
+  kind: "compiled"
+  source: string
+  filename: string
+  artifactFile: string
+  compileCommand: string
+  runCommand: string
+  extraFiles?: Record<string, string>
+}
+
+type RunnerFiles = StreamRunnerFiles | CompiledRunnerFiles
 
 interface NormalizedCompiledSignature {
   className?: string
@@ -60,8 +89,42 @@ function escapeCString(value: string) {
     .replace(/\t/g, "\\t")
 }
 
-function escapeJavaString(value: string) {
-  return escapeCString(value)
+function shellQuote(value: string) {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+function normalizeCliArgument(value: unknown) {
+  if (typeof value === "string") {
+    return value
+  }
+
+  if (
+    typeof value === "number" ||
+    typeof value === "bigint" ||
+    typeof value === "boolean"
+  ) {
+    return String(value)
+  }
+
+  return JSON.stringify(value) ?? ""
+}
+
+function getCompiledArtifactKey(language: ExecutionLanguage, source: string) {
+  return createHash("sha256")
+    .update(language)
+    .update("\0")
+    .update(source)
+    .digest("hex")
+    .slice(0, 24)
+}
+
+async function pathExists(targetPath: string) {
+  try {
+    await stat(targetPath)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function inferScalarKind(language: ExecutionLanguage, nativeType: string): ScalarKind {
@@ -359,10 +422,96 @@ function renameCompiledFunction(
   }
 }
 
-function cppValueLiteral(kind: ScalarKind, value: unknown) {
-  return kind === "string"
-    ? `std::string("${escapeCString(String(value ?? ""))}")`
-    : `${Number(value)}`
+function cppParseArgumentExpression(nativeType: string, index: number) {
+  const normalized = nativeType.trim().toLowerCase()
+  const rawValue = `argv[${index + 1}]`
+
+  if (normalized.includes("string")) {
+    return `${nativeType}(${rawValue})`
+  }
+
+  if (normalized === "float" || normalized === "double") {
+    return `static_cast<${nativeType}>(std::stod(${rawValue}))`
+  }
+
+  return `static_cast<${nativeType}>(std::stoll(${rawValue}))`
+}
+
+function javaParseArgumentExpression(nativeType: string, index: number) {
+  const rawValue = `args[${index}]`
+
+  switch (nativeType.trim().toLowerCase()) {
+    case "string":
+      return rawValue
+    case "long":
+      return `Long.parseLong(${rawValue})`
+    case "float":
+      return `Float.parseFloat(${rawValue})`
+    case "double":
+      return `Double.parseDouble(${rawValue})`
+    case "short":
+      return `Short.parseShort(${rawValue})`
+    case "byte":
+      return `Byte.parseByte(${rawValue})`
+    default:
+      return `Integer.parseInt(${rawValue})`
+  }
+}
+
+function csharpParseArgumentExpression(nativeType: string, index: number) {
+  const rawValue = `args[${index}]`
+
+  switch (nativeType.trim().toLowerCase()) {
+    case "string":
+      return rawValue
+    case "long":
+      return `long.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    case "float":
+      return `float.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    case "double":
+      return `double.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    case "decimal":
+      return `decimal.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    case "short":
+      return `short.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    case "byte":
+      return `byte.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+    default:
+      return `int.Parse(${rawValue}, System.Globalization.CultureInfo.InvariantCulture)`
+  }
+}
+
+function goParseArgumentStatements(nativeType: string, index: number) {
+  const normalized = nativeType.trim().toLowerCase()
+  const rawValue = `cliArgs[${index}]`
+  const label = `arg${index}Value`
+
+  if (normalized === "string") {
+    return `\t${label} := ${rawValue}
+\tvar arg${index} ${nativeType} = ${label}`
+  }
+
+  if (normalized === "float32" || normalized === "float64") {
+    return `\t${label}, err := strconv.ParseFloat(${rawValue}, 64)
+\tif err != nil {
+\t\tpanic("Argument ${index + 1} must be a number")
+\t}
+\tvar arg${index} ${nativeType} = ${nativeType}(${label})`
+  }
+
+  return `\t${label}, err := strconv.ParseInt(${rawValue}, 10, 64)
+\tif err != nil {
+\t\tpanic("Argument ${index + 1} must be a number")
+\t}
+\tvar arg${index} ${nativeType} = ${nativeType}(${label})`
+}
+
+function rustParseArgumentExpression(nativeType: string, index: number) {
+  if (nativeType.trim().toLowerCase() === "string") {
+    return `cli_args[${index}].clone()`
+  }
+
+  return `cli_args[${index}].parse::<${nativeType}>().expect("Argument ${index + 1} must be a number")`
 }
 
 function buildCppProgram(request: Required<DockerExecutionRequest>) {
@@ -385,13 +534,6 @@ function buildCppProgram(request: Required<DockerExecutionRequest>) {
         : `recviz_value::from_number(static_cast<double>(${parameter.name}))`
     )
     .join(", ")
-  const mainArgs = signature.parameters
-    .map(
-      (parameter, index) =>
-        `  ${parameter.nativeType} arg_${index} = ${cppValueLiteral(parameter.kind, request.args[index])};`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters.map((_, index) => `arg_${index}`).join(", ")
   const resultTypeDefault =
     signature.returnKind === "string" ? `${signature.returnType} result{};` : `${signature.returnType} result = 0;`
   const memoRead =
@@ -549,29 +691,27 @@ ${signatureText} {
   return result;
 }
 
-int main() {
-${mainArgs}
+int main(int argc, char** argv) {
+  if (argc - 1 != ${signature.parameters.length}) {
+    std::cerr << "Expected ${signature.parameters.length} arguments";
+    return 1;
+  }
+${signature.parameters
+  .map(
+    (parameter, index) =>
+      `  ${parameter.nativeType} arg_${index} = ${cppParseArgumentExpression(parameter.nativeType, index)};`
+  )
+  .join("\n")}
   std::cout << "{\\"trace\\":[";
-  ${signature.returnType} result = ${request.functionName}(${invokeArgs});
+  ${signature.returnType} result = ${request.functionName}(${signature.parameters
+    .map((_, index) => `arg_${index}`)
+    .join(", ")});
   std::cout << "],\\"result\\":";
   ${finalPrint}
   std::cout << "}";
   return 0;
 }
 `
-}
-
-function javaValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
-  if (kind === "string") {
-    return `"${escapeJavaString(String(value ?? ""))}"`
-  }
-
-  const numeric = Number(value)
-  const normalized = nativeType.trim().toLowerCase()
-  if (normalized === "long") return `${Math.trunc(numeric)}L`
-  if (normalized === "float") return `${numeric}f`
-  if (normalized === "double") return `${numeric}d`
-  return `${Math.trunc(numeric)}`
 }
 
 function javaNumberRead(nativeType: string, source: string) {
@@ -589,20 +729,6 @@ function javaNumberRead(nativeType: string, source: string) {
     default:
       return `((Number) ${source}).intValue()`
   }
-}
-
-function csharpValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
-  if (kind === "string") {
-    return `"${escapeJavaString(String(value ?? ""))}"`
-  }
-
-  const numeric = Number(value)
-  const normalized = nativeType.trim().toLowerCase()
-  if (normalized === "long") return `${Math.trunc(numeric)}L`
-  if (normalized === "float") return `${numeric}f`
-  if (normalized === "double") return `${numeric}d`
-  if (normalized === "decimal") return `${numeric}m`
-  return `${Math.trunc(numeric)}`
 }
 
 function buildJavaProgram(request: Required<DockerExecutionRequest>) {
@@ -635,19 +761,6 @@ function buildJavaProgram(request: Required<DockerExecutionRequest>) {
       ? `result = (${signature.returnType}) __recvizMemo.get(key);`
       : `result = ${javaNumberRead(signature.returnType, "__recvizMemo.get(key)")};`
   const memoWrite = `__recvizMemo.put(key, result);`
-  const argDeclarations = signature.parameters
-    .map(
-      (parameter, index) =>
-        `    ${parameter.nativeType} arg${index} = ${javaValueLiteral(
-          parameter.kind,
-          parameter.nativeType,
-          request.args[index]
-        )};`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters
-    .map((_, index) => `arg${index}`)
-    .join(", ")
   const emitArgs = signature.parameters
     .map((parameter) =>
       parameter.kind === "string"
@@ -785,9 +898,19 @@ function buildJavaProgram(request: Required<DockerExecutionRequest>) {
   }
 
   public static void main(String[] args) {
-${argDeclarations}
+    if (args.length != ${signature.parameters.length}) {
+      throw new RuntimeException("Expected ${signature.parameters.length} arguments");
+    }
+${signature.parameters
+  .map(
+    (parameter, index) =>
+      `    ${parameter.nativeType} arg${index} = ${javaParseArgumentExpression(parameter.nativeType, index)};`
+  )
+  .join("\n")}
     System.out.print("{\\"trace\\":[");
-    ${signature.returnType} result = ${request.functionName}(${invokeArgs});
+    ${signature.returnType} result = ${request.functionName}(${signature.parameters
+      .map((_, index) => `arg${index}`)
+      .join(", ")});
     System.out.print("],\\"result\\":");
     ${finalPrint}
     System.out.print("}");
@@ -820,17 +943,6 @@ function buildCSharpProgram(request: Required<DockerExecutionRequest>) {
     signature.returnKind === "string"
       ? `${signature.returnType} result = string.Empty;`
       : `${signature.returnType} result = 0;`
-  const argDeclarations = signature.parameters
-    .map(
-      (parameter, index) =>
-        `    ${parameter.nativeType} arg${index} = ${csharpValueLiteral(
-          parameter.kind,
-          parameter.nativeType,
-          request.args[index]
-        )};`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
   const traceArgs = signature.parameters.map((parameter) => parameter.name).join(", ")
   const insertion = `
   private static readonly bool __recvizEnableMemo = ${request.enableMemoization ? "true" : "false"};
@@ -872,10 +984,20 @@ function buildCSharpProgram(request: Required<DockerExecutionRequest>) {
     return result;
   }
 
-  public static void Main() {
+  public static void Main(string[] args) {
     try {
-${argDeclarations}
-      var result = ${request.functionName}(${invokeArgs});
+      if (args.Length != ${signature.parameters.length}) {
+        throw new System.Exception("Expected ${signature.parameters.length} arguments");
+      }
+${signature.parameters
+  .map(
+    (parameter, index) =>
+      `      ${parameter.nativeType} arg${index} = ${csharpParseArgumentExpression(parameter.nativeType, index)};`
+  )
+  .join("\n")}
+      var result = ${request.functionName}(${signature.parameters
+        .map((_, index) => `arg${index}`)
+        .join(", ")});
       System.Console.Write(
         System.Text.Json.JsonSerializer.Serialize(
           new System.Collections.Generic.Dictionary<string, object?> {
@@ -894,20 +1016,6 @@ ${argDeclarations}
   return `${renamedCode.slice(0, classCloseIndex)}${insertion}\n${renamedCode.slice(classCloseIndex)}`
 }
 
-function goValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
-  if (kind === "string") {
-    return `"${escapeCString(String(value ?? ""))}"`
-  }
-
-  const numeric = Number(value)
-  const normalized = nativeType.trim().toLowerCase()
-  if (normalized.startsWith("float")) {
-    return `${numeric}`
-  }
-
-  return `${Math.trunc(numeric)}`
-}
-
 function buildGoProgram(request: Required<DockerExecutionRequest>) {
   const signature = assertSupportedCompiledSignature(request)
   if (!signature.returnType) {
@@ -923,17 +1031,6 @@ function buildGoProgram(request: Required<DockerExecutionRequest>) {
     .map((parameter) => `${parameter.name} ${parameter.nativeType}`)
     .join(", ")}) ${signature.returnType}`
   const resultDefault = `var result ${signature.returnType}`
-  const argDeclarations = signature.parameters
-    .map(
-      (parameter, index) =>
-        `\tvar arg${index} ${parameter.nativeType} = ${goValueLiteral(
-          parameter.kind,
-          parameter.nativeType,
-          request.args[index]
-        )}`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
   const traceArgs = signature.parameters.map((parameter) => parameter.name).join(", ")
 
   return `package main
@@ -1010,8 +1107,16 @@ func main() {
 \t\t}
 \t}()
 
-${argDeclarations}
-\tresult := ${request.functionName}(${invokeArgs})
+\tcliArgs := os.Args[1:]
+\tif len(cliArgs) != ${signature.parameters.length} {
+\t\tpanic("Expected ${signature.parameters.length} arguments")
+\t}
+${signature.parameters
+  .map((parameter, index) => goParseArgumentStatements(parameter.nativeType, index))
+  .join("\n")}
+\tresult := ${request.functionName}(${signature.parameters
+    .map((_, index) => `arg${index}`)
+    .join(", ")})
 \tencoder := json.NewEncoder(os.Stdout)
 \tencoder.SetEscapeHTML(false)
 \t_ = encoder.Encode(map[string]any{
@@ -1020,20 +1125,6 @@ ${argDeclarations}
 \t})
 }
 `
-}
-
-function rustValueLiteral(kind: ScalarKind, nativeType: string, value: unknown) {
-  if (kind === "string") {
-    return `String::from("${escapeCString(String(value ?? ""))}")`
-  }
-
-  const numeric = Number(value)
-  const normalized = nativeType.trim().toLowerCase()
-  if (normalized === "f32" || normalized === "f64") {
-    return `${numeric}`
-  }
-
-  return `${Math.trunc(numeric)}`
 }
 
 function rustJsonExpr(kind: ScalarKind, valueExpression: string) {
@@ -1069,17 +1160,6 @@ function buildRustProgram(request: Required<DockerExecutionRequest>) {
   const wrapperSignature = `fn ${request.functionName}(${signature.parameters
     .map((parameter) => `${parameter.name}: ${parameter.nativeType}`)
     .join(", ")}) -> ${signature.returnType}`
-  const argDeclarations = signature.parameters
-    .map(
-      (parameter, index) =>
-        `        let arg${index}: ${parameter.nativeType} = ${rustValueLiteral(
-          parameter.kind,
-          parameter.nativeType,
-          request.args[index]
-        )};`
-    )
-    .join("\n")
-  const invokeArgs = signature.parameters.map((_, index) => `arg${index}`).join(", ")
   const parameterNames = signature.parameters.map((parameter) => parameter.name)
   const argsJson = signature.parameters.length
     ? `vec![${signature.parameters
@@ -1179,8 +1259,19 @@ fn main() {
     std::panic::set_hook(Box::new(|_| {}));
 
     let result = std::panic::catch_unwind(|| {
-${argDeclarations}
-        ${request.functionName}(${invokeArgs})
+        let cli_args: Vec<String> = std::env::args().skip(1).collect();
+        if cli_args.len() != ${signature.parameters.length} {
+            panic!("Expected ${signature.parameters.length} arguments");
+        }
+${signature.parameters
+  .map(
+    (parameter, index) =>
+      `        let arg${index}: ${parameter.nativeType} = ${rustParseArgumentExpression(parameter.nativeType, index)};`
+  )
+  .join("\n")}
+        ${request.functionName}(${signature.parameters
+          .map((_, index) => `arg${index}`)
+          .join(", ")})
     });
 
     match result {
@@ -1207,35 +1298,46 @@ ${argDeclarations}
 `
 }
 
-function getRunnerFiles(request: Required<DockerExecutionRequest>) {
+function getRunnerFiles(request: Required<DockerExecutionRequest>): RunnerFiles {
+  const runtimeArgs = request.args
+    .map((value) => shellQuote(normalizeCliArgument(value)))
+    .join(" ")
+  const runSuffix = runtimeArgs ? ` ${runtimeArgs}` : ""
+
   switch (request.language) {
     case "node":
       return {
-        filename: "runner.mjs",
+        kind: "stream",
         source: toNodeRunnerSource(request),
         command: "cat >/tmp/runner.mjs && timeout -s KILL 3s node /tmp/runner.mjs",
       }
     case "python":
       return {
-        filename: "runner.py",
+        kind: "stream",
         source: toPythonRunnerSource(request),
         command: "cat >/tmp/runner.py && timeout -s KILL 3s python /tmp/runner.py",
       }
     case "cpp":
       return {
+        kind: "compiled",
         filename: "runner.cpp",
         source: buildCppProgram(request),
-        command:
-          "cat >/tmp/runner.cpp && g++ -std=c++17 -O0 -Wall /tmp/runner.cpp -o /tmp/runner && timeout -s KILL 3s /tmp/runner",
+        artifactFile: "runner",
+        compileCommand:
+          "g++ -std=c++17 -O0 -Wall /workspace/runner.cpp -o /workspace/runner",
+        runCommand: `timeout -s KILL 3s /workspace/runner${runSuffix}`,
       }
     case "java": {
       const { className = "RecursionProgram" } = assertSupportedCompiledSignature(
         request
       )
       return {
+        kind: "compiled",
         filename: `${className}.java`,
         source: buildJavaProgram(request),
-        command: `cat >/tmp/${className}.java && javac -encoding UTF-8 -d /tmp /tmp/${className}.java && timeout -s KILL 3s java -cp /tmp ${className}`,
+        artifactFile: `${className}.class`,
+        compileCommand: `javac -encoding UTF-8 -d /workspace /workspace/${className}.java`,
+        runCommand: `timeout -s KILL 3s java -cp /workspace ${className}${runSuffix}`,
       }
     }
     case "csharp": {
@@ -1243,80 +1345,99 @@ function getRunnerFiles(request: Required<DockerExecutionRequest>) {
         request
       )
       return {
+        kind: "compiled",
         filename: `${className}.cs`,
         source: buildCSharpProgram(request),
-        command: `mkdir -p /tmp/csharp && cat >/tmp/csharp/${className}.cs && printf '%s' '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>' >/tmp/csharp/runner.csproj && dotnet build /tmp/csharp/runner.csproj -nologo -clp:ErrorsOnly -o /tmp/csharp/out >/tmp/csharp/build.log 2>&1 || { cat /tmp/csharp/build.log >&2; exit 1; } && timeout -s KILL 3s dotnet /tmp/csharp/out/runner.dll`,
+        artifactFile: "out/runner.dll",
+        extraFiles: {
+          "runner.csproj":
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>',
+        },
+        compileCommand:
+          "dotnet build /workspace/runner.csproj -nologo -clp:ErrorsOnly -o /workspace/out >/workspace/build.log 2>&1 || { cat /workspace/build.log >&2; exit 1; }",
+        runCommand: `timeout -s KILL 3s dotnet /workspace/out/runner.dll${runSuffix}`,
       }
     }
     case "go":
       return {
+        kind: "compiled",
         filename: "runner.go",
         source: buildGoProgram(request),
-        command:
-          "mkdir -p /tmp/go-build /tmp/go-tmp /tmp/.cache && cat >/tmp/runner.go && go build -o /tmp/runner /tmp/runner.go && timeout -s KILL 3s /tmp/runner",
+        artifactFile: "runner",
+        compileCommand:
+          "mkdir -p /tmp/go-build /tmp/go-tmp /tmp/.cache && go build -o /workspace/runner /workspace/runner.go",
+        runCommand: `timeout -s KILL 3s /workspace/runner${runSuffix}`,
       }
     case "rust":
       return {
+        kind: "compiled",
         filename: "runner.rs",
         source: buildRustProgram(request),
-        command:
-          "cat >/tmp/runner.rs && rustc --edition=2021 -O /tmp/runner.rs -o /tmp/runner && timeout -s KILL 3s /tmp/runner",
+        artifactFile: "runner",
+        compileCommand:
+          "rustc --edition=2021 -O /workspace/runner.rs -o /workspace/runner",
+        runCommand: `timeout -s KILL 3s /workspace/runner${runSuffix}`,
       }
   }
 }
 
 async function runDockerCommand(
   image: string,
-  source: string,
   command: string,
-  timeoutMs: number
+  timeoutMs: number,
+  options?: {
+    source?: string
+    mounts?: DockerMount[]
+  }
 ) {
   const containerName = `recviz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const dockerArgs = [
+    "run",
+    "--rm",
+    "-i",
+    "--name",
+    containerName,
+    "--network",
+    "none",
+    "--memory",
+    "512m",
+    "--cpus",
+    "1",
+    "--pids-limit",
+    "128",
+    "--read-only",
+    "--tmpfs",
+    "/tmp:exec,mode=1777,size=256m",
+    "--env",
+    "HOME=/tmp",
+    "--env",
+    "TMPDIR=/tmp",
+    "--env",
+    "XDG_CACHE_HOME=/tmp/.cache",
+    "--env",
+    "GOCACHE=/tmp/go-build",
+    "--env",
+    "GOTMPDIR=/tmp/go-tmp",
+    "--env",
+    "DOTNET_CLI_HOME=/tmp/dotnet",
+    "--env",
+    "NUGET_PACKAGES=/tmp/nuget",
+  ]
+
+  for (const mount of options?.mounts ?? []) {
+    dockerArgs.push(
+      "--mount",
+      `type=bind,src=${mount.hostPath},dst=${mount.containerPath}${mount.readOnly ? ",readonly" : ""}`
+    )
+  }
+
+  dockerArgs.push(image, "sh", "-c", command)
 
   return await new Promise<{ stdout: string; stderr: string; exitCode: number }>(
     (resolve, reject) => {
-      const child = spawn(
-        "docker",
-        [
-          "run",
-          "--rm",
-          "-i",
-          "--name",
-          containerName,
-          "--network",
-          "none",
-          "--memory",
-          "512m",
-          "--cpus",
-          "1",
-          "--pids-limit",
-          "128",
-          "--read-only",
-          "--tmpfs",
-          "/tmp:exec,mode=1777,size=256m",
-          "--env",
-          "HOME=/tmp",
-          "--env",
-          "TMPDIR=/tmp",
-          "--env",
-          "XDG_CACHE_HOME=/tmp/.cache",
-          "--env",
-          "GOCACHE=/tmp/go-build",
-          "--env",
-          "GOTMPDIR=/tmp/go-tmp",
-          "--env",
-          "DOTNET_CLI_HOME=/tmp/dotnet",
-          "--env",
-          "NUGET_PACKAGES=/tmp/nuget",
-          image,
-          "sh",
-          "-c",
-          command,
-        ],
-        {
-          stdio: ["pipe", "pipe", "pipe"],
-        }
-      )
+      const child = spawn("docker", dockerArgs, {
+        stdio: ["pipe", "pipe", "pipe"],
+      })
 
       let stdout = ""
       let stderr = ""
@@ -1362,8 +1483,10 @@ async function runDockerCommand(
       })
 
       const stdin = child.stdin as Writable | null
-      if (stdin) {
-        stdin.write(source)
+      if (stdin && options?.source) {
+        stdin.write(options.source)
+        stdin.end()
+      } else if (stdin) {
         stdin.end()
       }
     }
@@ -1404,14 +1527,58 @@ export async function executeRecursiveFunctionInDocker(
 
     const runner = getRunnerFiles(request)
 
-    const result = await runDockerCommand(
-      DOCKER_IMAGE_BY_LANGUAGE[request.language],
-      runner.source,
-      runner.command,
-      isCompiledLanguage(request.language)
-        ? COMPILE_TIMEOUT_MS
-        : EXECUTION_TIMEOUT_MS + 2000
-    )
+    const result =
+      runner.kind === "compiled"
+        ? await (async () => {
+            const artifactKey = getCompiledArtifactKey(
+              request.language,
+              `${runner.source}\n${JSON.stringify(runner.extraFiles ?? {})}`
+            )
+            const artifactDir = path.join(
+              COMPILED_CACHE_ROOT,
+              request.language,
+              artifactKey
+            )
+
+            await mkdir(artifactDir, { recursive: true })
+            await writeFile(path.join(artifactDir, runner.filename), runner.source, "utf8")
+
+            for (const [relativePath, content] of Object.entries(
+              runner.extraFiles ?? {}
+            )) {
+              const targetPath = path.join(artifactDir, relativePath)
+              await mkdir(path.dirname(targetPath), { recursive: true })
+              await writeFile(targetPath, content, "utf8")
+            }
+
+            const artifactPath = path.join(artifactDir, runner.artifactFile)
+            const shouldCompile = !(await pathExists(artifactPath))
+            const command = shouldCompile
+              ? `${runner.compileCommand} && ${runner.runCommand}`
+              : runner.runCommand
+
+            return runDockerCommand(
+              DOCKER_IMAGE_BY_LANGUAGE[request.language],
+              command,
+              shouldCompile ? COMPILE_TIMEOUT_MS : EXECUTION_TIMEOUT_MS + 2000,
+              {
+                mounts: [
+                  {
+                    hostPath: artifactDir,
+                    containerPath: "/workspace",
+                  },
+                ],
+              }
+            )
+          })()
+        : await runDockerCommand(
+            DOCKER_IMAGE_BY_LANGUAGE[request.language],
+            runner.command,
+            EXECUTION_TIMEOUT_MS + 2000,
+            {
+              source: runner.source,
+            }
+          )
 
     const stdout = result.stdout.trim()
     const stderr = result.stderr.trim()
