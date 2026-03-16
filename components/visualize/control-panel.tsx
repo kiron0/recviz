@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { Config } from "@/config"
 import { Compass, HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
@@ -13,7 +12,6 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 
 import { HelpPanel } from "./help-panel"
-import { OnboardingPanel } from "./onboarding-panel"
 
 interface ControlPanelProps {
   executionSpeed: number
@@ -22,6 +20,7 @@ interface ControlPanelProps {
   onStepByStepAnimationToggle: (enabled: boolean) => void
   enableMemoization: boolean
   onMemoizationToggle: (enabled: boolean) => void
+  onOpenOnboarding: () => void
 }
 
 export function ControlPanel({
@@ -31,32 +30,13 @@ export function ControlPanel({
   onStepByStepAnimationToggle,
   enableMemoization,
   onMemoizationToggle,
+  onOpenOnboarding,
 }: ControlPanelProps) {
   const [showHelp, setShowHelp] = React.useState(false)
-  const [showOnboarding, setShowOnboarding] = React.useState(false)
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
   const optionsHeadingId = "recviz-options-heading"
   const speedLabelId = "recviz-animation-speed-label"
-
-  const completeOnboarding = React.useCallback(() => {
-    try {
-      localStorage.setItem(Config.keys.onboarding, "completed")
-    } catch {}
-  }, [])
-
-  React.useEffect(() => {
-    try {
-      const hasCompletedOnboarding = localStorage.getItem(
-        Config.keys.onboarding
-      )
-      if (!hasCompletedOnboarding) {
-        setShowOnboarding(true)
-      }
-    } catch {
-      setShowOnboarding(true)
-    }
-  }, [])
 
   return (
     <>
@@ -128,7 +108,7 @@ export function ControlPanel({
           </ControlPanelRow>
           <ControlPanelRow label="Tour">
             <Button
-              onClick={() => setShowOnboarding(true)}
+              onClick={onOpenOnboarding}
               variant="outline"
               size="sm"
               className="gap-2"
@@ -162,16 +142,6 @@ export function ControlPanel({
         </div>
       </section>
       <HelpPanel open={showHelp} onOpenChange={setShowHelp} />
-      <OnboardingPanel
-        open={showOnboarding}
-        onOpenChange={(open) => {
-          setShowOnboarding(open)
-          if (!open) {
-            completeOnboarding()
-          }
-        }}
-        onComplete={completeOnboarding}
-      />
     </>
   )
 }

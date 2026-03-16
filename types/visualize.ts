@@ -50,6 +50,7 @@ export interface InsightsPanelsProps {
   layout: InsightsLayout
   executionSpeed: number
   onSpeedChange: (speed: number) => void
+  onOpenOnboarding: () => void
   enableStepByStepAnimation: boolean
   onStepByStepAnimationToggle: (enabled: boolean) => void
   enableMemoization: boolean

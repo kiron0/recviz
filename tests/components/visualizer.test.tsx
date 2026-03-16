@@ -192,6 +192,25 @@ vi.mock("@/components/visualize/control-panel", () => ({
   ControlPanel: () => <div>Mock Control Panel</div>,
 }))
 
+vi.mock("@/components/visualize/onboarding-panel", () => ({
+  OnboardingPanel: ({
+    open,
+    onOpenChange,
+  }: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onComplete: () => void
+  }) =>
+    open ? (
+      <div>
+        <div>Mock Onboarding Panel</div>
+        <button type="button" onClick={() => onOpenChange(false)}>
+          Close Onboarding
+        </button>
+      </div>
+    ) : null,
+}))
+
 vi.mock("@/components/visualize/workspace-panel", () => ({
   WorkspacePanel: ({
     hasVisualization,
@@ -255,6 +274,20 @@ describe("Visualizer", () => {
     componentMocks.state.error = null
     componentMocks.state.diagnostic = null
     componentMocks.state.isLoading = false
+  })
+
+  it("opens onboarding on first visit to /visualize", async () => {
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+  })
+
+  it("does not reopen onboarding after it has been completed", () => {
+    localStorage.setItem(Config.keys.onboarding, "completed")
+
+    render(<Visualizer />)
+
+    expect(screen.queryByText("Mock Onboarding Panel")).not.toBeInTheDocument()
   })
 
   it("loads saved custom code and parameters when switching to custom mode", async () => {
@@ -509,6 +542,9 @@ describe("Visualizer", () => {
     mockViewport({ isMobile: true, isDesktop: false })
 
     render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close Onboarding" }))
 
     expect(screen.getByRole("button", { name: /open editor/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /open options/i })).toBeInTheDocument()

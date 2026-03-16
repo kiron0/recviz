@@ -3,17 +3,27 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
+import { useMediaQuery } from "@/components/visualize/hooks/use-media-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 type SpotlightShape = "rounded" | "circle"
 type CalloutPlacement = "top" | "right" | "bottom" | "left"
+type MobileSectionId = "editor" | "canvas" | "options" | "insights"
 
 type OnboardingStep = {
   title: string
   highlights: string[]
   targetSelectors: string[]
   shape: SpotlightShape
+  mobileSection: MobileSectionId
 }
 
 const PANEL_WIDTH = 340
@@ -31,6 +41,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     ],
     targetSelectors: ['[data-onboarding-target="template-selector"]'],
     shape: "rounded",
+    mobileSection: "editor",
   },
   {
     title: "Wire any shared inputs",
@@ -40,6 +51,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     ],
     targetSelectors: ['[data-onboarding-target="global-variables"]'],
     shape: "rounded",
+    mobileSection: "editor",
   },
   {
     title: "Edit the recursive function",
@@ -49,6 +61,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     ],
     targetSelectors: ['[data-onboarding-target="function-code"]'],
     shape: "rounded",
+    mobileSection: "editor",
   },
   {
     title: "Set the call parameters",
@@ -58,6 +71,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     ],
     targetSelectors: ['[data-onboarding-target="parameters"]'],
     shape: "rounded",
+    mobileSection: "editor",
   },
   {
     title: "Execute when you are ready",
@@ -70,6 +84,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="execution-actions"]',
     ],
     shape: "circle",
+    mobileSection: "editor",
   },
   {
     title: "Navigate the visualization",
@@ -82,6 +97,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="visualization-canvas"]',
     ],
     shape: "rounded",
+    mobileSection: "canvas",
   },
   {
     title: "Adjust playback and help options",
@@ -91,6 +107,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     ],
     targetSelectors: ['[data-onboarding-target="options-panel"]'],
     shape: "rounded",
+    mobileSection: "options",
   },
   {
     title: "Compare memoized and plain runs",
@@ -103,6 +120,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="insights-sidebar"]',
     ],
     shape: "rounded",
+    mobileSection: "insights",
   },
   {
     title: "Save, export, and share runs",
@@ -115,6 +133,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="insights-sidebar"]',
     ],
     shape: "rounded",
+    mobileSection: "insights",
   },
   {
     title: "Read the execution summary",
@@ -127,6 +146,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="insights-sidebar"]',
     ],
     shape: "rounded",
+    mobileSection: "insights",
   },
   {
     title: "Inspect the runtime state",
@@ -139,6 +159,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="insights-sidebar"]',
     ],
     shape: "rounded",
+    mobileSection: "insights",
   },
   {
     title: "Inspect individual nodes",
@@ -152,6 +173,38 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       '[data-onboarding-target="insights-sidebar"]',
     ],
     shape: "rounded",
+    mobileSection: "insights",
+  },
+]
+
+const MOBILE_SECTIONS: {
+  id: MobileSectionId
+  title: string
+  description: string
+}[] = [
+  {
+    id: "editor",
+    title: "Code and inputs",
+    description:
+      "Open this from the bottom bar to choose a template, edit code, set globals, and run the function.",
+  },
+  {
+    id: "canvas",
+    title: "Visualization",
+    description:
+      "The canvas stays in view so you can scrub steps and inspect nodes without losing context.",
+  },
+  {
+    id: "options",
+    title: "Options and help",
+    description:
+      "Use Options for playback speed, memoization, theme changes, and reopening this guide.",
+  },
+  {
+    id: "insights",
+    title: "Insights",
+    description:
+      "Insights collects comparison data, saved runs, execution stats, runtime state, and node details.",
   },
 ]
 
@@ -412,6 +465,7 @@ export function OnboardingPanel({
   onOpenChange,
   onComplete,
 }: OnboardingPanelProps) {
+  const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const [currentStep, setCurrentStep] = React.useState(0)
   const [mounted, setMounted] = React.useState(false)
   const [spotlight, setSpotlight] = React.useState<SpotlightState>({
@@ -428,6 +482,10 @@ export function OnboardingPanel({
   const step = ONBOARDING_STEPS[currentStep]
   const isFirstStep = currentStep === 0
   const isLastStep = currentStep === ONBOARDING_STEPS.length - 1
+  const isMobileOnboarding = isMobileViewport === true
+  const mobileSection = MOBILE_SECTIONS.find(
+    (section) => section.id === step.mobileSection
+  )
 
   React.useEffect(() => {
     setMounted(true)
@@ -558,6 +616,95 @@ export function OnboardingPanel({
 
   if (!mounted || !open) {
     return null
+  }
+
+  if (isMobileOnboarding) {
+    return (
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            closeAndComplete()
+          }
+        }}
+      >
+        <DialogContent
+          side="bottom"
+          className="max-h-[92svh] overflow-hidden rounded-t-[28px] p-0 sm:max-w-xl"
+        >
+          <div className="flex max-h-[92svh] flex-col">
+            <DialogHeader className="border-border/60 bg-card px-5 pb-4 pt-6 text-left">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">
+                  Step {currentStep + 1} / {ONBOARDING_STEPS.length}
+                </Badge>
+                {mobileSection ? (
+                  <Badge variant="outline">{mobileSection.title}</Badge>
+                ) : null}
+              </div>
+              <DialogTitle>{step.title}</DialogTitle>
+              <DialogDescription>
+                {mobileSection?.description ??
+                  "Use the bottom bar to switch between editing, options, and insights."}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 overflow-y-auto px-5 py-4">
+              <div className="border-border/60 bg-card/50 space-y-4 rounded-2xl border p-4">
+                <ul className="text-muted-foreground list-disc space-y-2 pl-5 text-sm leading-6">
+                  {step.highlights.map((highlight) => (
+                    <li key={highlight} className="marker:text-foreground">
+                      {highlight}
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="border-border/50 bg-muted/30 rounded-xl border px-3 py-2">
+                  <p className="text-xs font-medium tracking-wide uppercase">
+                    Where to find this
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-sm leading-5">
+                    {mobileSection
+                      ? `${mobileSection.title} panel from the bottom navigation.`
+                      : "Bottom navigation panels."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-border/60 bg-card flex items-center justify-between gap-3 border-t px-5 py-4">
+              <Button type="button" variant="ghost" onClick={closeAndComplete}>
+                Skip tour
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setCurrentStep((value) => Math.max(0, value - 1))
+                  }
+                  disabled={isFirstStep}
+                >
+                  Back
+                </Button>
+                {isLastStep ? (
+                  <Button type="button" onClick={closeAndComplete}>
+                    Start exploring
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => setCurrentStep((value) => value + 1)}
+                  >
+                    Next
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
   }
 
   const calloutStyle = resolveCalloutStyle(

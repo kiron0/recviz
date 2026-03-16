@@ -41,6 +41,7 @@ import { useMediaQuery } from "./hooks/use-media-query"
 import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
+import { OnboardingPanel } from "./onboarding-panel"
 import { TabletLayout } from "./layouts/tablet-layout"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
@@ -154,6 +155,7 @@ export function Visualizer() {
     "editor" | "options" | "insights" | null
   >(null)
   const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
+  const [showOnboarding, setShowOnboarding] = React.useState(false)
   const hasHydratedRef = React.useRef(false)
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
@@ -392,6 +394,25 @@ export function Visualizer() {
       )
     } catch {}
   }, [savedSessions, savedSessionsStorageKey])
+
+  React.useEffect(() => {
+    try {
+      const hasCompletedOnboarding = localStorage.getItem(
+        Config.keys.onboarding
+      )
+      if (!hasCompletedOnboarding) {
+        setShowOnboarding(true)
+      }
+    } catch {
+      setShowOnboarding(true)
+    }
+  }, [])
+
+  const completeOnboarding = React.useCallback(() => {
+    try {
+      localStorage.setItem(Config.keys.onboarding, "completed")
+    } catch {}
+  }, [])
 
   const handleTemplateSelect = (templateName: string) => {
     const nextInputs =
@@ -672,6 +693,7 @@ export function Visualizer() {
       layout={isDesktopViewport ? "desktop" : "stack"}
       executionSpeed={executionSpeed}
       onSpeedChange={setExecutionSpeed}
+      onOpenOnboarding={() => setShowOnboarding(true)}
       enableStepByStepAnimation={enableStepByStepAnimation}
       onStepByStepAnimationToggle={setEnableStepByStepAnimation}
       enableMemoization={enableMemoization}
@@ -757,6 +779,7 @@ export function Visualizer() {
               <ControlPanel
                 executionSpeed={executionSpeed}
                 onSpeedChange={setExecutionSpeed}
+                onOpenOnboarding={() => setShowOnboarding(true)}
                 enableStepByStepAnimation={enableStepByStepAnimation}
                 onStepByStepAnimationToggle={setEnableStepByStepAnimation}
                 enableMemoization={enableMemoization}
@@ -769,6 +792,16 @@ export function Visualizer() {
           />
         )}
       </main>
+      <OnboardingPanel
+        open={showOnboarding}
+        onOpenChange={(open) => {
+          setShowOnboarding(open)
+          if (!open) {
+            completeOnboarding()
+          }
+        }}
+        onComplete={completeOnboarding}
+      />
     </div>
   )
 }

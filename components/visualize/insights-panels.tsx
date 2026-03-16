@@ -14,6 +14,7 @@ export function InsightsPanels({
   layout,
   executionSpeed,
   onSpeedChange,
+  onOpenOnboarding,
   enableStepByStepAnimation,
   onStepByStepAnimationToggle,
   enableMemoization,
@@ -54,6 +55,7 @@ export function InsightsPanels({
       <ControlPanel
         executionSpeed={executionSpeed}
         onSpeedChange={onSpeedChange}
+        onOpenOnboarding={onOpenOnboarding}
         enableStepByStepAnimation={enableStepByStepAnimation}
         onStepByStepAnimationToggle={onStepByStepAnimationToggle}
         enableMemoization={enableMemoization}

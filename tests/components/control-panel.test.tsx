@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { Config } from "@/config"
 import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -25,16 +24,6 @@ vi.mock("@/components/visualize/help-panel", () => ({
     open: boolean
     onOpenChange: (open: boolean) => void
   }) => <div>{open ? "Help panel open" : "Help panel closed"}</div>,
-}))
-
-vi.mock("@/components/visualize/onboarding-panel", () => ({
-  OnboardingPanel: ({
-    open,
-  }: {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    onComplete: () => void
-  }) => <div>{open ? "Onboarding panel open" : "Onboarding panel closed"}</div>,
 }))
 
 vi.mock("@/components/ui/switch", () => ({
@@ -93,7 +82,6 @@ vi.mock("@/components/ui/slider", () => ({
 describe("ControlPanel", () => {
   beforeEach(() => {
     themeMocks.setTheme.mockReset()
-    localStorage.clear()
   })
 
   it("renders the options panel", () => {
@@ -101,6 +89,7 @@ describe("ControlPanel", () => {
       <ControlPanel
         executionSpeed={1.5}
         onSpeedChange={vi.fn()}
+        onOpenOnboarding={vi.fn()}
         enableStepByStepAnimation
         onStepByStepAnimationToggle={vi.fn()}
         enableMemoization={false}
@@ -111,7 +100,7 @@ describe("ControlPanel", () => {
     expect(screen.getByText("1.5x")).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Options" })).toBeInTheDocument()
     expect(screen.queryByText("Execution Stats")).not.toBeInTheDocument()
-    expect(screen.getByText("Onboarding panel open")).toBeInTheDocument()
+    expect(screen.getByText("Help panel closed")).toBeInTheDocument()
   })
 
   it("wires switches, theme toggle, slider, help button, and tour button interactions", async () => {
@@ -119,11 +108,13 @@ describe("ControlPanel", () => {
     const onSpeedChange = vi.fn()
     const onStepByStepAnimationToggle = vi.fn()
     const onMemoizationToggle = vi.fn()
+    const onOpenOnboarding = vi.fn()
 
     render(
       <ControlPanel
         executionSpeed={1}
         onSpeedChange={onSpeedChange}
+        onOpenOnboarding={onOpenOnboarding}
         enableStepByStepAnimation
         onStepByStepAnimationToggle={onStepByStepAnimationToggle}
         enableMemoization={false}
@@ -154,7 +145,7 @@ describe("ControlPanel", () => {
     await user.click(
       screen.getByRole("button", { name: "Open onboarding tour" })
     )
-    expect(screen.getByText("Onboarding panel open")).toBeInTheDocument()
+    expect(onOpenOnboarding).toHaveBeenCalledTimes(1)
   })
 
   it("disables the speed slider when step animation is turned off", () => {
@@ -162,6 +153,7 @@ describe("ControlPanel", () => {
       <ControlPanel
         executionSpeed={1}
         onSpeedChange={vi.fn()}
+        onOpenOnboarding={vi.fn()}
         enableStepByStepAnimation={false}
         onStepByStepAnimationToggle={vi.fn()}
         enableMemoization={false}
@@ -172,22 +164,5 @@ describe("ControlPanel", () => {
     expect(
       screen.getByRole("slider", { name: "Animation Speed" })
     ).toBeDisabled()
-  })
-
-  it("does not auto-open onboarding after it has been completed", () => {
-    localStorage.setItem(Config.keys.onboarding, "completed")
-
-    render(
-      <ControlPanel
-        executionSpeed={1}
-        onSpeedChange={vi.fn()}
-        enableStepByStepAnimation
-        onStepByStepAnimationToggle={vi.fn()}
-        enableMemoization={false}
-        onMemoizationToggle={vi.fn()}
-      />
-    )
-
-    expect(screen.getByText("Onboarding panel closed")).toBeInTheDocument()
   })
 })

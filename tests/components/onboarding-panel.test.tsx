@@ -8,6 +8,7 @@ import { OnboardingPanel } from "@/components/visualize/onboarding-panel"
 
 const originalGetBoundingClientRect =
   HTMLElement.prototype.getBoundingClientRect
+const originalMatchMedia = window.matchMedia
 
 describe("OnboardingPanel", () => {
   beforeEach(() => {
@@ -199,6 +200,7 @@ describe("OnboardingPanel", () => {
   afterEach(() => {
     cleanup()
     HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect
+    window.matchMedia = originalMatchMedia
   })
 
   it("renders the spotlight walkthrough and advances through steps", async () => {
@@ -299,6 +301,62 @@ describe("OnboardingPanel", () => {
 
     await screen.findByRole("dialog")
     await user.click(screen.getByRole("button", { name: "Skip tour" }))
+
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("renders a step-by-step dialog on mobile", async () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 767px)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const onComplete = vi.fn()
+
+    render(
+      <OnboardingPanel
+        open
+        onOpenChange={onOpenChange}
+        onComplete={onComplete}
+      />
+    )
+
+    await screen.findByRole("dialog")
+
+    expect(screen.getByText("Step 1 / 12")).toBeInTheDocument()
+    expect(screen.getByText("Choose a starting point")).toBeInTheDocument()
+    expect(screen.getByText("Code and inputs")).toBeInTheDocument()
+    expect(
+      screen.getByText("Code and inputs panel from the bottom navigation.")
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId("onboarding-spotlight")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Back" })
+    ).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(screen.getByText("Wire any shared inputs")).toBeInTheDocument()
+
+    for (let step = 0; step < 10; step += 1) {
+      await user.click(screen.getByRole("button", { name: "Next" }))
+    }
+
+    expect(screen.getByText("Inspect individual nodes")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Start exploring" })
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Start exploring" }))
 
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onOpenChange).toHaveBeenCalledWith(false)
