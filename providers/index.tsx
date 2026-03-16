@@ -1,7 +1,8 @@
+import { ThemeProvider } from "@/providers/theme-provider"
 import { Analytics } from "@vercel/analytics/next"
 import NextTopLoader from "nextjs-toploader"
 
-import { ThemeProvider } from "./theme-provider"
+import { Toaster } from "@/components/ui/sonner"
 
 export function Providers({
   children,
@@ -16,6 +17,7 @@ export function Providers({
       disableTransitionOnChange
     >
       <main>{children}</main>
+      <Toaster />
       <NextTopLoader showForHashAnchor={false} />
       <Analytics />
     </ThemeProvider>

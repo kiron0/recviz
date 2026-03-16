@@ -322,6 +322,7 @@ function toPythonRunnerSource(request: Required<DockerExecutionRequest>) {
 
   return `
 import json
+import math
 import sys
 
 TRACE = []
@@ -338,6 +339,24 @@ for _name, _value in GLOBALS.items():
 def __recviz_key(args):
     return json.dumps(args, ensure_ascii=False, sort_keys=True)
 
+def __recviz_json_safe(value):
+    if isinstance(value, float):
+        if math.isnan(value):
+            return "NaN"
+        if math.isinf(value):
+            return "Infinity" if value > 0 else "-Infinity"
+        return value
+    if isinstance(value, list):
+        return [__recviz_json_safe(item) for item in value]
+    if isinstance(value, tuple):
+        return [__recviz_json_safe(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            str(key): __recviz_json_safe(item)
+            for key, item in value.items()
+        }
+    return value
+
 ${renamedCode}
 
 def ${request.functionName}(*args):
@@ -351,7 +370,7 @@ def ${request.functionName}(*args):
     TRACE.append({
         "type": "call",
         "functionName": "${request.functionName}",
-        "arguments": list(args),
+        "arguments": __recviz_json_safe(list(args)),
         "isMemoized": is_memoized,
     })
 
@@ -365,13 +384,18 @@ def ${request.functionName}(*args):
     TRACE.append({
         "type": "return",
         "functionName": "${request.functionName}",
-        "returnValue": result,
+        "returnValue": __recviz_json_safe(result),
     })
     return result
 
 try:
     result = ${request.functionName}(*ARGS)
-    sys.stdout.write(json.dumps({"trace": TRACE, "result": result}, ensure_ascii=False))
+    sys.stdout.write(
+        json.dumps(
+            {"trace": TRACE, "result": __recviz_json_safe(result)},
+            ensure_ascii=False,
+        )
+    )
 except Exception as error:
     sys.stderr.write(str(error))
     sys.exit(1)

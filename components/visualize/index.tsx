@@ -35,6 +35,7 @@ import {
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/utils"
+import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
@@ -272,6 +273,8 @@ export function Visualizer() {
     maxSteps: DEFAULT_MAX_STEPS,
   })
   const executeWithArgsRef = React.useRef(executeWithArgs)
+  const lastExecutionToastRef = React.useRef<string | null>(null)
+  const lastComparisonToastRef = React.useRef<string | null>(null)
 
   const treeRoot = getTreeRoot()
   const hasVisualization = Boolean(trace && treeRoot)
@@ -283,6 +286,42 @@ export function Visualizer() {
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
   }, [executeWithArgs])
+
+  React.useEffect(() => {
+    if (!error) {
+      lastExecutionToastRef.current = null
+      return
+    }
+
+    const title = diagnostic?.title ?? "Execution failed"
+    const description = diagnostic?.message ?? error
+    const toastKey = `${title}:${description}:${diagnostic?.details ?? error}`
+
+    if (lastExecutionToastRef.current === toastKey) {
+      return
+    }
+
+    lastExecutionToastRef.current = toastKey
+    toast.error(title, {
+      description,
+    })
+  }, [diagnostic, error])
+
+  React.useEffect(() => {
+    if (!comparisonState.error) {
+      lastComparisonToastRef.current = null
+      return
+    }
+
+    if (lastComparisonToastRef.current === comparisonState.error) {
+      return
+    }
+
+    lastComparisonToastRef.current = comparisonState.error
+    toast.error("Comparison failed", {
+      description: comparisonState.error,
+    })
+  }, [comparisonState.error])
 
   React.useEffect(() => {
     if (!isMobileViewport) {
