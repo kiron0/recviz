@@ -34,7 +34,7 @@ const TREE: TreeNode[] = [
 ]
 
 const DFS_ORDER = [0, 1, 3, 7, 8, 4, 2, 5, 6]
-const FRAMES_PER_STEP = 72
+const STEP_DURATION_MS = 1400
 const STARS_COUNT = 90
 
 export function Hero() {
@@ -42,6 +42,7 @@ export function Hero() {
   const animRef = React.useRef<number>(0)
   const sectionRef = React.useRef<HTMLElement>(null)
   const starsRef = React.useRef<Star[]>([])
+  const starsLayoutRef = React.useRef({ width: 0, height: 0 })
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -56,20 +57,35 @@ export function Hero() {
     if (!canvas) return
     const ctx = canvas.getContext("2d")!
 
+    const buildStars = (width: number, height: number): Star[] => {
+      const stars: Star[] = []
+      for (let i = 0; i < STARS_COUNT; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          size: Math.random() * 1.8 + 0.7,
+          alpha: 0.35 + Math.random() * 0.4,
+        })
+      }
+      return stars
+    }
+
     const resize = () => {
       const dpr = window.devicePixelRatio || 1
       const rect = canvas.getBoundingClientRect()
       canvas.width = rect.width * dpr
       canvas.height = rect.height * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const width = Math.max(0, rect.width)
+      const height = Math.max(0, rect.height)
+      starsRef.current = buildStars(width, height)
+      starsLayoutRef.current = { width, height }
     }
     resize()
     window.addEventListener("resize", resize)
+    const startTime = performance.now()
 
-    let frame = 0
-
-    const draw = () => {
-      frame++
+    const draw = (now: number) => {
       const cw = canvas.offsetWidth
       const ch = canvas.offsetHeight
       if (cw === 0 || ch === 0) {
@@ -97,25 +113,21 @@ export function Hero() {
 
       if (
         starsRef.current.length === 0 ||
-        Math.random() < 0.002 // very occasional reflow safety
+        starsLayoutRef.current.width !== cw ||
+        starsLayoutRef.current.height !== ch
       ) {
-        const stars: Star[] = []
-        for (let i = 0; i < STARS_COUNT; i++) {
-          stars.push({
-            x: Math.random() * cw,
-            y: Math.random() * ch,
-            size: Math.random() * 1.8 + 0.7,
-            alpha: 0.35 + Math.random() * 0.4,
-          })
-        }
-        starsRef.current = stars
+        starsRef.current = buildStars(cw, ch)
+        starsLayoutRef.current = { width: cw, height: ch }
       }
 
-      const stepIdx = Math.floor(frame / FRAMES_PER_STEP) % DFS_ORDER.length
-      const stepProgress = (frame % FRAMES_PER_STEP) / FRAMES_PER_STEP
+      const elapsed = now - startTime
+      const cyclePosition = elapsed / STEP_DURATION_MS
+      const stepIdx = Math.floor(cyclePosition) % DFS_ORDER.length
+      const rawProgress = cyclePosition - Math.floor(cyclePosition)
+      const stepProgress = 0.5 - 0.5 * Math.cos(rawProgress * Math.PI)
       const activeId = DFS_ORDER[stepIdx]
       const visitedSet = new Set(DFS_ORDER.slice(0, stepIdx))
-      const time = frame * 0.018
+      const time = elapsed * 0.001
 
       const px = (node: TreeNode) => node.rx * cw
       const py = (node: TreeNode) => node.ry * ch
@@ -199,7 +211,7 @@ export function Hero() {
 
       animRef.current = requestAnimationFrame(draw)
     }
-    draw()
+    animRef.current = requestAnimationFrame(draw)
 
     return () => {
       window.removeEventListener("resize", resize)

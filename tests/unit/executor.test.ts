@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  DEFAULT_MAX_STEPS,
-  executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
   parseGlobalVariables,
@@ -13,98 +11,6 @@ const FACTORIAL_CODE = `function factorial(n) {
   if (n <= 1) return 1
   return n * factorial(n - 1)
 }`
-
-const FIBONACCI_CODE = `function fibonacci(n) {
-  if (n <= 1) return n
-  return fibonacci(n - 1) + fibonacci(n - 2)
-}`
-
-describe("executeRecursiveFunction", () => {
-  it("executes recursive code and captures a complete call/return trace", async () => {
-    const result = await executeRecursiveFunction(
-      FACTORIAL_CODE,
-      "factorial",
-      [4]
-    )
-
-    expect(result.success).toBe(true)
-    expect(result.result).toBe(24)
-    expect(result.trace).toHaveLength(8)
-    expect(result.trace[0]).toMatchObject({
-      type: "call",
-      functionName: "factorial",
-      arguments: [4],
-    })
-    expect(result.trace.at(-1)).toMatchObject({
-      type: "return",
-      functionName: "factorial",
-      returnValue: 24,
-    })
-    expect(result.executionTime).toBeGreaterThanOrEqual(0)
-  })
-
-  it("injects global variables into the executed function", async () => {
-    const code = `function climb(n) {
-      if (n <= 0) return base
-      return climb(n - 1) + step
-    }`
-
-    const result = await executeRecursiveFunction(
-      code,
-      "climb",
-      [3],
-      [
-        { name: "base", value: 5 },
-        { name: "step", value: 2 },
-      ]
-    )
-
-    expect(result.success).toBe(true)
-    expect(result.result).toBe(11)
-  })
-
-  it("honors the max step safeguard for runaway recursion", async () => {
-    const result = await executeRecursiveFunction(
-      "function loop(n) { return loop(n + 1) }",
-      "loop",
-      [0],
-      [],
-      false,
-      5
-    )
-
-    expect(result.success).toBe(false)
-    if (result.success) {
-      throw new Error("Expected execution to fail")
-    }
-    expect(result.error).toContain("Maximum execution steps exceeded")
-  })
-
-  it("records memoized calls and preserves the final result", async () => {
-    const withoutMemo = await executeRecursiveFunction(
-      FIBONACCI_CODE,
-      "fibonacci",
-      [7],
-      [],
-      false,
-      DEFAULT_MAX_STEPS
-    )
-    const withMemo = await executeRecursiveFunction(
-      FIBONACCI_CODE,
-      "fibonacci",
-      [7],
-      [],
-      true,
-      DEFAULT_MAX_STEPS
-    )
-
-    expect(withoutMemo.success).toBe(true)
-    expect(withMemo.success).toBe(true)
-    expect(withMemo.result).toBe(withoutMemo.result)
-    expect(withMemo.trace.some((event) => event.isMemoized)).toBe(true)
-    expect(withMemo.trace.length).toBeLessThan(withoutMemo.trace.length)
-  })
-})
 
 describe("parseArguments", () => {
   it("parses number, string, and array arguments", () => {
