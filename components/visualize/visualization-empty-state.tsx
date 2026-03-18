@@ -18,7 +18,7 @@ export function VisualizationEmptyState() {
             href={Config.author.website}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sky-500 hover:underline"
+            className="text-primary hover:underline"
           >
             {Config.author.name}
           </a>

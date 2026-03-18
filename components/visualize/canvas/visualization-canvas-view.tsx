@@ -88,7 +88,7 @@ export function VisualizationCanvasView({
     secondaryText: "color-mix(in oklab, var(--foreground) 62%, transparent)",
     callEdge: "color-mix(in oklab, var(--foreground) 28%, transparent)",
     returnEdge: "color-mix(in oklab, var(--foreground) 70%, transparent)",
-    activeEdge: "rgb(14 165 233)",
+    activeEdge: "var(--primary)",
     nodeBackground: "color-mix(in oklab, var(--card) 82%, var(--background))",
     currentNodeBackground: "rgb(14 165 233)",
     memoizedBorder: "var(--chart-2)",
@@ -699,7 +699,7 @@ export function VisualizationCanvasView({
         aria-keyshortcuts="ArrowLeft ArrowRight Home End"
         tabIndex={0}
         className={cn(
-          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2",
+          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2",
           isDragging ? "cursor-grabbing" : "cursor-grab"
         )}
         style={{

@@ -63,7 +63,7 @@ const EXAMPLES = [
 
 export function ExamplesSection() {
   return (
-    <section className="mx-auto w-full max-w-6xl py-8">
+    <section className="mx-auto w-full max-w-7xl py-8 px-6 sm:px-8">
       <div className="mb-6 max-w-2xl space-y-2">
         <h2 className="text-2xl font-semibold">Example templates</h2>
         <p className="text-muted-foreground">
