@@ -41,8 +41,8 @@ import { useMediaQuery } from "./hooks/use-media-query"
 import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
-import { OnboardingPanel } from "./onboarding-panel"
 import { TabletLayout } from "./layouts/tablet-layout"
+import { OnboardingPanel } from "./onboarding-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
 import { VisualizationEmptyState } from "./visualization-empty-state"
@@ -719,6 +719,7 @@ export function Visualizer() {
   const insightsPanelsContent = (
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
+      showControlPanel={!isMobileViewport}
       executionSpeed={executionSpeed}
       onSpeedChange={setExecutionSpeed}
       onOpenOnboarding={() => setShowOnboarding(true)}

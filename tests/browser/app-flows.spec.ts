@@ -117,7 +117,9 @@ test.describe("RecViz browser flows", () => {
     )
     expect(repeatedSubproblems).toBeGreaterThan(0)
 
-    await page.getByRole("button", { name: /compare memoized vs plain/i }).click()
+    await page
+      .getByRole("button", { name: /compare memoized vs plain/i })
+      .click()
     await expect(page.getByText(/comparison summary/i)).toBeVisible()
 
     const memoizationSavings = await getStatValue(page, "Memoization Savings")

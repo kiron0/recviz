@@ -1,16 +1,19 @@
-import { expect, test } from "playwright/test"
 import { Config } from "@/config"
+import { expect, test } from "playwright/test"
 
 import { waitForEditor } from "./helpers"
 
 test.describe("Tablet onboarding", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 })
-    await page.addInitScript(({ onboardingKey }) => {
-      localStorage.removeItem(onboardingKey)
-      localStorage.setItem("theme", "light")
-      document.documentElement.classList.remove("dark")
-    }, { onboardingKey: Config.keys.onboarding })
+    await page.addInitScript(
+      ({ onboardingKey }) => {
+        localStorage.removeItem(onboardingKey)
+        localStorage.setItem("theme", "light")
+        document.documentElement.classList.remove("dark")
+      },
+      { onboardingKey: Config.keys.onboarding }
+    )
     await page.goto("/visualize")
     await waitForEditor(page)
   })

@@ -1,5 +1,5 @@
-import type { ExecutionTrace } from "./tree-builder"
 import { formatNodeValue } from "./recursion-visualizer"
+import type { ExecutionTrace } from "./tree-builder"
 
 export interface TraceInsights {
   averageBranchingFactor: number
@@ -47,7 +47,10 @@ export function summarizeTraceInsights(
   const signatureCounts = new Map<string, number>()
 
   for (const node of trace.nodes) {
-    const signature = buildSubproblemSignature(node.functionName, node.arguments)
+    const signature = buildSubproblemSignature(
+      node.functionName,
+      node.arguments
+    )
     signatureCounts.set(signature, (signatureCounts.get(signature) ?? 0) + 1)
   }
 

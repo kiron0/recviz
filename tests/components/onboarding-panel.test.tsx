@@ -344,9 +344,7 @@ describe("OnboardingPanel", () => {
     ).toBeInTheDocument()
     expect(screen.queryByTestId("onboarding-spotlight")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "Back" })
-    ).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled()
 
     await user.click(screen.getByRole("button", { name: "Next" }))
     expect(screen.getByText("Wire any shared inputs")).toBeInTheDocument()
@@ -395,9 +393,7 @@ describe("OnboardingPanel", () => {
     }
 
     await waitFor(() => {
-      expect(
-        screen.getByText("Navigate the visualization")
-      ).toBeInTheDocument()
+      expect(screen.getByText("Navigate the visualization")).toBeInTheDocument()
     })
 
     await user.click(screen.getByRole("button", { name: "Next" }))

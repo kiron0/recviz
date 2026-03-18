@@ -9,6 +9,8 @@ export function VisualizationCanvas({
   executionId,
   trace,
   currentStep,
+  showHeader = true,
+  readOnly = false,
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasProps) {
@@ -51,6 +53,8 @@ export function VisualizationCanvas({
       isCompactViewport={isCompactViewport}
       trace={trace}
       currentStep={currentStep}
+      showHeader={showHeader}
+      readOnly={readOnly}
       onNodeClick={onNodeClick}
       onStepChange={onStepChange}
     />

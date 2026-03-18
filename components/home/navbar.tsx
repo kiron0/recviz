@@ -23,8 +23,8 @@ export function Navbar() {
 
   return (
     <motion.nav
-      initial={{ clipPath: "inset(0 50% 0 50% round 999px)", scale: 0.96 }}
-      animate={{ clipPath: "inset(0 0% 0 0% round 999px)", scale: 1 }}
+      initial={{ clipPath: "inset(0 50% 0 50%)", scale: 0.96 }}
+      animate={{ clipPath: "inset(0 0% 0 0%)", scale: 1 }}
       transition={{
         duration: 0.65,
         ease: [0.22, 1, 0.36, 1],

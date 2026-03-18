@@ -3,7 +3,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 
-import { useMediaQuery } from "@/components/visualize/hooks/use-media-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useMediaQuery } from "@/components/visualize/hooks/use-media-query"
 
 type SpotlightShape = "rounded" | "circle"
 type CalloutPlacement = "top" | "right" | "bottom" | "left"
@@ -664,7 +664,7 @@ export function OnboardingPanel({
           className="max-h-[92svh] overflow-hidden rounded-t-[28px] p-0 sm:max-w-xl"
         >
           <div className="flex max-h-[92svh] flex-col">
-            <DialogHeader className="border-border/60 bg-card px-5 pb-4 pt-6 text-left">
+            <DialogHeader className="border-border/60 bg-card px-5 pt-6 pb-4 text-left">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">
                   Step {currentStep + 1} / {ONBOARDING_STEPS.length}

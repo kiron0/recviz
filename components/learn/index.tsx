@@ -16,12 +16,12 @@ export function Learn() {
 
         <ExamplesSection />
 
-        <section className="mx-auto grid w-full max-w-7xl gap-8 py-8 px-6 sm:px-8 lg:grid-cols-2">
+        <section className="mx-auto grid w-full max-w-7xl gap-8 px-6 py-8 sm:px-8 lg:grid-cols-2">
           <MistakesSection />
           <BestPracticesSection />
         </section>
 
-        <section className="mx-auto w-full max-w-7xl py-8 px-6 sm:px-8">
+        <section className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8">
           <div className="border-border/70 from-primary/10 via-background to-primary/5 rounded-3xl border bg-linear-to-r p-6 sm:p-8">
             <div className="max-w-2xl space-y-3">
               <h2 className="text-2xl font-semibold">

@@ -1,5 +1,3 @@
-import type { DemoSeedEdge, DemoSeedNode } from "@/types/graph"
-import type { HomeFeature, HomeToolbarPreviewMode } from "@/types/home"
 import {
   Layers,
   MousePointer,
@@ -9,6 +7,9 @@ import {
   Settings,
   Zap,
 } from "lucide-react"
+
+import type { DemoSeedEdge, DemoSeedNode } from "@/types/graph"
+import type { HomeFeature, HomeToolbarPreviewMode } from "@/types/home"
 
 export const HOME_FEATURES: HomeFeature[] = [
   {

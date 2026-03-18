@@ -571,9 +571,15 @@ describe("Visualizer", () => {
     expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Close Onboarding" }))
 
-    expect(screen.getByRole("button", { name: /open editor/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /open options/i })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /open insights/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /open editor/i })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /open options/i })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /open insights/i })
+    ).toBeInTheDocument()
     expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: /open options/i }))

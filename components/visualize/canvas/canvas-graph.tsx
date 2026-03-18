@@ -38,6 +38,7 @@ interface CanvasGraphProps {
   graph: ViewerGraphData
   trace: ExecutionTrace
   currentStep: number
+  readOnly?: boolean
   visibleNodeIds: Set<string>
   nodeRadius: number
   nodeDiameter: number
@@ -53,6 +54,7 @@ export function CanvasGraph({
   graph,
   trace,
   currentStep,
+  readOnly = false,
   visibleNodeIds,
   nodeRadius,
   nodeDiameter,
@@ -92,8 +94,16 @@ export function CanvasGraph({
   }, [openTouchNodeId, supportsHover])
 
   React.useEffect(() => {
-    onNodeDialogOpenChange?.(!supportsHover && openTouchNodeId !== null)
-  }, [onNodeDialogOpenChange, openTouchNodeId, supportsHover])
+    if (readOnly && openTouchNodeId !== null) {
+      setOpenTouchNodeId(null)
+    }
+  }, [openTouchNodeId, readOnly])
+
+  React.useEffect(() => {
+    onNodeDialogOpenChange?.(
+      !readOnly && !supportsHover && openTouchNodeId !== null
+    )
+  }, [onNodeDialogOpenChange, openTouchNodeId, readOnly, supportsHover])
 
   return (
     <>
@@ -326,6 +336,56 @@ export function CanvasGraph({
               ? canvasTheme.baseBorder
               : canvasTheme.recursiveBorder
 
+        const nodeContent = (
+          <span
+            className="leading-none font-semibold"
+            style={{
+              fontSize:
+                displayLength <= 2
+                  ? `${nodeFontSize.large}px`
+                  : displayLength === 3
+                    ? `${nodeFontSize.medium}px`
+                    : `${nodeFontSize.small}px`,
+            }}
+          >
+            {displayValue}
+          </span>
+        )
+
+        const sharedNodeStyle = {
+          left: graphNode.coord[0] - nodeRadius,
+          top: graphNode.coord[1] - nodeRadius,
+          width: nodeDiameter,
+          height: nodeDiameter,
+          borderWidth: nodeBorderWidth,
+          color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
+          backgroundColor: isCurrent
+            ? canvasTheme.currentNodeBackground
+            : canvasTheme.nodeBackground,
+          borderColor,
+          boxShadow: isCurrent
+            ? canvasTheme.activeNodeShadow.replace(
+                "VAR_RING",
+                `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
+              )
+            : `0 4px 12px color-mix(in oklab, ${borderColor} 20%, transparent), ${canvasTheme.nodeShadow}`,
+        } as const
+
+        if (readOnly) {
+          return (
+            <div
+              key={node.id}
+              className={cn(
+                "absolute flex items-center justify-center rounded-full",
+                isCurrent && "recviz-node-active z-10 scale-[1.06]"
+              )}
+              style={sharedNodeStyle}
+            >
+              {nodeContent}
+            </div>
+          )
+        }
+
         const nodeButton = (
           <button
             data-node-button="true"
@@ -338,38 +398,9 @@ export function CanvasGraph({
                 ? "recviz-node-active z-10 scale-[1.06]"
                 : "hover:scale-[1.04]"
             )}
-            style={{
-              left: graphNode.coord[0] - nodeRadius,
-              top: graphNode.coord[1] - nodeRadius,
-              width: nodeDiameter,
-              height: nodeDiameter,
-              borderWidth: nodeBorderWidth,
-              color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
-              backgroundColor: isCurrent
-                ? canvasTheme.currentNodeBackground
-                : canvasTheme.nodeBackground,
-              borderColor,
-              boxShadow: isCurrent
-                ? canvasTheme.activeNodeShadow.replace(
-                    "VAR_RING",
-                    `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
-                  )
-                : `0 4px 12px color-mix(in oklab, ${borderColor} 20%, transparent), ${canvasTheme.nodeShadow}`,
-            }}
+            style={sharedNodeStyle}
           >
-            <span
-              className="leading-none font-semibold"
-              style={{
-                fontSize:
-                  displayLength <= 2
-                    ? `${nodeFontSize.large}px`
-                    : displayLength === 3
-                      ? `${nodeFontSize.medium}px`
-                      : `${nodeFontSize.small}px`,
-              }}
-            >
-              {displayValue}
-            </span>
+            {nodeContent}
           </button>
         )
 

@@ -1,6 +1,9 @@
+import {
+  buildExecutionTree,
+  summarizeTraceInsights,
+  type ExecutionEvent,
+} from "@/utils"
 import { describe, expect, it } from "vitest"
-
-import { summarizeTraceInsights, buildExecutionTree, type ExecutionEvent } from "@/utils"
 
 const fibonacciLikeTrace: ExecutionEvent[] = [
   { type: "call", functionName: "fibonacci", arguments: [4] },

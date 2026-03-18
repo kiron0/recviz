@@ -30,7 +30,7 @@ const infoCards = [
 
 export function InfoSection() {
   return (
-    <section className="mx-auto flex w-full max-w-7xl flex-col gap-8 pt-28 pb-12 px-6 sm:px-8">
+    <section className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 pt-28 pb-12 sm:px-8">
       <div className="space-y-5">
         <div className="bg-primary/10 text-primary inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium">
           <BrainCircuit className="size-4" />

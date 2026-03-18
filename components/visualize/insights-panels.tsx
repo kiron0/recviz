@@ -1,3 +1,5 @@
+import type { InsightsPanelsProps } from "@/types"
+
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
 
@@ -8,10 +10,10 @@ import { ExecutionStatsPanel } from "./execution-stats-panel"
 import { NodeDetailsPanel } from "./node-details-panel"
 import { StateAnalysisPanel } from "./state-analysis-panel"
 import { WorkspacePanel } from "./workspace-panel"
-import type { InsightsPanelsProps } from "@/types"
 
 export function InsightsPanels({
   layout,
+  showControlPanel = true,
   executionSpeed,
   onSpeedChange,
   onOpenOnboarding,
@@ -52,15 +54,17 @@ export function InsightsPanels({
         layout === "desktop" && "min-h-full flex-col xl:flex"
       )}
     >
-      <ControlPanel
-        executionSpeed={executionSpeed}
-        onSpeedChange={onSpeedChange}
-        onOpenOnboarding={onOpenOnboarding}
-        enableStepByStepAnimation={enableStepByStepAnimation}
-        onStepByStepAnimationToggle={onStepByStepAnimationToggle}
-        enableMemoization={enableMemoization}
-        onMemoizationToggle={onMemoizationToggle}
-      />
+      {showControlPanel ? (
+        <ControlPanel
+          executionSpeed={executionSpeed}
+          onSpeedChange={onSpeedChange}
+          onOpenOnboarding={onOpenOnboarding}
+          enableStepByStepAnimation={enableStepByStepAnimation}
+          onStepByStepAnimationToggle={onStepByStepAnimationToggle}
+          enableMemoization={enableMemoization}
+          onMemoizationToggle={onMemoizationToggle}
+        />
+      ) : null}
       <ComparisonPanel
         canCompare={canCompare}
         hasVisualization={hasVisualization}

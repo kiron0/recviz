@@ -1,5 +1,3 @@
-import { describe, expect, it } from "vitest"
-
 import {
   DEFAULT_MAX_STEPS,
   executeRecursiveFunction,
@@ -8,6 +6,7 @@ import {
   parseGlobalVariables,
   validateCode,
 } from "@/utils"
+import { describe, expect, it } from "vitest"
 
 const FACTORIAL_CODE = `function factorial(n) {
   if (n <= 1) return 1

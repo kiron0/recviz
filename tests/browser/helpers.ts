@@ -1,6 +1,6 @@
+import { Config } from "@/config"
 import type { Locator, Page } from "playwright/test"
 import { expect } from "playwright/test"
-import { Config } from "@/config"
 
 export async function waitForEditor(page: Page) {
   const loadingEditor = page.getByText(/loading editor/i).first()

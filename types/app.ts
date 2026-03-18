@@ -25,6 +25,8 @@ export interface VisualizationCanvasProps {
   executionId: number
   trace: ExecutionTrace
   currentStep: number
+  showHeader?: boolean
+  readOnly?: boolean
   onNodeClick: (node: RecursionNode) => void
   onStepChange: (step: number) => void
 }

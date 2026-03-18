@@ -81,7 +81,9 @@ test.describe("SVG download", () => {
     })
   }
 
-  test("downloads png and structured trace exports", async ({ page }, testInfo) => {
+  test("downloads png and structured trace exports", async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await primeTheme(page, "light")
     await page.goto("/visualize")

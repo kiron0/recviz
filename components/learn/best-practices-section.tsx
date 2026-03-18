@@ -47,4 +47,3 @@ export function BestPracticesSection() {
     </section>
   )
 }
-

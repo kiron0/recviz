@@ -25,7 +25,10 @@ test.describe("Learn page", () => {
       page.getByRole("heading", { name: /best practices/i })
     ).toBeVisible()
 
-    await page.getByRole("link", { name: /open visualizer/i }).first().click()
+    await page
+      .getByRole("link", { name: /open visualizer/i })
+      .first()
+      .click()
     await expect(page).toHaveURL(/\/visualize$/)
   })
 })

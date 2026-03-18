@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
+import { buildExecutionTree, type ExecutionEvent } from "@/utils"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { DerivedInsightsPanel } from "@/components/visualize/derived-insights-panel"
-import { buildExecutionTree, type ExecutionEvent } from "@/utils"
 
 const fibonacciLikeTrace: ExecutionEvent[] = [
   { type: "call", functionName: "fibonacci", arguments: [4] },
@@ -89,7 +89,9 @@ describe("DerivedInsightsPanel", () => {
     expect(screen.getByText("2")).toBeInTheDocument()
     expect(screen.getByText("4")).toBeInTheDocument()
     expect(screen.getByText("44.4%")).toBeInTheDocument()
-    expect(screen.getByText(/Saved 4 calls out of 9 total plain calls/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Saved 4 calls out of 9 total plain calls/i)
+    ).toBeInTheDocument()
   })
 
   it("prompts for comparison when savings are not available yet", () => {

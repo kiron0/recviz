@@ -34,6 +34,8 @@ interface VisualizationCanvasViewProps {
   isCompactViewport: boolean
   trace: ExecutionTrace
   currentStep: number
+  showHeader?: boolean
+  readOnly?: boolean
   onNodeClick: (node: RecursionNode) => void
   onStepChange: (step: number) => void
 }
@@ -45,6 +47,8 @@ export function VisualizationCanvasView({
   isCompactViewport,
   trace,
   currentStep,
+  showHeader = true,
+  readOnly = false,
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasViewProps) {
@@ -254,7 +258,7 @@ export function VisualizationCanvasView({
   }, [scheduleTransform, stopInertia])
 
   const handleWheel = React.useEffectEvent((event: WheelEvent) => {
-    if (isNodeDialogOpen) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -280,14 +284,14 @@ export function VisualizationCanvasView({
       handleWheel(event)
     }
 
-    if (!viewportElement) return
+    if (!viewportElement || readOnly) return
 
     viewportElement.addEventListener("wheel", onWheel, { passive: false })
 
     return () => {
       viewportElement.removeEventListener("wheel", onWheel)
     }
-  }, [viewportElement])
+  }, [readOnly, viewportElement])
 
   React.useEffect(() => {
     return () => {
@@ -328,7 +332,7 @@ export function VisualizationCanvasView({
     : "Ready"
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (isNodeDialogOpen) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -392,7 +396,7 @@ export function VisualizationCanvasView({
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (isNodeDialogOpen) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -463,7 +467,7 @@ export function VisualizationCanvasView({
   }
 
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (isNodeDialogOpen) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -511,7 +515,7 @@ export function VisualizationCanvasView({
   }
 
   const handleDoubleClick = () => {
-    if (isNodeDialogOpen) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -645,6 +649,10 @@ export function VisualizationCanvasView({
   const handleKeyboardNavigation = (
     event: React.KeyboardEvent<HTMLDivElement>
   ) => {
+    if (readOnly) {
+      return
+    }
+
     const target = event.target as HTMLElement
     if (target.closest('[data-node-button="true"]')) {
       return
@@ -681,38 +689,46 @@ export function VisualizationCanvasView({
         color: canvasTheme.primaryText,
       }}
     >
-      <CanvasHeader
-        currentStep={currentStep}
-        maxTime={maxTime}
-        onStepChange={onStepChange}
-        onDownloadSvg={handleDownloadSvg}
-        onDownloadPng={handleDownloadPng}
-        onExportTrace={handleExportTrace}
-        currentLog={currentLog}
-        timelineLabelId={timelineLabelId}
-        canvasTheme={canvasTheme}
-      />
+      {showHeader && (
+        <CanvasHeader
+          currentStep={currentStep}
+          maxTime={maxTime}
+          onStepChange={onStepChange}
+          onDownloadSvg={handleDownloadSvg}
+          onDownloadPng={handleDownloadPng}
+          onExportTrace={handleExportTrace}
+          currentLog={currentLog}
+          timelineLabelId={timelineLabelId}
+          canvasTheme={canvasTheme}
+        />
+      )}
 
       <div
         ref={onViewportElementChange}
         aria-describedby={`${canvasDescriptionId} ${canvasKeyboardHelpId}`}
-        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
-        tabIndex={0}
+        aria-keyshortcuts={
+          readOnly ? undefined : "ArrowLeft ArrowRight Home End"
+        }
+        tabIndex={readOnly ? -1 : 0}
         className={cn(
-          "focus-visible:ring-offset-background relative flex-1 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2",
-          isDragging ? "cursor-grabbing" : "cursor-grab"
+          "focus-visible:ring-offset-background focus-visible:ring-primary/70 relative flex-1 touch-none overflow-hidden outline-none select-none focus-visible:ring-2 focus-visible:ring-offset-2",
+          readOnly
+            ? "cursor-default"
+            : isDragging
+              ? "cursor-grabbing"
+              : "cursor-grab"
         )}
         style={{
           backgroundImage: `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
           backgroundSize: "28px 28px",
           overscrollBehavior: "none",
         }}
-        onKeyDown={handleKeyboardNavigation}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-        onDoubleClick={handleDoubleClick}
+        onKeyDown={readOnly ? undefined : handleKeyboardNavigation}
+        onPointerDown={readOnly ? undefined : handlePointerDown}
+        onPointerMove={readOnly ? undefined : handlePointerMove}
+        onPointerUp={readOnly ? undefined : handlePointerEnd}
+        onPointerCancel={readOnly ? undefined : handlePointerEnd}
+        onDoubleClick={readOnly ? undefined : handleDoubleClick}
       >
         <p id={canvasDescriptionId} className="sr-only">
           Interactive recursion graph. Use the timeline controls to move through
@@ -752,6 +768,7 @@ export function VisualizationCanvasView({
                 graph={graph}
                 trace={trace}
                 currentStep={currentStep}
+                readOnly={readOnly}
                 visibleNodeIds={visibleNodeIds}
                 nodeRadius={nodeRadius}
                 nodeDiameter={nodeDiameter}
