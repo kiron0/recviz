@@ -49,6 +49,8 @@ export type InsightsLayout = "desktop" | "stack"
 export interface InsightsPanelsProps {
   layout: InsightsLayout
   showControlPanel?: boolean
+  rightSidebarCollapsed?: boolean
+  onRightSidebarCollapsedChange?: (collapsed: boolean) => void
   executionSpeed: number
   onSpeedChange: (speed: number) => void
   onOpenOnboarding: () => void

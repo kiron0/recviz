@@ -15,6 +15,8 @@ import { WorkspacePanel } from "./workspace-panel"
 export function InsightsPanels({
   layout,
   showControlPanel = true,
+  rightSidebarCollapsed,
+  onRightSidebarCollapsedChange,
   executionSpeed,
   onSpeedChange,
   onOpenOnboarding,
@@ -60,6 +62,8 @@ export function InsightsPanels({
           executionSpeed={executionSpeed}
           onSpeedChange={onSpeedChange}
           onOpenOnboarding={onOpenOnboarding}
+          rightSidebarCollapsed={rightSidebarCollapsed}
+          onRightSidebarCollapsedChange={onRightSidebarCollapsedChange}
           enableStepByStepAnimation={enableStepByStepAnimation}
           onStepByStepAnimationToggle={onStepByStepAnimationToggle}
           enableMemoization={enableMemoization}

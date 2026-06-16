@@ -1,7 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { Compass, HelpCircle as HelpIcon, Moon, Sun } from "lucide-react"
+import {
+  Compass,
+  HelpCircle as HelpIcon,
+  Moon,
+  PanelRightClose,
+  Sun,
+} from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { cn } from "@/lib/utils"
@@ -21,6 +27,8 @@ interface ControlPanelProps {
   enableMemoization: boolean
   onMemoizationToggle: (enabled: boolean) => void
   onOpenOnboarding: () => void
+  rightSidebarCollapsed?: boolean
+  onRightSidebarCollapsedChange?: (collapsed: boolean) => void
 }
 
 export function ControlPanel({
@@ -31,6 +39,8 @@ export function ControlPanel({
   enableMemoization,
   onMemoizationToggle,
   onOpenOnboarding,
+  rightSidebarCollapsed,
+  onRightSidebarCollapsedChange,
 }: ControlPanelProps) {
   const [showHelp, setShowHelp] = React.useState(false)
   const { resolvedTheme, setTheme } = useTheme()
@@ -117,6 +127,21 @@ export function ControlPanel({
               <Compass className="h-4 w-4" />
             </Button>
           </ControlPanelRow>
+          {typeof onRightSidebarCollapsedChange === "function" &&
+          rightSidebarCollapsed === false ? (
+            <ControlPanelRow label="Right sidebar">
+              <Button
+                type="button"
+                onClick={() => onRightSidebarCollapsedChange(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Collapse right sidebar"
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </Button>
+            </ControlPanelRow>
+          ) : null}
         </div>
 
         <div className="space-y-3">

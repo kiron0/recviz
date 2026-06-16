@@ -194,6 +194,8 @@ export function Visualizer() {
   >(null)
   const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
   const [leftSidebarCollapsed, setLeftSidebarCollapsed] = React.useState(false)
+  const [rightSidebarCollapsed, setRightSidebarCollapsed] =
+    React.useState(false)
   const [showOnboarding, setShowOnboarding] = React.useState(
     loadShouldShowOnboarding
   )
@@ -770,6 +772,10 @@ export function Visualizer() {
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
       showControlPanel={!isMobileViewport}
+      rightSidebarCollapsed={isDesktopViewport ? rightSidebarCollapsed : false}
+      onRightSidebarCollapsedChange={
+        isDesktopViewport ? setRightSidebarCollapsed : undefined
+      }
       executionSpeed={executionSpeed}
       onSpeedChange={setExecutionSpeed}
       onOpenOnboarding={openOnboarding}
@@ -842,6 +848,8 @@ export function Visualizer() {
             canvasContent={canvasContent}
             leftSidebarCollapsed={leftSidebarCollapsed}
             onLeftSidebarCollapsedChange={setLeftSidebarCollapsed}
+            rightSidebarCollapsed={rightSidebarCollapsed}
+            onRightSidebarCollapsedChange={setRightSidebarCollapsed}
           />
         ) : isTabletViewport ? (
           <TabletLayout

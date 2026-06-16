@@ -1,6 +1,6 @@
 "use client"
 
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { PanelLeftClose, PanelLeftOpen, PanelRightOpen } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -13,20 +13,28 @@ export function DesktopLayout({
   canvasContent,
   leftSidebarCollapsed,
   onLeftSidebarCollapsedChange,
+  rightSidebarCollapsed,
+  onRightSidebarCollapsedChange,
 }: {
   editorPanelsContent: React.ReactNode
   insightsPanelsContent: React.ReactNode
   canvasContent: React.ReactNode
   leftSidebarCollapsed: boolean
   onLeftSidebarCollapsedChange: (collapsed: boolean) => void
+  rightSidebarCollapsed: boolean
+  onRightSidebarCollapsedChange: (collapsed: boolean) => void
 }) {
   return (
     <div
       className="grid min-h-0 flex-1 gap-4"
       style={{
-        gridTemplateColumns: leftSidebarCollapsed
-          ? "minmax(0,1fr) 320px"
-          : "340px minmax(0,1fr) 320px",
+        gridTemplateColumns: rightSidebarCollapsed
+          ? leftSidebarCollapsed
+            ? "minmax(0,1fr)"
+            : "340px minmax(0,1fr)"
+          : leftSidebarCollapsed
+            ? "minmax(0,1fr) 320px"
+            : "340px minmax(0,1fr) 320px",
       }}
     >
       {!leftSidebarCollapsed ? (
@@ -64,14 +72,30 @@ export function DesktopLayout({
             </Button>
           </div>
         ) : null}
+        {rightSidebarCollapsed ? (
+          <div className="absolute right-4 bottom-4 z-30">
+            <Button
+              type="button"
+              size="icon"
+              className="size-10 rounded-full shadow-lg"
+              onClick={() => onRightSidebarCollapsedChange(false)}
+              aria-label="Expand right sidebar"
+              title="Expand right sidebar"
+            >
+              <PanelRightOpen className="size-4" />
+            </Button>
+          </div>
+        ) : null}
         <VisualizationCanvasSurface variant="desktop">
           {canvasContent}
         </VisualizationCanvasSurface>
       </div>
 
-      <div className="min-h-0 pl-1">
-        <ScrollArea className="h-full">{insightsPanelsContent}</ScrollArea>
-      </div>
+      {!rightSidebarCollapsed ? (
+        <div className="min-h-0 pl-1">
+          <ScrollArea className="h-full">{insightsPanelsContent}</ScrollArea>
+        </div>
+      ) : null}
     </div>
   )
 }
