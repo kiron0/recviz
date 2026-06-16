@@ -29,7 +29,6 @@ interface ControlPanelProps {
   onOpenOnboarding: () => void
   rightSidebarCollapsed?: boolean
   onRightSidebarCollapsedChange?: (collapsed: boolean) => void
-  debugInfo?: Record<string, unknown>
 }
 
 export function ControlPanel({
@@ -42,7 +41,6 @@ export function ControlPanel({
   onOpenOnboarding,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
-  debugInfo,
 }: ControlPanelProps) {
   const [showHelp, setShowHelp] = React.useState(false)
   const { resolvedTheme, setTheme } = useTheme()
@@ -167,17 +165,6 @@ export function ControlPanel({
             </div>
           </div>
         </div>
-
-        {process.env.NODE_ENV === "development" && debugInfo ? (
-          <details className="border-border/60 bg-muted/20 rounded-lg border p-3 text-xs">
-            <summary className="cursor-pointer font-medium">
-              Debug state
-            </summary>
-            <pre className="text-muted-foreground mt-2 overflow-x-auto whitespace-pre-wrap">
-              {JSON.stringify(debugInfo, null, 2)}
-            </pre>
-          </details>
-        ) : null}
       </section>
       <HelpPanel open={showHelp} onOpenChange={setShowHelp} />
     </>

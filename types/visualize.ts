@@ -51,7 +51,6 @@ export interface InsightsPanelsProps {
   showControlPanel?: boolean
   rightSidebarCollapsed?: boolean
   onRightSidebarCollapsedChange?: (collapsed: boolean) => void
-  debugInfo?: Record<string, unknown>
   draftPersistence?: {
     status: "idle" | "saving" | "saved" | "restored" | "error"
     message: string

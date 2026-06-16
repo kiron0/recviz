@@ -17,7 +17,6 @@ export function InsightsPanels({
   showControlPanel = true,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
-  debugInfo,
   draftPersistence,
   hasStoredDraft,
   onClearStoredDraft,
@@ -64,7 +63,6 @@ export function InsightsPanels({
     >
       {showControlPanel ? (
         <ControlPanel
-          debugInfo={debugInfo}
           executionSpeed={executionSpeed}
           onSpeedChange={onSpeedChange}
           onOpenOnboarding={onOpenOnboarding}

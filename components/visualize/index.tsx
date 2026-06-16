@@ -781,15 +781,6 @@ export function Visualizer() {
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
       showControlPanel={!isMobileViewport}
-      debugInfo={{
-        selectedTemplate,
-        isMobileViewport,
-        isDesktopViewport,
-        leftSidebarCollapsed,
-        rightSidebarCollapsed,
-        restoreSource,
-        hasVisualization,
-      }}
       draftPersistence={draftPersistence}
       hasStoredDraft={hasStoredDraft}
       onClearStoredDraft={handleClearStoredDraft}
