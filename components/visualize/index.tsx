@@ -69,6 +69,23 @@ function loadCustomParams(): RecursionTemplateValue[] {
   }
 }
 
+function loadSavedSessions(storageKey: string): SavedVisualizationSession[] {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    return raw ? parseSavedVisualizationSessions(JSON.parse(raw)) : []
+  } catch {
+    return []
+  }
+}
+
+function loadShouldShowOnboarding(): boolean {
+  try {
+    return !localStorage.getItem(Config.keys.onboarding)
+  } catch {
+    return true
+  }
+}
+
 function buildParameterRows(parameters: RecursionTemplateValue[]) {
   return parameters.map((parameter) => ({
     name: parameter.name,
@@ -136,9 +153,11 @@ export function Visualizer() {
   const [editorSeedVersion, setEditorSeedVersion] = React.useState(0)
   const [savedSessions, setSavedSessions] = React.useState<
     SavedVisualizationSession[]
-  >([])
-  const [pendingWorkspaceExecution, setPendingWorkspaceExecution] =
-    React.useState<PendingWorkspaceExecution | null>(null)
+  >(() =>
+    loadSavedSessions(
+      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
+    )
+  )
   const [restoreSource, setRestoreSource] = React.useState<
     PendingWorkspaceExecution["source"] | null
   >(null)
@@ -156,8 +175,16 @@ export function Visualizer() {
     "editor" | "options" | "insights" | null
   >(null)
   const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
-  const [showOnboarding, setShowOnboarding] = React.useState(false)
+  const [showOnboarding, setShowOnboarding] = React.useState(
+    loadShouldShowOnboarding
+  )
   const hasHydratedRef = React.useRef(false)
+  const pendingWorkspaceExecutionRef =
+    React.useRef<PendingWorkspaceExecution | null>(null)
+  const [
+    pendingWorkspaceExecutionVersion,
+    setPendingWorkspaceExecutionVersion,
+  ] = React.useState(0)
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
   const lastCustomDraftRef = React.useRef<{
@@ -217,22 +244,14 @@ export function Visualizer() {
   const isBusy = isLoading || isRestoringSession
   const isTabletViewport =
     isMobileViewport === false && isDesktopViewport === false
+  const visibleMobilePanel = isMobileViewport ? activeMobilePanel : null
+  const visibleTabletInsightsOpen = isTabletViewport
+    ? isTabletInsightsOpen
+    : false
 
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
   }, [executeWithArgs])
-
-  React.useEffect(() => {
-    if (!isMobileViewport) {
-      setActiveMobilePanel(null)
-    }
-  }, [isMobileViewport])
-
-  React.useEffect(() => {
-    if (!isTabletViewport) {
-      setIsTabletInsightsOpen(false)
-    }
-  }, [isTabletViewport])
 
   const buildDraft = React.useCallback(
     (inputs: EditorInputsState): VisualizationSessionDraftInput => ({
@@ -291,15 +310,16 @@ export function Visualizer() {
       if (options?.rerun) {
         const source = options.source ?? "saved"
         setRestoreSource(source)
-        setPendingWorkspaceExecution({
+        pendingWorkspaceExecutionRef.current = {
           args: nextInputs.parameters.map((parameter) => parameter.value),
           globals: nextInputs.globals,
           animate: options.animate ?? false,
           source,
-        })
+        }
+        setPendingWorkspaceExecutionVersion((value) => value + 1)
       } else {
         setRestoreSource(null)
-        setPendingWorkspaceExecution(null)
+        pendingWorkspaceExecutionRef.current = null
       }
       setEditorSeedVersion((value) => value + 1)
       setSelectedNode(null)
@@ -310,10 +330,10 @@ export function Visualizer() {
   )
 
   React.useEffect(() => {
-    if (!pendingWorkspaceExecution) return
+    const nextExecution = pendingWorkspaceExecutionRef.current
+    if (!nextExecution) return
 
-    const nextExecution = pendingWorkspaceExecution
-    setPendingWorkspaceExecution(null)
+    pendingWorkspaceExecutionRef.current = null
 
     const runRestore = async () => {
       setSelectedNode(null)
@@ -330,35 +350,32 @@ export function Visualizer() {
     }
 
     void runRestore()
-  }, [pendingWorkspaceExecution])
+  }, [pendingWorkspaceExecutionVersion])
 
   React.useEffect(() => {
-    try {
-      const rawSessions = localStorage.getItem(savedSessionsStorageKey)
-      if (rawSessions) {
-        setSavedSessions(
-          parseSavedVisualizationSessions(JSON.parse(rawSessions))
-        )
-      }
-
-      const searchParams = new URLSearchParams(window.location.search)
-      const sharedState = searchParams.get(Config.keys.shareParam)
-      if (sharedState) {
-        applySession(decodeVisualizationSession(sharedState), {
-          rerun: true,
-          animate: false,
-          source: "shared",
-        })
-      } else {
-        const draft = localStorage.getItem(Config.keys.storageKey)
-        if (draft) {
-          applySession(parseVisualizationSession(JSON.parse(draft)))
+    const timeout = window.setTimeout(() => {
+      try {
+        const searchParams = new URLSearchParams(window.location.search)
+        const sharedState = searchParams.get(Config.keys.shareParam)
+        if (sharedState) {
+          applySession(decodeVisualizationSession(sharedState), {
+            rerun: true,
+            animate: false,
+            source: "shared",
+          })
+        } else {
+          const draft = localStorage.getItem(Config.keys.storageKey)
+          if (draft) {
+            applySession(parseVisualizationSession(JSON.parse(draft)))
+          }
         }
+      } catch {
+      } finally {
+        hasHydratedRef.current = true
       }
-    } catch {
-    } finally {
-      hasHydratedRef.current = true
-    }
+    }, 0)
+
+    return () => window.clearTimeout(timeout)
   }, [applySession, savedSessionsStorageKey])
 
   React.useEffect(() => {
@@ -396,23 +413,14 @@ export function Visualizer() {
     } catch {}
   }, [savedSessions, savedSessionsStorageKey])
 
-  React.useEffect(() => {
-    try {
-      const hasCompletedOnboarding = localStorage.getItem(
-        Config.keys.onboarding
-      )
-      if (!hasCompletedOnboarding) {
-        setShowOnboarding(true)
-      }
-    } catch {
-      setShowOnboarding(true)
-    }
-  }, [])
-
   const completeOnboarding = React.useCallback(() => {
     try {
       localStorage.setItem(Config.keys.onboarding, "completed")
     } catch {}
+  }, [])
+
+  const openOnboarding = React.useCallback(() => {
+    setShowOnboarding(true)
   }, [])
 
   const handleBeforeOnboardingStepChange = React.useCallback(
@@ -722,7 +730,7 @@ export function Visualizer() {
       showControlPanel={!isMobileViewport}
       executionSpeed={executionSpeed}
       onSpeedChange={setExecutionSpeed}
-      onOpenOnboarding={() => setShowOnboarding(true)}
+      onOpenOnboarding={openOnboarding}
       enableStepByStepAnimation={enableStepByStepAnimation}
       onStepByStepAnimationToggle={setEnableStepByStepAnimation}
       enableMemoization={enableMemoization}
@@ -797,8 +805,8 @@ export function Visualizer() {
             editorContent={tabletEditorContent}
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
-            insightsOpen={isTabletInsightsOpen}
-            insightsLocked={showOnboarding && isTabletInsightsOpen}
+            insightsOpen={visibleTabletInsightsOpen}
+            insightsLocked={showOnboarding && visibleTabletInsightsOpen}
             onInsightsOpenChange={setIsTabletInsightsOpen}
           />
         ) : (
@@ -809,7 +817,7 @@ export function Visualizer() {
               <ControlPanel
                 executionSpeed={executionSpeed}
                 onSpeedChange={setExecutionSpeed}
-                onOpenOnboarding={() => setShowOnboarding(true)}
+                onOpenOnboarding={openOnboarding}
                 enableStepByStepAnimation={enableStepByStepAnimation}
                 onStepByStepAnimationToggle={setEnableStepByStepAnimation}
                 enableMemoization={enableMemoization}
@@ -817,22 +825,24 @@ export function Visualizer() {
               />
             }
             insightsPanelsContent={insightsPanelsContent}
-            activePanel={activeMobilePanel}
+            activePanel={visibleMobilePanel}
             onActivePanelChange={setActiveMobilePanel}
           />
         )}
       </main>
-      <OnboardingPanel
-        open={showOnboarding}
-        onOpenChange={(open) => {
-          setShowOnboarding(open)
-          if (!open) {
-            completeOnboarding()
-          }
-        }}
-        onComplete={completeOnboarding}
-        onBeforeStepChange={handleBeforeOnboardingStepChange}
-      />
+      {showOnboarding ? (
+        <OnboardingPanel
+          open={showOnboarding}
+          onOpenChange={(open) => {
+            setShowOnboarding(open)
+            if (!open) {
+              completeOnboarding()
+            }
+          }}
+          onComplete={completeOnboarding}
+          onBeforeStepChange={handleBeforeOnboardingStepChange}
+        />
+      ) : null}
     </div>
   )
 }

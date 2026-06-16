@@ -55,12 +55,6 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
   }, [])
 
   useEffect(() => {
-    if (trace && currentStep >= trace.totalSteps - 1 && isPlaying) {
-      setIsPlaying(false)
-    }
-  }, [trace, currentStep, isPlaying])
-
-  useEffect(() => {
     if (!isPlaying || !trace) return
 
     const speed = Math.max(0.5, executionSpeed)
@@ -69,6 +63,9 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     animationRef.current = setTimeout(() => {
       setCurrentStep((prev) => {
         const next = prev + 1
+        if (next >= trace.totalSteps - 1) {
+          setIsPlaying(false)
+        }
         return next >= trace.totalSteps ? trace.totalSteps - 1 : next
       })
     }, delay)

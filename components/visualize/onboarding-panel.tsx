@@ -474,7 +474,6 @@ export function OnboardingPanel({
 }: OnboardingPanelProps) {
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const [currentStep, setCurrentStep] = React.useState(0)
-  const [mounted, setMounted] = React.useState(false)
   const [isTransitioning, setIsTransitioning] = React.useState(false)
   const [spotlight, setSpotlight] = React.useState<SpotlightState>({
     rect: null,
@@ -494,17 +493,6 @@ export function OnboardingPanel({
   const mobileSection = MOBILE_SECTIONS.find(
     (section) => section.id === step.mobileSection
   )
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  React.useEffect(() => {
-    if (!open) return
-
-    setCurrentStep(0)
-    setIsTransitioning(false)
-  }, [open])
 
   React.useEffect(() => {
     if (!open) return
@@ -645,7 +633,7 @@ export function OnboardingPanel({
     [currentStep, isTransitioning, onBeforeStepChange]
   )
 
-  if (!mounted || !open) {
+  if (isMobileViewport === undefined || !open) {
     return null
   }
 

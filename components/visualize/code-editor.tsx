@@ -290,6 +290,10 @@ export function CodeEditor({
   }, [form, seedVersion])
 
   const codeWatch = useWatch({ control: form.control, name: "code" })
+  const parametersWatch = useWatch({
+    control: form.control,
+    name: "parameters",
+  })
   const globalsWatch = useWatch({ control: form.control, name: "globals" })
 
   React.useEffect(() => {
@@ -355,19 +359,11 @@ export function CodeEditor({
   }, [seedVersion, onEditorStateChange])
 
   React.useEffect(() => {
-    const subscription = form.watch((value) => {
-      onEditorStateChange?.({
-        parameters:
-          (value.parameters as Array<{ name: string; value: string }>) ??
-          form.getValues("parameters"),
-        globals:
-          (value.globals as Array<{ name: string; value: string }>) ??
-          form.getValues("globals"),
-      })
+    onEditorStateChange?.({
+      parameters: parametersWatch ?? form.getValues("parameters"),
+      globals: globalsWatch ?? form.getValues("globals"),
     })
-
-    return () => subscription.unsubscribe()
-  }, [form, onEditorStateChange])
+  }, [form, globalsWatch, onEditorStateChange, parametersWatch])
 
   React.useEffect(() => {
     const timeout = setTimeout(() => {

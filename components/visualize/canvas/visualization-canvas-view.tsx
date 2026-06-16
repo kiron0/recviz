@@ -305,17 +305,19 @@ export function VisualizationCanvasView({
     }
   }, [])
 
-  React.useEffect(() => {
-    if (!isNodeDialogOpen) {
-      return
-    }
+  const handleNodeDialogOpenChange = React.useCallback(
+    (open: boolean) => {
+      setIsNodeDialogOpen(open)
+      if (!open) return
 
-    stopInertia()
-    activePointersRef.current.clear()
-    dragRef.current = null
-    pinchRef.current = null
-    setIsDragging(false)
-  }, [isNodeDialogOpen, stopInertia])
+      stopInertia()
+      activePointersRef.current.clear()
+      dragRef.current = null
+      pinchRef.current = null
+      setIsDragging(false)
+    },
+    [stopInertia]
+  )
 
   const maxTime = Math.max(graph?.maxTime ?? 0, 0)
   const visibleNodeIds = React.useMemo(
@@ -777,7 +779,7 @@ export function VisualizationCanvasView({
                 nodeFontSize={nodeFontSize}
                 canvasTheme={canvasTheme}
                 onNodeClick={onNodeClick}
-                onNodeDialogOpenChange={setIsNodeDialogOpen}
+                onNodeDialogOpenChange={handleNodeDialogOpenChange}
               />
             </div>
           </div>

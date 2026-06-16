@@ -69,6 +69,7 @@ export function CanvasGraph({
   const [openTouchNodeId, setOpenTouchNodeId] = React.useState<string | null>(
     null
   )
+  const activeTouchNodeId = !readOnly && !supportsHover ? openTouchNodeId : null
 
   React.useEffect(() => {
     if (
@@ -88,22 +89,8 @@ export function CanvasGraph({
   }, [])
 
   React.useEffect(() => {
-    if (supportsHover && openTouchNodeId !== null) {
-      setOpenTouchNodeId(null)
-    }
-  }, [openTouchNodeId, supportsHover])
-
-  React.useEffect(() => {
-    if (readOnly && openTouchNodeId !== null) {
-      setOpenTouchNodeId(null)
-    }
-  }, [openTouchNodeId, readOnly])
-
-  React.useEffect(() => {
-    onNodeDialogOpenChange?.(
-      !readOnly && !supportsHover && openTouchNodeId !== null
-    )
-  }, [onNodeDialogOpenChange, openTouchNodeId, readOnly, supportsHover])
+    onNodeDialogOpenChange?.(activeTouchNodeId !== null)
+  }, [activeTouchNodeId, onNodeDialogOpenChange])
 
   return (
     <>
@@ -413,7 +400,7 @@ export function CanvasGraph({
             <DialogHelper
               key={node.id}
               trigger={nodeButton}
-              open={openTouchNodeId === node.id}
+              open={activeTouchNodeId === node.id}
               setOpen={(open) => setOpenTouchNodeId(open ? node.id : null)}
               title={node.functionName}
               description="Inspect this recursion node."
