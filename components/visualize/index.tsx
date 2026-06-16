@@ -33,6 +33,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
+import { toast } from "sonner"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
@@ -269,6 +270,22 @@ export function Visualizer() {
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
   }, [executeWithArgs])
+
+  React.useEffect(() => {
+    if (!error) return
+
+    toast.error("Execution failed", {
+      description: error,
+    })
+  }, [error])
+
+  React.useEffect(() => {
+    if (!comparisonState.error) return
+
+    toast.error("Comparison failed", {
+      description: comparisonState.error,
+    })
+  }, [comparisonState.error])
 
   const buildDraft = React.useCallback(
     (inputs: EditorInputsState): VisualizationSessionDraftInput => ({

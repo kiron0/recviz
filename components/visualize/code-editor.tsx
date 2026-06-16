@@ -223,6 +223,7 @@ export function CodeEditor({
   onCustomParametersChange,
   constrainedLayout = false,
 }: CodeEditorProps) {
+  const activeDiagnosticRef = React.useRef<HTMLDivElement | null>(null)
   const schema = React.useMemo(() => {
     const snapshot = parameters.map((parameter) => parameter.type)
     return buildEditorSchema(() => snapshot, isCustomMode)
@@ -418,19 +419,38 @@ export function CodeEditor({
   }
 
   const formParams = parametersArray.fields
-  const activeDiagnostic: Pick<
-    ExecutionDiagnostic,
-    "title" | "message" | "suggestions" | "details"
-  > | null = diagnostic
-    ? diagnostic
-    : error
-      ? {
-          title: "Execution failed",
-          message: error,
-          suggestions: [],
-          details: undefined,
-        }
-      : null
+  const activeDiagnostic = React.useMemo<
+    Pick<
+      ExecutionDiagnostic,
+      "title" | "message" | "suggestions" | "details"
+    > | null
+  >(
+    () =>
+      diagnostic
+        ? diagnostic
+        : error
+          ? {
+              title: "Execution failed",
+              message: error,
+              suggestions: [],
+              details: undefined,
+            }
+          : null,
+    [diagnostic, error]
+  )
+
+  React.useEffect(() => {
+    if (!activeDiagnostic) return
+
+    const timeout = window.setTimeout(() => {
+      activeDiagnosticRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      })
+    }, 0)
+
+    return () => window.clearTimeout(timeout)
+  }, [activeDiagnostic])
 
   return (
     <Form {...form}>
@@ -695,6 +715,7 @@ export function CodeEditor({
 
             {activeDiagnostic && (
               <div
+                ref={activeDiagnosticRef}
                 role="alert"
                 aria-live="assertive"
                 className="border-destructive/30 bg-destructive/10 rounded-lg border p-4 text-sm"
