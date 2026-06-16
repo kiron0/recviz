@@ -20,7 +20,6 @@ import {
   getSavedVisualizationSessionsStorageKey,
   parseArguments,
   parseGlobalVariables,
-  parseSavedVisualizationSessions,
   parseVisualizationSession,
   RECURSION_TEMPLATES,
   removeSavedVisualizationSession,
@@ -39,70 +38,31 @@ import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
 import { useMediaQuery } from "./hooks/use-media-query"
+import { useSidebarLayout } from "./hooks/use-sidebar-layout"
+import { useVisualizerTelemetry } from "./hooks/use-visualizer-telemetry"
 import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
 import { TabletLayout } from "./layouts/tablet-layout"
+import {
+  buildInitialEditorInputsState,
+  loadCustomCode,
+  loadCustomParams,
+  loadOnboardingVisibility,
+  loadSavedSessions,
+  loadStoredDraft,
+  parseImportedSession,
+  persistCustomDraft,
+  persistDraft,
+  persistOnboardingCompletion,
+  persistSavedSessions,
+} from "./lib/persistence"
 import { OnboardingPanel } from "./onboarding-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
 import { VisualizationEmptyState } from "./visualization-empty-state"
 
-const LS_CUSTOM_CODE = Config.keys.customCode
-const LS_CUSTOM_PARAMS = Config.keys.customParams
 const TABLET_ONBOARDING_SHEET_DELAY_MS = 350
-
-function loadCustomCode(): string {
-  try {
-    return localStorage.getItem(LS_CUSTOM_CODE) ?? CUSTOM_BOILERPLATE_CODE
-  } catch {
-    return CUSTOM_BOILERPLATE_CODE
-  }
-}
-
-function loadCustomParams(): RecursionTemplateValue[] {
-  try {
-    const raw = localStorage.getItem(LS_CUSTOM_PARAMS)
-    if (!raw) return []
-    return JSON.parse(raw) as RecursionTemplateValue[]
-  } catch {
-    return []
-  }
-}
-
-function loadSavedSessions(storageKey: string): SavedVisualizationSession[] {
-  try {
-    const raw = localStorage.getItem(storageKey)
-    return raw ? parseSavedVisualizationSessions(JSON.parse(raw)) : []
-  } catch {
-    return []
-  }
-}
-
-function loadShouldShowOnboarding(): boolean {
-  try {
-    const raw = localStorage.getItem(Config.keys.onboarding)
-    if (!raw) return true
-
-    if (raw === "completed") {
-      return false
-    }
-
-    const parsed = JSON.parse(raw) as { expiresAt?: number } | null
-    if (typeof parsed?.expiresAt !== "number") {
-      return true
-    }
-
-    if (parsed.expiresAt <= Date.now()) {
-      localStorage.removeItem(Config.keys.onboarding)
-      return true
-    }
-
-    return false
-  } catch {
-    return true
-  }
-}
 
 function buildParameterRows(parameters: RecursionTemplateValue[]) {
   return parameters.map((parameter) => ({
@@ -140,19 +100,6 @@ function buildTemplateEditorInputs(
   }
 }
 
-function parseImportedSession(rawValue: string) {
-  const trimmed = rawValue.trim()
-  if (!trimmed) {
-    throw new Error("Provide an exported JSON snapshot.")
-  }
-
-  if (!trimmed.startsWith("{")) {
-    throw new Error("Imports only support exported JSON snapshots.")
-  }
-
-  return parseVisualizationSession(JSON.parse(trimmed))
-}
-
 export function Visualizer() {
   const [selectedTemplate, setSelectedTemplate] = React.useState("fibonacci")
   const [code, setCode] = React.useState(RECURSION_TEMPLATES.fibonacci.code)
@@ -166,16 +113,12 @@ export function Visualizer() {
     RecursionTemplateValue[]
   >([])
   const [editorInputs, setEditorInputs] = React.useState<EditorInputsState>(
-    () => buildTemplateEditorInputs("fibonacci")
+    () => buildInitialEditorInputsState(buildTemplateEditorInputs("fibonacci"))
   )
   const [editorSeedVersion, setEditorSeedVersion] = React.useState(0)
   const [savedSessions, setSavedSessions] = React.useState<
     SavedVisualizationSession[]
-  >(() =>
-    loadSavedSessions(
-      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey)
-    )
-  )
+  >(() => loadSavedSessions())
   const [restoreSource, setRestoreSource] = React.useState<
     PendingWorkspaceExecution["source"] | null
   >(null)
@@ -189,15 +132,8 @@ export function Visualizer() {
       comparison: null,
     }
   )
-  const [activeMobilePanel, setActiveMobilePanel] = React.useState<
-    "editor" | "options" | "insights" | null
-  >(null)
-  const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
-  const [leftSidebarCollapsed, setLeftSidebarCollapsed] = React.useState(false)
-  const [rightSidebarCollapsed, setRightSidebarCollapsed] =
-    React.useState(false)
   const [showOnboarding, setShowOnboarding] = React.useState(
-    loadShouldShowOnboarding
+    loadOnboardingVisibility
   )
   const hasHydratedRef = React.useRef(false)
   const pendingWorkspaceExecutionRef =
@@ -208,6 +144,7 @@ export function Visualizer() {
   ] = React.useState(0)
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
+  const trackVisualizerEvent = useVisualizerTelemetry()
   const lastCustomDraftRef = React.useRef<{
     code: string
     customParams: RecursionTemplateValue[]
@@ -223,6 +160,20 @@ export function Visualizer() {
     () => getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
     []
   )
+  const {
+    setActiveMobilePanel,
+    setIsTabletInsightsOpen,
+    leftSidebarCollapsed,
+    setLeftSidebarCollapsed,
+    rightSidebarCollapsed,
+    setRightSidebarCollapsed,
+    isTabletViewport,
+    visibleMobilePanel,
+    visibleTabletInsightsOpen,
+  } = useSidebarLayout({
+    isMobileViewport,
+    isDesktopViewport,
+  })
 
   const template = isCustomMode
     ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
@@ -264,12 +215,6 @@ export function Visualizer() {
   const hasVisualization = Boolean(trace && treeRoot)
   const isRestoringSession = restoreSource !== null
   const isBusy = isLoading || isRestoringSession
-  const isTabletViewport =
-    isMobileViewport === false && isDesktopViewport === false
-  const visibleMobilePanel = isMobileViewport ? activeMobilePanel : null
-  const visibleTabletInsightsOpen = isTabletViewport
-    ? isTabletInsightsOpen
-    : false
 
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
@@ -402,9 +347,9 @@ export function Visualizer() {
             source: "shared",
           })
         } else {
-          const draft = localStorage.getItem(Config.keys.storageKey)
+          const draft = loadStoredDraft()
           if (draft) {
-            applySession(parseVisualizationSession(JSON.parse(draft)))
+            applySession(parseVisualizationSession(draft))
           }
         }
       } catch {
@@ -426,8 +371,7 @@ export function Visualizer() {
     }
 
     try {
-      localStorage.setItem(LS_CUSTOM_CODE, code)
-      localStorage.setItem(LS_CUSTOM_PARAMS, JSON.stringify(customParams))
+      persistCustomDraft(code, customParams)
     } catch {}
   }, [code, customParams, editorInputs, isCustomMode])
 
@@ -435,8 +379,7 @@ export function Visualizer() {
     if (!hasHydratedRef.current) return
 
     try {
-      const session = buildVisualizationSession(buildDraft(editorInputs))
-      localStorage.setItem(Config.keys.storageKey, JSON.stringify(session))
+      persistDraft(buildVisualizationSession(buildDraft(editorInputs)))
     } catch {}
   }, [buildDraft, editorInputs])
 
@@ -444,27 +387,18 @@ export function Visualizer() {
     if (!hasHydratedRef.current) return
 
     try {
-      localStorage.setItem(
-        savedSessionsStorageKey,
-        JSON.stringify(savedSessions)
-      )
+      persistSavedSessions(savedSessionsStorageKey, savedSessions)
     } catch {}
   }, [savedSessions, savedSessionsStorageKey])
 
   const completeOnboarding = React.useCallback(() => {
-    try {
-      localStorage.setItem(
-        Config.keys.onboarding,
-        JSON.stringify({
-          expiresAt: Date.now() + Config.keys.onboardingTtl,
-        })
-      )
-    } catch {}
+    persistOnboardingCompletion()
   }, [])
 
   const openOnboarding = React.useCallback(() => {
+    trackVisualizerEvent("onboarding.open")
     setShowOnboarding(true)
-  }, [])
+  }, [trackVisualizerEvent])
 
   const handleBeforeOnboardingStepChange = React.useCallback(
     async (nextStep: number, currentStep: number) => {
@@ -490,10 +424,11 @@ export function Visualizer() {
         )
       }
     },
-    [isTabletViewport]
+    [isTabletViewport, setIsTabletInsightsOpen]
   )
 
   const handleTemplateSelect = (templateName: string) => {
+    trackVisualizerEvent("template.change", { templateName })
     const nextInputs =
       templateName === CUSTOM_TEMPLATE_KEY
         ? (() => {
@@ -585,6 +520,7 @@ export function Visualizer() {
 
   const handleLoadSession = React.useCallback(
     (id: string) => {
+      trackVisualizerEvent("workspace.load", { id })
       const session = savedSessions.find((entry) => entry.id === id)
       if (!session) {
         throw new Error("That saved visualization no longer exists.")
@@ -595,7 +531,7 @@ export function Visualizer() {
 
       return `Loaded "${session.name}" and reran the visualization.`
     },
-    [applySession, savedSessions]
+    [applySession, savedSessions, trackVisualizerEvent]
   )
 
   const handleDeleteSession = React.useCallback(
@@ -636,7 +572,7 @@ export function Visualizer() {
 
   const handleImportSession = React.useCallback(
     (rawValue: string) => {
-      const session = parseImportedSession(rawValue)
+      const session = parseVisualizationSession(parseImportedSession(rawValue))
       applySession(session, {
         rerun: true,
         animate: false,
@@ -847,9 +783,15 @@ export function Visualizer() {
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
             leftSidebarCollapsed={leftSidebarCollapsed}
-            onLeftSidebarCollapsedChange={setLeftSidebarCollapsed}
+            onLeftSidebarCollapsedChange={(collapsed) => {
+              trackVisualizerEvent("sidebar.left", { collapsed })
+              setLeftSidebarCollapsed(collapsed)
+            }}
             rightSidebarCollapsed={rightSidebarCollapsed}
-            onRightSidebarCollapsedChange={setRightSidebarCollapsed}
+            onRightSidebarCollapsedChange={(collapsed) => {
+              trackVisualizerEvent("sidebar.right", { collapsed })
+              setRightSidebarCollapsed(collapsed)
+            }}
           />
         ) : isTabletViewport ? (
           <TabletLayout
@@ -860,7 +802,10 @@ export function Visualizer() {
             insightsOpen={visibleTabletInsightsOpen}
             insightsLocked={showOnboarding && visibleTabletInsightsOpen}
             leftSidebarCollapsed={leftSidebarCollapsed}
-            onLeftSidebarCollapsedChange={setLeftSidebarCollapsed}
+            onLeftSidebarCollapsedChange={(collapsed) => {
+              trackVisualizerEvent("sidebar.left", { collapsed })
+              setLeftSidebarCollapsed(collapsed)
+            }}
             onInsightsOpenChange={setIsTabletInsightsOpen}
           />
         ) : (

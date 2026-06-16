@@ -190,7 +190,26 @@ vi.mock("@/components/visualize/canvas", () => ({
 }))
 
 vi.mock("@/components/visualize/control-panel", () => ({
-  ControlPanel: () => <div>Mock Control Panel</div>,
+  ControlPanel: ({
+    onRightSidebarCollapsedChange,
+    rightSidebarCollapsed,
+  }: {
+    onRightSidebarCollapsedChange?: (collapsed: boolean) => void
+    rightSidebarCollapsed?: boolean
+  }) => (
+    <div>
+      <div>Mock Control Panel</div>
+      {typeof onRightSidebarCollapsedChange === "function" &&
+      rightSidebarCollapsed === false ? (
+        <button
+          type="button"
+          onClick={() => onRightSidebarCollapsedChange(true)}
+        >
+          Collapse Right Sidebar
+        </button>
+      ) : null}
+    </div>
+  ),
 }))
 
 vi.mock("@/components/visualize/onboarding-panel", () => ({
@@ -690,5 +709,57 @@ describe("Visualizer", () => {
         /The function threw an error while the sandbox was building the recursion trace/i
       )
     ).toBeInTheDocument()
+  })
+
+  it("collapses and reopens the left desktop sidebar with zero-width hidden state", async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Visualizer />)
+
+    const desktopGrid = container.querySelector(
+      ".grid.min-h-0.flex-1"
+    ) as HTMLElement
+    expect(desktopGrid.style.gridTemplateColumns).toContain("356px")
+
+    await user.click(
+      screen.getByRole("button", { name: "Collapse left sidebar" })
+    )
+
+    expect(desktopGrid.style.gridTemplateColumns).toContain("0px")
+    expect(
+      screen.getByRole("button", { name: "Expand left sidebar" })
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Expand left sidebar" })
+    )
+
+    expect(desktopGrid.style.gridTemplateColumns).toContain("356px")
+  })
+
+  it("collapses and reopens the right desktop sidebar from options control", async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Visualizer />)
+
+    const desktopGrid = container.querySelector(
+      ".grid.min-h-0.flex-1"
+    ) as HTMLElement
+    expect(desktopGrid.style.gridTemplateColumns).toContain("336px")
+
+    await user.click(
+      screen.getByRole("button", { name: "Collapse Right Sidebar" })
+    )
+
+    expect(desktopGrid.style.gridTemplateColumns).toMatch(
+      /356px minmax\(0,1fr\) 0px/
+    )
+    expect(
+      screen.getByRole("button", { name: "Expand right sidebar" })
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole("button", { name: "Expand right sidebar" })
+    )
+
+    expect(desktopGrid.style.gridTemplateColumns).toContain("336px")
   })
 })

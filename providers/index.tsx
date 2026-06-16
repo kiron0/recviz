@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next"
 import NextTopLoader from "nextjs-toploader"
 
 import { Toaster } from "@/components/ui/sonner"
+import { AppErrorBoundary } from "@/components/app-error-boundary"
 
 import { ThemeProvider } from "./theme-provider"
 
@@ -13,14 +14,16 @@ export function Providers({
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme="light"
       enableSystem={false}
       disableTransitionOnChange
     >
-      <main>{children}</main>
-      <Toaster richColors position="top-right" />
-      <NextTopLoader showForHashAnchor={false} />
-      <Analytics />
+      <AppErrorBoundary>
+        <main>{children}</main>
+        <Toaster richColors position="top-right" />
+        <NextTopLoader showForHashAnchor={false} />
+        <Analytics />
+      </AppErrorBoundary>
     </ThemeProvider>
   )
 }
