@@ -2,6 +2,7 @@ import type { InsightsPanelsProps } from "@/types"
 
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
+import { ScrollReveal } from "@/components/scroll-reveal"
 
 import { ComparisonPanel } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
@@ -87,40 +88,49 @@ export function InsightsPanels({
         onExportSession={onExportSession}
         onImportSession={onImportSession}
       />
-      <ExecutionStatsPanel
-        totalSteps={totalSteps}
-        result={result}
-        executionTime={executionTime}
-        memoHits={memoHits}
-        totalCalls={totalCalls}
-        maxDepth={maxDepth}
-      />
-      <DerivedInsightsPanel
-        trace={trace}
-        comparison={comparisonState.comparison}
-      />
-      <StateAnalysisPanel
-        trace={trace}
-        currentStep={currentStep}
-        enableMemoization={enableMemoization}
-      />
+      <ScrollReveal delay={0.04} y={20}>
+        <ExecutionStatsPanel
+          totalSteps={totalSteps}
+          result={result}
+          executionTime={executionTime}
+          memoHits={memoHits}
+          totalCalls={totalCalls}
+          maxDepth={maxDepth}
+        />
+      </ScrollReveal>
+      <ScrollReveal delay={0.08} y={20}>
+        <DerivedInsightsPanel
+          trace={trace}
+          comparison={comparisonState.comparison}
+        />
+      </ScrollReveal>
+      <ScrollReveal delay={0.12} y={20}>
+        <StateAnalysisPanel
+          trace={trace}
+          currentStep={currentStep}
+          enableMemoization={enableMemoization}
+        />
+      </ScrollReveal>
       {selectedNode ? (
-        <NodeDetailsPanel node={selectedNode} />
+        <ScrollReveal delay={0.16} y={20}>
+          <NodeDetailsPanel node={selectedNode} />
+        </ScrollReveal>
       ) : (
-        <div
-          data-onboarding-target="node-details-empty"
-          className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-        >
-          <Label>Node Details</Label>
-          <p className="text-muted-foreground text-sm">
-            Click any node in the graph to inspect its arguments and return
-            value.
-          </p>
-          <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-            The canvas nodes represent individual recursive calls. Select one to
-            inspect its full inputs and output here.
+        <ScrollReveal delay={0.16} y={20}>
+          <div
+            data-onboarding-target="node-details-empty"
+            className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+          >
+            <Label>Node Details</Label>
+            <p className="text-muted-foreground text-sm">
+              Click any node in graph to inspect its arguments and return value.
+            </p>
+            <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+              Canvas nodes represent individual recursive calls. Select one to
+              inspect full inputs and output here.
+            </div>
           </div>
-        </div>
+        </ScrollReveal>
       )}
     </div>
   )

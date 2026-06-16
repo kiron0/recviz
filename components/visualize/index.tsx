@@ -80,7 +80,24 @@ function loadSavedSessions(storageKey: string): SavedVisualizationSession[] {
 
 function loadShouldShowOnboarding(): boolean {
   try {
-    return !localStorage.getItem(Config.keys.onboarding)
+    const raw = localStorage.getItem(Config.keys.onboarding)
+    if (!raw) return true
+
+    if (raw === "completed") {
+      return false
+    }
+
+    const parsed = JSON.parse(raw) as { expiresAt?: number } | null
+    if (typeof parsed?.expiresAt !== "number") {
+      return true
+    }
+
+    if (parsed.expiresAt <= Date.now()) {
+      localStorage.removeItem(Config.keys.onboarding)
+      return true
+    }
+
+    return false
   } catch {
     return true
   }
@@ -415,7 +432,12 @@ export function Visualizer() {
 
   const completeOnboarding = React.useCallback(() => {
     try {
-      localStorage.setItem(Config.keys.onboarding, "completed")
+      localStorage.setItem(
+        Config.keys.onboarding,
+        JSON.stringify({
+          expiresAt: Date.now() + Config.keys.onboardingTtl,
+        })
+      )
     } catch {}
   }, [])
 
