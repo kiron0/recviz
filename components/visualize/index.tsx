@@ -2,12 +2,8 @@
 
 import * as React from "react"
 import { Config } from "@/config"
-import type {
-  ComparisonState,
-  EditorInputsState,
-  PendingWorkspaceExecution,
-} from "@/types"
-import type { RecursionNode, RecursionTemplateValue } from "@/utils"
+import type { EditorInputsState, PendingWorkspaceExecution } from "@/types"
+import type { RecursionTemplateValue } from "@/utils"
 import {
   buildVisualizationSession,
   CUSTOM_BOILERPLATE_CODE,
@@ -15,17 +11,14 @@ import {
   decodeVisualizationSession,
   DEFAULT_MAX_STEPS,
   encodeVisualizationSession,
-  executeRecursiveFunction,
   extractFunctionName,
   getSavedVisualizationSessionsStorageKey,
   parseArguments,
   parseGlobalVariables,
-  parseVisualizationSession,
   RECURSION_TEMPLATES,
   removeSavedVisualizationSession,
   summarizeComparisonSnapshot,
   upsertSavedVisualizationSession,
-  type SavedVisualizationSession,
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/utils"
@@ -39,13 +32,18 @@ import { CodeEditor } from "./code-editor"
 import { ControlPanel } from "./control-panel"
 import { useMediaQuery } from "./hooks/use-media-query"
 import { useSidebarLayout } from "./hooks/use-sidebar-layout"
+import { useVisualizerState } from "./hooks/use-visualizer-state"
 import { useVisualizerTelemetry } from "./hooks/use-visualizer-telemetry"
 import { InsightsPanels } from "./insights-panels"
 import { DesktopLayout } from "./layouts/desktop-layout"
 import { MobileLayout } from "./layouts/mobile-layout"
 import { TabletLayout } from "./layouts/tablet-layout"
 import {
-  buildInitialEditorInputsState,
+  buildTemplateEditorInputs,
+  syncCustomParameterState,
+} from "./lib/editor-state"
+import {
+  clearStoredDraft,
   loadCustomCode,
   loadCustomParams,
   loadOnboardingVisibility,
@@ -57,6 +55,7 @@ import {
   persistOnboardingCompletion,
   persistSavedSessions,
 } from "./lib/persistence"
+import { executeRecursiveFunctionWithWorker } from "./lib/worker-client"
 import { OnboardingPanel } from "./onboarding-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
@@ -64,77 +63,16 @@ import { VisualizationEmptyState } from "./visualization-empty-state"
 
 const TABLET_ONBOARDING_SHEET_DELAY_MS = 350
 
-function buildParameterRows(parameters: RecursionTemplateValue[]) {
-  return parameters.map((parameter) => ({
-    name: parameter.name,
-    value: String(parameter.defaultValue),
-  }))
-}
-
-function buildGlobalRows(globalVariables?: RecursionTemplateValue[]) {
-  if (!globalVariables || globalVariables.length === 0) {
-    return [{ name: "", value: "" }]
-  }
-
-  return globalVariables.map((variable) => ({
-    name: variable.name,
-    value: String(variable.defaultValue),
-  }))
-}
-
-function buildTemplateEditorInputs(
-  templateName: string,
-  customParams: RecursionTemplateValue[] = []
-): EditorInputsState {
-  const template =
-    templateName === CUSTOM_TEMPLATE_KEY
-      ? {
-          ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY],
-          parameters: customParams,
-        }
-      : RECURSION_TEMPLATES[templateName]
-
-  return {
-    parameters: buildParameterRows(template.parameters),
-    globals: buildGlobalRows(template.globalVariables),
-  }
-}
-
 export function Visualizer() {
-  const [selectedTemplate, setSelectedTemplate] = React.useState("fibonacci")
-  const [code, setCode] = React.useState(RECURSION_TEMPLATES.fibonacci.code)
-  const [enableStepByStepAnimation, setEnableStepByStepAnimation] =
-    React.useState(true)
-  const [enableMemoization, setEnableMemoization] = React.useState(false)
-  const [selectedNode, setSelectedNode] = React.useState<RecursionNode | null>(
-    null
+  const initialSavedSessions = React.useMemo(() => loadSavedSessions(), [])
+  const initialOnboardingVisibility = React.useMemo(
+    () => loadOnboardingVisibility(),
+    []
   )
-  const [customParams, setCustomParams] = React.useState<
-    RecursionTemplateValue[]
-  >([])
-  const [editorInputs, setEditorInputs] = React.useState<EditorInputsState>(
-    () => buildInitialEditorInputsState(buildTemplateEditorInputs("fibonacci"))
-  )
-  const [editorSeedVersion, setEditorSeedVersion] = React.useState(0)
-  const [savedSessions, setSavedSessions] = React.useState<
-    SavedVisualizationSession[]
-  >(() => loadSavedSessions())
-  const [restoreSource, setRestoreSource] = React.useState<
-    PendingWorkspaceExecution["source"] | null
-  >(null)
-  const [activeSavedSessionId, setActiveSavedSessionId] = React.useState<
-    string | null
-  >(null)
-  const [comparisonState, setComparisonState] = React.useState<ComparisonState>(
-    {
-      isLoading: false,
-      error: null,
-      comparison: null,
-    }
-  )
-  const [showOnboarding, setShowOnboarding] = React.useState(
-    loadOnboardingVisibility
-  )
+  const { state, actions } = useVisualizerState({
+    savedSessions: initialSavedSessions,
+    showOnboarding: initialOnboardingVisibility,
+  })
   const hasHydratedRef = React.useRef(false)
   const pendingWorkspaceExecutionRef =
     React.useRef<PendingWorkspaceExecution | null>(null)
@@ -154,8 +92,46 @@ export function Visualizer() {
     customParams: [],
     inputs: buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY),
   })
+  const lastEditorInputsRef = React.useRef<EditorInputsState>(
+    buildTemplateEditorInputs("fibonacci")
+  )
+
+  const {
+    selectedTemplate,
+    code,
+    enableStepByStepAnimation,
+    enableMemoization,
+    selectedNode,
+    customParams,
+    editorInputs,
+    editorSeedVersion,
+    savedSessions,
+    restoreSource,
+    activeSavedSessionId,
+    comparisonState,
+    showOnboarding,
+    draftPersistence,
+  } = state
+  const {
+    setCode,
+    setSelectedNode,
+    setCustomParams,
+    setEditorInputs,
+    setSavedSessions,
+    setRestoreSource,
+    setActiveSavedSessionId,
+    setShowOnboarding,
+    setEnableStepByStepAnimation,
+    setEnableMemoization,
+    setComparisonState,
+    resetComparisonState,
+    applySessionState,
+    selectTemplateState,
+    setDraftPersistence,
+  } = actions
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
+  const hasStoredDraft = draftPersistence.status !== "idle"
   const savedSessionsStorageKey = React.useMemo(
     () => getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
     []
@@ -175,16 +151,16 @@ export function Visualizer() {
     isDesktopViewport,
   })
 
-  const template = isCustomMode
-    ? { ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY], parameters: customParams }
-    : RECURSION_TEMPLATES[selectedTemplate]
-  const resetComparisonState = React.useCallback(() => {
-    setComparisonState({
-      isLoading: false,
-      error: null,
-      comparison: null,
-    })
-  }, [])
+  const template = React.useMemo(
+    () =>
+      isCustomMode
+        ? {
+            ...RECURSION_TEMPLATES[CUSTOM_TEMPLATE_KEY],
+            parameters: customParams,
+          }
+        : RECURSION_TEMPLATES[selectedTemplate],
+    [customParams, isCustomMode, selectedTemplate]
+  )
 
   const {
     trace,
@@ -268,48 +244,36 @@ export function Visualizer() {
         source?: PendingWorkspaceExecution["source"]
       }
     ) => {
-      const nextSelectedTemplate = session.selectedTemplate
       const nextCustomParams = session.customParams ?? []
-      const nextInputs = {
-        parameters:
-          session.parameters.length > 0
-            ? session.parameters
-            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
-                .parameters,
-        globals:
-          session.globals.length > 0
-            ? session.globals
-            : buildTemplateEditorInputs(nextSelectedTemplate, nextCustomParams)
-                .globals,
-      }
+      const nextInputs = buildTemplateEditorInputs(
+        session.selectedTemplate,
+        nextCustomParams
+      )
 
-      setSelectedTemplate(nextSelectedTemplate)
-      setCode(session.code)
-      setCustomParams(nextCustomParams)
-      setEnableStepByStepAnimation(session.settings.enableStepByStepAnimation)
-      setEnableMemoization(session.settings.enableMemoization)
+      applySessionState(
+        session,
+        options?.rerun ? (options.source ?? "saved") : null
+      )
       setExecutionSpeed(session.settings.executionSpeed)
-      setEditorInputs(nextInputs)
       if (options?.rerun) {
         const source = options.source ?? "saved"
-        setRestoreSource(source)
         pendingWorkspaceExecutionRef.current = {
-          args: nextInputs.parameters.map((parameter) => parameter.value),
-          globals: nextInputs.globals,
+          args: (session.parameters.length > 0
+            ? session.parameters
+            : nextInputs.parameters
+          ).map((parameter) => parameter.value),
+          globals:
+            session.globals.length > 0 ? session.globals : nextInputs.globals,
           animate: options.animate ?? false,
           source,
         }
         setPendingWorkspaceExecutionVersion((value) => value + 1)
       } else {
-        setRestoreSource(null)
         pendingWorkspaceExecutionRef.current = null
       }
-      setEditorSeedVersion((value) => value + 1)
-      setSelectedNode(null)
       clearExecution()
-      resetComparisonState()
     },
-    [clearExecution, resetComparisonState, setExecutionSpeed]
+    [applySessionState, clearExecution, setExecutionSpeed]
   )
 
   React.useEffect(() => {
@@ -333,7 +297,7 @@ export function Visualizer() {
     }
 
     void runRestore()
-  }, [pendingWorkspaceExecutionVersion])
+  }, [pendingWorkspaceExecutionVersion, setRestoreSource, setSelectedNode])
 
   React.useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -346,10 +310,20 @@ export function Visualizer() {
             animate: false,
             source: "shared",
           })
+          setDraftPersistence({
+            status: "restored",
+            message: "Loaded shared snapshot.",
+            updatedAt: new Date().toLocaleTimeString(),
+          })
         } else {
           const draft = loadStoredDraft()
           if (draft) {
-            applySession(parseVisualizationSession(draft))
+            applySession(draft)
+            setDraftPersistence({
+              status: "restored",
+              message: "Restored local draft.",
+              updatedAt: new Date().toLocaleTimeString(),
+            })
           }
         }
       } catch {
@@ -359,7 +333,7 @@ export function Visualizer() {
     }, 0)
 
     return () => window.clearTimeout(timeout)
-  }, [applySession, savedSessionsStorageKey])
+  }, [applySession, savedSessionsStorageKey, setDraftPersistence])
 
   React.useEffect(() => {
     if (!isCustomMode) return
@@ -379,9 +353,19 @@ export function Visualizer() {
     if (!hasHydratedRef.current) return
 
     try {
+      setDraftPersistence({
+        status: "saving",
+        message: "Saving draft...",
+        updatedAt: null,
+      })
       persistDraft(buildVisualizationSession(buildDraft(editorInputs)))
+      setDraftPersistence({
+        status: "saved",
+        message: "Draft saved locally.",
+        updatedAt: new Date().toLocaleTimeString(),
+      })
     } catch {}
-  }, [buildDraft, editorInputs])
+  }, [buildDraft, editorInputs, setDraftPersistence])
 
   React.useEffect(() => {
     if (!hasHydratedRef.current) return
@@ -398,7 +382,7 @@ export function Visualizer() {
   const openOnboarding = React.useCallback(() => {
     trackVisualizerEvent("onboarding.open")
     setShowOnboarding(true)
-  }, [trackVisualizerEvent])
+  }, [setShowOnboarding, trackVisualizerEvent])
 
   const handleBeforeOnboardingStepChange = React.useCallback(
     async (nextStep: number, currentStep: number) => {
@@ -429,32 +413,43 @@ export function Visualizer() {
 
   const handleTemplateSelect = (templateName: string) => {
     trackVisualizerEvent("template.change", { templateName })
-    const nextInputs =
+    const nextTemplateState =
       templateName === CUSTOM_TEMPLATE_KEY
         ? (() => {
             const remembered = lastCustomDraftRef.current
             if (remembered.code !== CUSTOM_BOILERPLATE_CODE) {
-              setCustomParams(remembered.customParams)
-              setCode(remembered.code)
-              return remembered.inputs
+              return {
+                code: remembered.code,
+                customParams: remembered.customParams,
+                editorInputs: remembered.inputs,
+              }
             }
 
             const savedCode = loadCustomCode()
             const savedParams = loadCustomParams()
-            setCustomParams(savedParams)
-            setCode(savedCode)
-            return buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY, savedParams)
+            const synced = syncCustomParameterState(
+              savedCode,
+              savedParams,
+              buildTemplateEditorInputs(CUSTOM_TEMPLATE_KEY, savedParams)
+            )
+            return {
+              code: savedCode,
+              customParams: synced.params,
+              editorInputs: synced.inputs,
+            }
           })()
-        : buildTemplateEditorInputs(templateName)
+        : {
+            code: RECURSION_TEMPLATES[templateName].code,
+            customParams: [],
+            editorInputs: buildTemplateEditorInputs(templateName),
+          }
 
-    if (templateName !== CUSTOM_TEMPLATE_KEY) {
-      setCode(RECURSION_TEMPLATES[templateName].code)
-    }
-
-    setSelectedTemplate(templateName)
-    setEditorInputs(nextInputs)
-    setEditorSeedVersion((value) => value + 1)
-    setActiveSavedSessionId(null)
+    selectTemplateState({
+      templateName,
+      code: nextTemplateState.code,
+      customParams: nextTemplateState.customParams,
+      editorInputs: nextTemplateState.editorInputs,
+    })
     resetComparisonState()
     clearExecutionFeedback()
   }
@@ -463,17 +458,47 @@ export function Visualizer() {
     setCustomParams(params)
   }
 
+  const handleCodeChange = React.useCallback(
+    (nextCode: string) => {
+      setCode(nextCode)
+      clearExecutionFeedback()
+
+      if (!isCustomMode) {
+        return
+      }
+
+      const syncedState = syncCustomParameterState(
+        nextCode,
+        customParams,
+        editorInputs
+      )
+
+      setCustomParams(syncedState.params)
+      setEditorInputs(syncedState.inputs)
+    },
+    [
+      clearExecutionFeedback,
+      customParams,
+      editorInputs,
+      isCustomMode,
+      setCode,
+      setCustomParams,
+      setEditorInputs,
+    ]
+  )
+
   const handleExecute = (
     args: string[],
     globalVariables: Array<{ name: string; value: string }>
   ) => {
-    setEditorInputs((current) => ({
-      parameters: current.parameters.map((parameter, index) => ({
+    setEditorInputs({
+      parameters: editorInputs.parameters.map((parameter, index) => ({
         name: parameter.name,
         value: args[index] ?? parameter.value,
       })),
-      globals: globalVariables.length > 0 ? globalVariables : current.globals,
-    }))
+      globals:
+        globalVariables.length > 0 ? globalVariables : editorInputs.globals,
+    })
     setSelectedNode(null)
     resetComparisonState()
     executeWithArgs(args, globalVariables)
@@ -487,9 +512,19 @@ export function Visualizer() {
 
   const handleEditorStateChange = React.useCallback(
     (inputs: EditorInputsState) => {
+      const previousInputs = lastEditorInputsRef.current
+      lastEditorInputsRef.current = inputs
+
+      if (
+        JSON.stringify(previousInputs) !== JSON.stringify(inputs) &&
+        (error || diagnostic)
+      ) {
+        clearExecutionFeedback()
+      }
+
       setEditorInputs(inputs)
     },
-    []
+    [clearExecutionFeedback, diagnostic, error, setEditorInputs]
   )
 
   const handleSaveSession = React.useCallback(
@@ -506,8 +541,8 @@ export function Visualizer() {
         name: normalizedName,
       })
 
-      setSavedSessions((current) =>
-        upsertSavedVisualizationSession(current, session, normalizedName)
+      setSavedSessions(
+        upsertSavedVisualizationSession(savedSessions, session, normalizedName)
       )
       setActiveSavedSessionId(session.id)
 
@@ -515,7 +550,13 @@ export function Visualizer() {
         ? `Updated "${normalizedName}" in your ${Config.title} workspace.`
         : `Saved "${normalizedName}" to your ${Config.title} workspace.`
     },
-    [activeSavedSessionId, buildDraft, savedSessions]
+    [
+      activeSavedSessionId,
+      buildDraft,
+      savedSessions,
+      setActiveSavedSessionId,
+      setSavedSessions,
+    ]
   )
 
   const handleLoadSession = React.useCallback(
@@ -531,7 +572,7 @@ export function Visualizer() {
 
       return `Loaded "${session.name}" and reran the visualization.`
     },
-    [applySession, savedSessions, trackVisualizerEvent]
+    [applySession, savedSessions, setActiveSavedSessionId, trackVisualizerEvent]
   )
 
   const handleDeleteSession = React.useCallback(
@@ -541,16 +582,19 @@ export function Visualizer() {
         throw new Error("That saved visualization no longer exists.")
       }
 
-      setSavedSessions((current) =>
-        removeSavedVisualizationSession(current, id)
-      )
+      setSavedSessions(removeSavedVisualizationSession(savedSessions, id))
       if (activeSavedSessionId === id) {
         setActiveSavedSessionId(null)
       }
 
       return `Deleted "${session.name}".`
     },
-    [activeSavedSessionId, savedSessions]
+    [
+      activeSavedSessionId,
+      savedSessions,
+      setActiveSavedSessionId,
+      setSavedSessions,
+    ]
   )
 
   const handleCreateShareUrl = React.useCallback(
@@ -572,7 +616,7 @@ export function Visualizer() {
 
   const handleImportSession = React.useCallback(
     (rawValue: string) => {
-      const session = parseVisualizationSession(parseImportedSession(rawValue))
+      const session = parseImportedSession(rawValue)
       applySession(session, {
         rerun: true,
         animate: false,
@@ -582,8 +626,31 @@ export function Visualizer() {
 
       return `Imported "${session.name ?? session.selectedTemplate}" and reran the visualization.`
     },
-    [applySession]
+    [applySession, setActiveSavedSessionId]
   )
+
+  const handleClearStoredDraft = React.useCallback(() => {
+    clearStoredDraft()
+    setDraftPersistence({
+      status: "idle",
+      message: "Draft cleared.",
+      updatedAt: new Date().toLocaleTimeString(),
+    })
+  }, [setDraftPersistence])
+
+  const handleReloadStoredDraft = React.useCallback(() => {
+    const draft = loadStoredDraft()
+    if (!draft) {
+      throw new Error("No stored draft found.")
+    }
+
+    applySession(draft)
+    setDraftPersistence({
+      status: "restored",
+      message: "Reloaded local draft.",
+      updatedAt: new Date().toLocaleTimeString(),
+    })
+  }, [applySession, setDraftPersistence])
 
   const handleRunComparison = React.useCallback(async () => {
     try {
@@ -609,22 +676,22 @@ export function Visualizer() {
       )
 
       const [plainResult, memoizedResult] = await Promise.all([
-        executeRecursiveFunction(
+        executeRecursiveFunctionWithWorker({
           code,
           functionName,
           args,
           globalVariables,
-          false,
-          DEFAULT_MAX_STEPS
-        ),
-        executeRecursiveFunction(
+          enableMemoization: false,
+          maxSteps: DEFAULT_MAX_STEPS,
+        }),
+        executeRecursiveFunctionWithWorker({
           code,
           functionName,
           args,
           globalVariables,
-          true,
-          DEFAULT_MAX_STEPS
-        ),
+          enableMemoization: true,
+          maxSteps: DEFAULT_MAX_STEPS,
+        }),
       ])
 
       if (!plainResult.success) {
@@ -657,7 +724,13 @@ export function Visualizer() {
         comparison: null,
       })
     }
-  }, [code, editorInputs.globals, editorInputs.parameters, template.parameters])
+  }, [
+    code,
+    editorInputs.globals,
+    editorInputs.parameters,
+    setComparisonState,
+    template.parameters,
+  ])
 
   if (isMobileViewport === undefined || isDesktopViewport === undefined) {
     return null
@@ -672,7 +745,7 @@ export function Visualizer() {
 
   const codeEditorProps = {
     code,
-    onCodeChange: setCode,
+    onCodeChange: handleCodeChange,
     globalVariables: template.globalVariables,
     parameters: template.parameters,
     initialParameterValues: editorInputs.parameters,
@@ -708,6 +781,19 @@ export function Visualizer() {
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
       showControlPanel={!isMobileViewport}
+      debugInfo={{
+        selectedTemplate,
+        isMobileViewport,
+        isDesktopViewport,
+        leftSidebarCollapsed,
+        rightSidebarCollapsed,
+        restoreSource,
+        hasVisualization,
+      }}
+      draftPersistence={draftPersistence}
+      hasStoredDraft={hasStoredDraft}
+      onClearStoredDraft={handleClearStoredDraft}
+      onReloadStoredDraft={handleReloadStoredDraft}
       rightSidebarCollapsed={isDesktopViewport ? rightSidebarCollapsed : false}
       onRightSidebarCollapsedChange={
         isDesktopViewport ? setRightSidebarCollapsed : undefined

@@ -36,6 +36,14 @@ interface WorkspacePanelProps {
   editorState: EditorSnapshot
   hasVisualization: boolean
   isLoading?: boolean
+  draftPersistence?: {
+    status: "idle" | "saving" | "saved" | "restored" | "error"
+    message: string
+    updatedAt: string | null
+  }
+  hasStoredDraft?: boolean
+  onClearStoredDraft?: () => void
+  onReloadStoredDraft?: () => void
   savedSessions: SavedVisualizationSession[]
   selectedSavedSessionId: string | null
   onSelectedSavedSessionIdChange: (id: string | null) => void
@@ -146,6 +154,10 @@ export function WorkspacePanel({
   editorState,
   hasVisualization,
   isLoading = false,
+  draftPersistence,
+  hasStoredDraft = false,
+  onClearStoredDraft,
+  onReloadStoredDraft,
   savedSessions,
   selectedSavedSessionId,
   onSelectedSavedSessionIdChange,
@@ -167,6 +179,7 @@ export function WorkspacePanel({
   const [manualShareUrl, setManualShareUrl] = React.useState("")
   const [isImportDragging, setIsImportDragging] = React.useState(false)
   const [isImportingFile, setIsImportingFile] = React.useState(false)
+  const [manualImportValue, setManualImportValue] = React.useState("")
   const importInputRef = React.useRef<HTMLInputElement | null>(null)
 
   React.useEffect(() => {
@@ -185,6 +198,22 @@ export function WorkspacePanel({
     tone: WorkspaceNotice["tone"] = "success"
   ) => {
     setWorkspaceNotice({ message, tone })
+  }
+
+  const importFromRawValue = (rawValue: string) => {
+    try {
+      publishWorkspaceNotice(onImportSession(rawValue), "success")
+      setManualImportValue("")
+      setIsImportDialogOpen(false)
+      setIsImportDragging(false)
+    } catch (error) {
+      publishWorkspaceNotice(
+        error instanceof Error
+          ? error.message
+          : "Failed to import visualization.",
+        "error"
+      )
+    }
   }
 
   const currentSession = savedSessions.find(
@@ -311,10 +340,7 @@ export function WorkspacePanel({
     setIsImportingFile(true)
 
     try {
-      const json = await file.text()
-      publishWorkspaceNotice(onImportSession(json), "success")
-      setIsImportDialogOpen(false)
-      setIsImportDragging(false)
+      importFromRawValue(await file.text())
     } catch (error) {
       publishWorkspaceNotice(
         error instanceof Error
@@ -347,6 +373,44 @@ export function WorkspacePanel({
           has a rendered run.
         </p>
       </div>
+
+      {draftPersistence ? (
+        <div className="border-border/60 bg-muted/20 rounded-lg border p-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-medium">Draft status</p>
+              <p className="text-muted-foreground">
+                {draftPersistence.message}
+              </p>
+            </div>
+            {draftPersistence.updatedAt ? (
+              <span className="text-muted-foreground text-xs">
+                {draftPersistence.updatedAt}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onReloadStoredDraft}
+              disabled={!hasStoredDraft || !onReloadStoredDraft}
+            >
+              Reload draft
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClearStoredDraft}
+              disabled={!hasStoredDraft || !onClearStoredDraft}
+            >
+              Clear draft
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
         <DialogHelper
@@ -485,6 +549,26 @@ export function WorkspacePanel({
             >
               {isImportingFile ? "Importing..." : "Choose JSON file"}
             </Button>
+            <div className="space-y-2">
+              <Label htmlFor="workspace-import-json">Paste exported JSON</Label>
+              <Textarea
+                id="workspace-import-json"
+                value={manualImportValue}
+                onChange={(event) =>
+                  setManualImportValue(event.currentTarget.value)
+                }
+                placeholder='{"version":1,"id":"..."}'
+                className="min-h-32 font-mono text-xs"
+              />
+              <Button
+                type="button"
+                onClick={() => importFromRawValue(manualImportValue)}
+                disabled={!manualImportValue.trim() || isImportingFile}
+                className="w-full"
+              >
+                Import pasted JSON
+              </Button>
+            </div>
           </div>
         </DialogHelper>
         <DialogHelper

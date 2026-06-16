@@ -17,6 +17,11 @@ export function InsightsPanels({
   showControlPanel = true,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
+  debugInfo,
+  draftPersistence,
+  hasStoredDraft,
+  onClearStoredDraft,
+  onReloadStoredDraft,
   executionSpeed,
   onSpeedChange,
   onOpenOnboarding,
@@ -59,6 +64,7 @@ export function InsightsPanels({
     >
       {showControlPanel ? (
         <ControlPanel
+          debugInfo={debugInfo}
           executionSpeed={executionSpeed}
           onSpeedChange={onSpeedChange}
           onOpenOnboarding={onOpenOnboarding}
@@ -82,6 +88,10 @@ export function InsightsPanels({
         editorState={editorState}
         hasVisualization={hasVisualization}
         isLoading={isBusy}
+        draftPersistence={draftPersistence}
+        hasStoredDraft={hasStoredDraft}
+        onClearStoredDraft={onClearStoredDraft}
+        onReloadStoredDraft={onReloadStoredDraft}
         savedSessions={savedSessions}
         selectedSavedSessionId={activeSavedSessionId}
         onSelectedSavedSessionIdChange={onSelectedSavedSessionIdChange}

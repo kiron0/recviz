@@ -6,13 +6,14 @@ import {
   buildExecutionTree,
   createExecutionDiagnostic,
   DEFAULT_MAX_STEPS,
-  executeRecursiveFunction,
   extractFunctionName,
   parseArguments,
   parseGlobalVariables,
   type ExecutionDiagnostic,
   type GlobalVariableInput,
 } from "@/utils"
+
+import { executeRecursiveFunctionWithWorker } from "@/components/visualize/lib/worker-client"
 
 export interface UseRecursionExecutionOptions {
   code: string
@@ -91,14 +92,14 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
 
       try {
         const functionName = extractFunctionName(code)
-        const result = await executeRecursiveFunction(
+        const result = await executeRecursiveFunctionWithWorker({
           code,
           functionName,
           args,
           globalVariables,
           enableMemoization,
-          maxSteps
-        )
+          maxSteps,
+        })
 
         if (!result.success) {
           setError(result.error || "Execution failed")

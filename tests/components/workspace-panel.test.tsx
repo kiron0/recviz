@@ -136,6 +136,14 @@ function createProps() {
     },
     hasVisualization: true,
     isLoading: false,
+    draftPersistence: {
+      status: "saved" as const,
+      message: "Draft saved locally.",
+      updatedAt: "6:45 PM",
+    },
+    hasStoredDraft: true,
+    onClearStoredDraft: vi.fn(),
+    onReloadStoredDraft: vi.fn(),
     savedSessions: [
       {
         version: 1 as const,
@@ -250,6 +258,22 @@ describe("WorkspacePanel", () => {
     expect(props.onDeleteSession).toHaveBeenCalledWith("session-1")
   })
 
+  it("shows draft status and recovery actions", async () => {
+    const user = userEvent.setup()
+    const props = createProps()
+
+    render(<WorkspacePanel {...props} />)
+
+    expect(screen.getByText(/draft status/i)).toBeInTheDocument()
+    expect(screen.getByText(/draft saved locally/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /reload draft/i }))
+    await user.click(screen.getByRole("button", { name: /clear draft/i }))
+
+    expect(props.onReloadStoredDraft).toHaveBeenCalled()
+    expect(props.onClearStoredDraft).toHaveBeenCalled()
+  })
+
   it("copies a share URL to the clipboard", async () => {
     const props = createProps()
 
@@ -351,6 +375,26 @@ describe("WorkspacePanel", () => {
       expect(screen.getByRole("status")).toHaveTextContent(
         'Imported "Shared run" into the editor.'
       )
+    )
+  })
+
+  it("imports pasted json", async () => {
+    const user = userEvent.setup()
+    const props = createProps()
+
+    render(<WorkspacePanel {...props} />)
+
+    await user.click(screen.getByRole("button", { name: /^import$/i }))
+    fireEvent.change(screen.getByLabelText(/paste exported json/i), {
+      target: { value: '{"version":1}' },
+    })
+    await user.click(
+      screen.getByRole("button", { name: /import pasted json/i })
+    )
+
+    expect(props.onImportSession).toHaveBeenCalledWith('{"version":1}')
+    expect(screen.getByRole("status")).toHaveTextContent(
+      'Imported "Shared run" into the editor.'
     )
   })
 

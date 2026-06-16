@@ -36,10 +36,13 @@ export function TabletLayout({
   onLeftSidebarCollapsedChange: (collapsed: boolean) => void
   onInsightsOpenChange: (open: boolean) => void
 }) {
+  const editorSidebarId = "recviz-tablet-editor-sidebar"
+
   return (
     <>
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <aside
+          id={editorSidebarId}
           className={cn(
             "min-h-0 shrink-0 overflow-hidden transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
             leftSidebarCollapsed ? "border-r-0" : "border-border border-r"
@@ -64,6 +67,8 @@ export function TabletLayout({
                   className="shrink-0"
                   onClick={() => onLeftSidebarCollapsedChange(true)}
                   aria-label="Collapse left sidebar"
+                  aria-controls={editorSidebarId}
+                  aria-expanded={!leftSidebarCollapsed}
                   title="Collapse left sidebar"
                 >
                   <PanelLeftClose className="size-4" />
@@ -86,6 +91,8 @@ export function TabletLayout({
                 className="size-10 rounded-full shadow-lg"
                 onClick={() => onLeftSidebarCollapsedChange(false)}
                 aria-label="Expand left sidebar"
+                aria-controls={editorSidebarId}
+                aria-expanded={leftSidebarCollapsed}
                 title="Expand left sidebar"
               >
                 <PanelLeftOpen className="size-4" />

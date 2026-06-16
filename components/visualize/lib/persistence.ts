@@ -1,17 +1,30 @@
 "use client"
 
 import { Config } from "@/config"
-import type { EditorInputsState } from "@/types"
 import type { RecursionTemplateValue, SavedVisualizationSession } from "@/utils"
 import {
   CUSTOM_BOILERPLATE_CODE,
   getSavedVisualizationSessionsStorageKey,
   parseSavedVisualizationSessions,
+  parseVisualizationSession,
   type VisualizationSession,
 } from "@/utils"
+import { z } from "zod"
 
 const LS_CUSTOM_CODE = Config.keys.customCode
 const LS_CUSTOM_PARAMS = Config.keys.customParams
+const PERSISTED_DRAFT_VERSION = 1
+const PERSISTED_SAVED_SESSIONS_VERSION = 1
+
+const persistedDraftSchema = z.object({
+  version: z.literal(PERSISTED_DRAFT_VERSION),
+  session: z.unknown(),
+})
+
+const persistedSavedSessionsSchema = z.object({
+  version: z.literal(PERSISTED_SAVED_SESSIONS_VERSION),
+  sessions: z.array(z.unknown()),
+})
 
 export function loadCustomCode(): string {
   try {
@@ -47,7 +60,15 @@ export function loadSavedSessions(): SavedVisualizationSession[] {
       Config.keys.storageKey
     )
     const raw = localStorage.getItem(storageKey)
-    return raw ? parseSavedVisualizationSessions(JSON.parse(raw)) : []
+    if (!raw) return []
+
+    const parsed = JSON.parse(raw) as unknown
+    const envelope = persistedSavedSessionsSchema.safeParse(parsed)
+    if (envelope.success) {
+      return parseSavedVisualizationSessions(envelope.data.sessions)
+    }
+
+    return parseSavedVisualizationSessions(parsed)
   } catch {
     return []
   }
@@ -58,14 +79,28 @@ export function persistSavedSessions(
   sessions: SavedVisualizationSession[]
 ) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(sessions))
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: PERSISTED_SAVED_SESSIONS_VERSION,
+        sessions,
+      })
+    )
   } catch {}
 }
 
 export function loadStoredDraft(): VisualizationSession | null {
   try {
     const raw = localStorage.getItem(Config.keys.storageKey)
-    return raw ? (JSON.parse(raw) as VisualizationSession) : null
+    if (!raw) return null
+
+    const parsed = JSON.parse(raw) as unknown
+    const envelope = persistedDraftSchema.safeParse(parsed)
+    if (envelope.success) {
+      return parseVisualizationSession(envelope.data.session)
+    }
+
+    return parseVisualizationSession(parsed)
   } catch {
     return null
   }
@@ -73,7 +108,19 @@ export function loadStoredDraft(): VisualizationSession | null {
 
 export function persistDraft(session: VisualizationSession) {
   try {
-    localStorage.setItem(Config.keys.storageKey, JSON.stringify(session))
+    localStorage.setItem(
+      Config.keys.storageKey,
+      JSON.stringify({
+        version: PERSISTED_DRAFT_VERSION,
+        session,
+      })
+    )
+  } catch {}
+}
+
+export function clearStoredDraft() {
+  try {
+    localStorage.removeItem(Config.keys.storageKey)
   } catch {}
 }
 
@@ -123,14 +170,5 @@ export function parseImportedSession(rawValue: string): VisualizationSession {
     throw new Error("Imports only support exported JSON snapshots.")
   }
 
-  return JSON.parse(trimmed) as VisualizationSession
-}
-
-export function buildInitialEditorInputsState(
-  initialState: EditorInputsState
-): EditorInputsState {
-  return {
-    parameters: [...initialState.parameters],
-    globals: [...initialState.globals],
-  }
+  return parseVisualizationSession(JSON.parse(trimmed))
 }

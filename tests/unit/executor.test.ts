@@ -103,6 +103,40 @@ describe("executeRecursiveFunction", () => {
     expect(withMemo.trace.some((event) => event.isMemoized)).toBe(true)
     expect(withMemo.trace.length).toBeLessThan(withoutMemo.trace.length)
   })
+
+  it("executes code that contains template literals", async () => {
+    const code = [
+      "function countdownLabel(n) {",
+      "  if (n <= 0) return `done:${n}`",
+      "  return countdownLabel(n - 1)",
+      "}",
+    ].join("\n")
+
+    const result = await executeRecursiveFunction(code, "countdownLabel", [2])
+
+    expect(result.success).toBe(true)
+    expect(result.result).toBe("done:0")
+  })
+
+  it("reports browser globals as unsafe sandbox usage", async () => {
+    const code = [
+      "function readWindow(n) {",
+      "  if (n <= 0) return `${window.location}`",
+      "  return readWindow(n - 1)",
+      "}",
+    ].join("\n")
+
+    const result = await executeRecursiveFunction(code, "readWindow", [1])
+
+    expect(result.success).toBe(false)
+    if (result.success) {
+      throw new Error("Expected execution to fail")
+    }
+    expect(result.diagnostic.code).toBe("unsafe_source")
+    expect(result.diagnostic.details).toContain(
+      "Browser and storage APIs are not available in the execution sandbox."
+    )
+  })
 })
 
 describe("parseArguments", () => {

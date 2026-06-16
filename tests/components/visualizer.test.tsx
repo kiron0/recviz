@@ -141,6 +141,8 @@ vi.mock("@/components/visualize/code-editor", () => ({
     isCustomMode,
     parameters,
     onClear,
+    onCodeChange,
+    onEditorStateChange,
     error,
     diagnostic,
   }: {
@@ -148,6 +150,11 @@ vi.mock("@/components/visualize/code-editor", () => ({
     isCustomMode: boolean
     parameters: Array<{ name: string }>
     onClear: () => void
+    onCodeChange: (code: string) => void
+    onEditorStateChange?: (state: {
+      parameters: Array<{ name: string; value: string }>
+      globals: Array<{ name: string; value: string }>
+    }) => void
     error?: string | null
     diagnostic?: { title: string; message: string } | null
   }) => (
@@ -169,6 +176,23 @@ vi.mock("@/components/visualize/code-editor", () => ({
       ) : null}
       <button type="button" onClick={onClear}>
         Clear Execution
+      </button>
+      <button
+        type="button"
+        onClick={() => onCodeChange("function edited(n) { return n }")}
+      >
+        Edit Code
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onEditorStateChange?.({
+            parameters: [{ name: "n", value: "10" }],
+            globals: [{ name: "", value: "" }],
+          })
+        }
+      >
+        Edit Inputs
       </button>
     </div>
   ),
@@ -709,6 +733,25 @@ describe("Visualizer", () => {
         /The function threw an error while the sandbox was building the recursion trace/i
       )
     ).toBeInTheDocument()
+  })
+
+  it("clears stale execution diagnostics when the editor changes", async () => {
+    const user = userEvent.setup()
+    componentMocks.state.error = "Execution failed"
+    componentMocks.state.diagnostic = {
+      code: "runtime_error",
+      title: "Execution failed at runtime",
+      message:
+        "The function threw an error while the sandbox was building the recursion trace.",
+      suggestions: [],
+    }
+
+    render(<Visualizer />)
+
+    await user.click(screen.getByRole("button", { name: "Edit Code" }))
+    await user.click(screen.getByRole("button", { name: "Edit Inputs" }))
+
+    expect(componentMocks.state.clearExecutionFeedback).toHaveBeenCalled()
   })
 
   it("collapses and reopens the left desktop sidebar with zero-width hidden state", async () => {

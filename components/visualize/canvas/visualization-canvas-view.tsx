@@ -14,6 +14,7 @@ import {
 
 import { cn } from "@/lib/utils"
 
+import { useReducedMotion } from "../hooks/use-reduced-motion"
 import { CanvasGraph } from "./canvas-graph"
 import { CanvasHeader } from "./canvas-header"
 
@@ -52,6 +53,7 @@ export function VisualizationCanvasView({
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasViewProps) {
+  const prefersReducedMotion = useReducedMotion()
   const transformFrameRef = React.useRef<number | null>(null)
   const inertiaFrameRef = React.useRef<number | null>(null)
   const activePointersRef = React.useRef(
@@ -124,7 +126,7 @@ export function VisualizationCanvasView({
   const nodeFontSize = getNodeFontSize(nodeDiameter)
   const nodeBorderWidth = Math.max(2, Math.round(nodeDiameter * 0.045))
   const viewportPadding = isCompactViewport ? 12 : 32
-  const graph = buildViewerGraph(trace)
+  const graph = React.useMemo(() => buildViewerGraph(trace), [trace])
   const fitWidth = Math.max(viewportSize.width - viewportPadding * 2, 0)
   const fitHeight = Math.max(viewportSize.height - viewportPadding * 2, 0)
   const baseScale =
@@ -224,6 +226,11 @@ export function VisualizationCanvasView({
   )
 
   const startInertia = React.useCallback(() => {
+    if (prefersReducedMotion) {
+      stopInertia()
+      return
+    }
+
     if (Math.hypot(velocityRef.current.x, velocityRef.current.y) < 0.08) {
       return
     }
@@ -255,7 +262,7 @@ export function VisualizationCanvasView({
     }
 
     inertiaFrameRef.current = requestAnimationFrame(tick)
-  }, [scheduleTransform, stopInertia])
+  }, [prefersReducedMotion, scheduleTransform, stopInertia])
 
   const handleWheel = React.useEffectEvent((event: WheelEvent) => {
     if (isNodeDialogOpen || readOnly) {

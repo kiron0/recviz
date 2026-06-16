@@ -25,6 +25,9 @@ export function DesktopLayout({
   rightSidebarCollapsed: boolean
   onRightSidebarCollapsedChange: (collapsed: boolean) => void
 }) {
+  const editorSidebarId = "recviz-desktop-editor-sidebar"
+  const insightsSidebarId = "recviz-desktop-insights-sidebar"
+
   return (
     <div
       className="grid min-h-0 flex-1 transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -33,6 +36,7 @@ export function DesktopLayout({
       }}
     >
       <div
+        id={editorSidebarId}
         className={cn(
           "min-w-0 overflow-hidden transition-[opacity,padding] duration-200",
           leftSidebarCollapsed
@@ -51,6 +55,8 @@ export function DesktopLayout({
               className="shrink-0"
               onClick={() => onLeftSidebarCollapsedChange(true)}
               aria-label="Collapse left sidebar"
+              aria-controls={editorSidebarId}
+              aria-expanded={!leftSidebarCollapsed}
               title="Collapse left sidebar"
             >
               <PanelLeftClose className="size-4" />
@@ -69,6 +75,8 @@ export function DesktopLayout({
               className="size-10 rounded-full shadow-lg"
               onClick={() => onLeftSidebarCollapsedChange(false)}
               aria-label="Expand left sidebar"
+              aria-controls={editorSidebarId}
+              aria-expanded={leftSidebarCollapsed}
               title="Expand left sidebar"
             >
               <PanelLeftOpen className="size-4" />
@@ -83,6 +91,8 @@ export function DesktopLayout({
               className="size-10 rounded-full shadow-lg"
               onClick={() => onRightSidebarCollapsedChange(false)}
               aria-label="Expand right sidebar"
+              aria-controls={insightsSidebarId}
+              aria-expanded={rightSidebarCollapsed}
               title="Expand right sidebar"
             >
               <PanelRightOpen className="size-4" />
@@ -95,6 +105,7 @@ export function DesktopLayout({
       </div>
 
       <div
+        id={insightsSidebarId}
         className={cn(
           "min-w-0 overflow-hidden transition-[opacity,padding] duration-200",
           rightSidebarCollapsed

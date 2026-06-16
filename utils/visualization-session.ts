@@ -116,7 +116,12 @@ export function buildVisualizationSession(
 export function parseVisualizationSession(
   rawValue: unknown
 ): VisualizationSession {
-  return visualizationSessionSchema.parse(rawValue)
+  const parsed = visualizationSessionSchema.safeParse(rawValue)
+  if (!parsed.success) {
+    throw new Error("Invalid or unsupported visualization snapshot format.")
+  }
+
+  return parsed.data
 }
 
 export function encodeVisualizationSession(session: VisualizationSession) {

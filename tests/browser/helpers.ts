@@ -7,6 +7,10 @@ export async function waitForEditor(page: Page) {
   if (await loadingEditor.isVisible().catch(() => false)) {
     await loadingEditor.waitFor({ state: "hidden", timeout: 60_000 })
   }
+
+  await page
+    .getByRole("combobox", { name: /template/i })
+    .waitFor({ state: "visible", timeout: 60_000 })
 }
 
 export async function primeTheme(page: Page, theme: "dark" | "light") {

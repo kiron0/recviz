@@ -219,7 +219,7 @@ export function CanvasGraph({
                       strokeLinecap="round"
                       fill="none"
                       strokeDasharray="10 8"
-                      className="recviz-edge-flow"
+                      className="recviz-edge-flow motion-reduce:animate-none"
                       filter="url(#edge-glow)"
                     />
                   )}
@@ -261,7 +261,7 @@ export function CanvasGraph({
                       strokeLinecap="round"
                       fill="none"
                       strokeDasharray="10 8"
-                      className="recviz-edge-flow"
+                      className="recviz-edge-flow motion-reduce:animate-none"
                       filter="url(#edge-glow)"
                     />
                   )}

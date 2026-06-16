@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { motion, useScroll, useTransform } from "motion/react"
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 
 interface Props {
   children: React.ReactNode
@@ -17,14 +17,19 @@ export function ScrollReveal({
   y = 40,
 }: Props) {
   const ref = React.useRef(null)
+  const prefersReducedMotion = useReducedMotion()
   return (
     <motion.div
       ref={ref}
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y }}
+      whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, delay, ease: [0.25, 0.4, 0.25, 1] }}
+      transition={
+        prefersReducedMotion
+          ? { duration: 0 }
+          : { duration: 0.7, delay, ease: [0.25, 0.4, 0.25, 1] }
+      }
     >
       {children}
     </motion.div>

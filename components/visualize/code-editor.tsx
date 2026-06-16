@@ -8,7 +8,6 @@ import type {
 } from "@/utils"
 import {
   extractFunctionName,
-  formatRecursiveCode,
   parseArguments,
   parseGlobalVariables,
 } from "@/utils"
@@ -37,6 +36,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+
+import { useReducedMotion } from "./hooks/use-reduced-motion"
+import { syncCustomParameterState } from "./lib/editor-state"
+import { formatRecursiveCodeWithWorker } from "./lib/worker-client"
 
 type ArgumentType = "number" | "string" | "array"
 
@@ -74,15 +77,6 @@ interface CodeEditorProps {
 
 const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
 const identifierRegex = /^[A-Za-z_$][A-Za-z0-9_$]*$/
-
-function extractParamNames(code: string): string[] {
-  const match = code.match(/function\s+\w+\s*\(([^)]*)\)/)
-  if (!match) return []
-  return match[1]
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean)
-}
 
 function buildEditorSchema(
   getArgumentTypes: () => ArgumentType[],
@@ -224,6 +218,7 @@ export function CodeEditor({
   constrainedLayout = false,
 }: CodeEditorProps) {
   const activeDiagnosticRef = React.useRef<HTMLDivElement | null>(null)
+  const prefersReducedMotion = useReducedMotion()
   const schema = React.useMemo(() => {
     const snapshot = parameters.map((parameter) => parameter.type)
     return buildEditorSchema(() => snapshot, isCustomMode)
@@ -303,42 +298,24 @@ export function CodeEditor({
 
       if (!isCustomMode || !onCustomParametersChange) return
 
-      const detectedNames = extractParamNames(codeWatch)
-      const currentParams = form.getValues("parameters")
-
-      const mergedParams: RecursionTemplateValue[] = detectedNames.map(
-        (name) => {
-          const existing = parameters.find(
-            (parameter) => parameter.name === name
-          )
-
-          return (
-            existing ?? {
-              name,
-              type: "number" as RecursionTemplateValueType,
-              defaultValue: "",
-            }
-          )
-        }
-      )
-
-      const mergedRows = detectedNames.map((name) => {
-        const current = currentParams.find(
-          (parameter) => parameter.name === name
-        )
-        return { name, value: current?.value ?? "" }
+      const currentRows = form.getValues("parameters")
+      const syncedState = syncCustomParameterState(codeWatch, parameters, {
+        parameters: currentRows,
+        globals: form.getValues("globals"),
       })
-
-      const currentNames = currentParams.map((parameter) => parameter.name)
+      const currentNames = currentRows.map((parameter) => parameter.name)
+      const nextNames = syncedState.inputs.parameters.map(
+        (parameter) => parameter.name
+      )
       const namesChanged =
-        currentNames.length !== detectedNames.length ||
-        currentNames.some((name, index) => name !== detectedNames[index])
+        currentNames.length !== nextNames.length ||
+        currentNames.some((name, index) => name !== nextNames[index])
 
       if (namesChanged) {
-        parametersArray.replace(mergedRows)
+        parametersArray.replace(syncedState.inputs.parameters)
       }
 
-      onCustomParametersChange(mergedParams)
+      onCustomParametersChange(syncedState.params)
     }, 250)
 
     return () => clearTimeout(timeout)
@@ -373,8 +350,10 @@ export function CodeEditor({
     return () => clearTimeout(timeout)
   }, [form, globalsWatch])
 
-  const handleFormat = () => {
-    const formatted = formatRecursiveCode(form.getValues("code"))
+  const handleFormat = async () => {
+    const formatted = await formatRecursiveCodeWithWorker(
+      form.getValues("code")
+    )
     form.setValue("code", formatted, {
       shouldValidate: true,
       shouldDirty: true,
@@ -442,13 +421,13 @@ export function CodeEditor({
 
     const timeout = window.setTimeout(() => {
       activeDiagnosticRef.current?.scrollIntoView({
-        behavior: "smooth",
+        behavior: prefersReducedMotion ? "auto" : "smooth",
         block: "nearest",
       })
     }, 0)
 
     return () => window.clearTimeout(timeout)
-  }, [activeDiagnostic])
+  }, [activeDiagnostic, prefersReducedMotion])
 
   return (
     <Form {...form}>
@@ -565,7 +544,7 @@ export function CodeEditor({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={handleFormat}
+                  onClick={() => void handleFormat()}
                   aria-label="Format code"
                   className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
                 >

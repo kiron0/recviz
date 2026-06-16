@@ -161,7 +161,11 @@ function inferDiagnosticCode(message: string): ExecutionFailureCode {
   if (message.includes("Execution timed out")) {
     return "timeout"
   }
-  if (message.includes("sandbox") || message.includes("Only literal values")) {
+  if (
+    message.includes("sandbox") ||
+    message.includes("Only literal values") ||
+    /\bis not defined\b/.test(message)
+  ) {
     return "unsafe_source"
   }
   if (message.includes("trace")) {
@@ -293,98 +297,96 @@ function runInstrumentedExecution(
   const injectedGlobals = payload.globalVariables
     .map(({ name }, index) => `const ${name} = __globalValues[${index}];`)
     .join("\n")
-
-  const wrappedCode = `
-    "use strict";
-    const __trace = [];
-    let __stepCount = 0;
-    const __memoStore = Object.create(null);
-    const __globalValues = __globals.map(({ value }) => value);
-
-    return (() => {
-      const window = undefined;
-      const document = undefined;
-      const globalThis = undefined;
-      const self = undefined;
-      const fetch = undefined;
-      const XMLHttpRequest = undefined;
-      const WebSocket = undefined;
-      const EventSource = undefined;
-      const Worker = undefined;
-      const SharedWorker = undefined;
-      const BroadcastChannel = undefined;
-      const importScripts = undefined;
-      const localStorage = undefined;
-      const sessionStorage = undefined;
-      const indexedDB = undefined;
-      const caches = undefined;
-      const navigator = undefined;
-      const location = undefined;
-      const history = undefined;
-      const postMessage = undefined;
-      const Function = undefined;
-      const setTimeout = undefined;
-      const setInterval = undefined;
-
-      ${injectedGlobals}
-      ${payload.code}
-
-      const __recvizOriginalFunc = ${payload.functionName};
-
-      const __recvizInstrumentedFunc = function __instrumented(...args) {
-        if (__stepCount >= ${payload.maxSteps}) {
-          throw new Error("Maximum execution steps exceeded");
-        }
-
-        __stepCount++;
-
-        const memoKey = JSON.stringify(args);
-        const isMemoized = ${payload.enableMemoization} &&
-          Object.prototype.hasOwnProperty.call(__memoStore, memoKey);
-
-        __trace.push({
-          type: "call",
-          functionName: "${payload.functionName}",
-          arguments: args,
-          isMemoized,
-        });
-
-        let result;
-        try {
-          if (isMemoized) {
-            result = __memoStore[memoKey];
-          } else {
-            result = __recvizOriginalFunc.apply(this, args);
-            if (${payload.enableMemoization}) {
-              __memoStore[memoKey] = result;
-            }
-          }
-        } catch (error) {
-          __trace.push({
-            type: "return",
-            functionName: "${payload.functionName}",
-            returnValue: undefined,
-          });
-          throw error;
-        }
-
-        __trace.push({
-          type: "return",
-          functionName: "${payload.functionName}",
-          returnValue: result,
-        });
-
-        return result;
-      };
-
-      ${payload.functionName} = __recvizInstrumentedFunc;
-
-      return {
-        result: __recvizInstrumentedFunc(...__args),
-        trace: __trace,
-      };
-    })();
-  `
+  const wrappedCode = [
+    `"use strict";`,
+    `const __trace = [];`,
+    `let __stepCount = 0;`,
+    `const __memoStore = Object.create(null);`,
+    `const __globalValues = __globals.map(({ value }) => value);`,
+    ``,
+    `return (() => {`,
+    `  var window = undefined;`,
+    `  var document = undefined;`,
+    `  var globalThis = undefined;`,
+    `  var self = undefined;`,
+    `  var fetch = undefined;`,
+    `  var XMLHttpRequest = undefined;`,
+    `  var WebSocket = undefined;`,
+    `  var EventSource = undefined;`,
+    `  var Worker = undefined;`,
+    `  var SharedWorker = undefined;`,
+    `  var BroadcastChannel = undefined;`,
+    `  var importScripts = undefined;`,
+    `  var localStorage = undefined;`,
+    `  var sessionStorage = undefined;`,
+    `  var indexedDB = undefined;`,
+    `  var caches = undefined;`,
+    `  var navigator = undefined;`,
+    `  var location = undefined;`,
+    `  var history = undefined;`,
+    `  var postMessage = undefined;`,
+    `  var Function = undefined;`,
+    `  var setTimeout = undefined;`,
+    `  var setInterval = undefined;`,
+    injectedGlobals,
+    payload.code,
+    ``,
+    `  const __recvizOriginalFunc = ${payload.functionName};`,
+    ``,
+    `  const __recvizInstrumentedFunc = function __instrumented(...args) {`,
+    `    if (__stepCount >= ${payload.maxSteps}) {`,
+    `      throw new Error("Maximum execution steps exceeded");`,
+    `    }`,
+    ``,
+    `    __stepCount++;`,
+    ``,
+    `    const memoKey = JSON.stringify(args);`,
+    `    const isMemoized = ${payload.enableMemoization} &&`,
+    `      Object.prototype.hasOwnProperty.call(__memoStore, memoKey);`,
+    ``,
+    `    __trace.push({`,
+    `      type: "call",`,
+    `      functionName: "${payload.functionName}",`,
+    `      arguments: args,`,
+    `      isMemoized,`,
+    `    });`,
+    ``,
+    `    let result;`,
+    `    try {`,
+    `      if (isMemoized) {`,
+    `        result = __memoStore[memoKey];`,
+    `      } else {`,
+    `        result = __recvizOriginalFunc.apply(this, args);`,
+    `        if (${payload.enableMemoization}) {`,
+    `          __memoStore[memoKey] = result;`,
+    `        }`,
+    `      }`,
+    `    } catch (error) {`,
+    `      __trace.push({`,
+    `        type: "return",`,
+    `        functionName: "${payload.functionName}",`,
+    `        returnValue: undefined,`,
+    `      });`,
+    `      throw error;`,
+    `    }`,
+    ``,
+    `    __trace.push({`,
+    `      type: "return",`,
+    `      functionName: "${payload.functionName}",`,
+    `      returnValue: result,`,
+    `    });`,
+    ``,
+    `    return result;`,
+    `  };`,
+    ``,
+    `  ${payload.functionName} = __recvizInstrumentedFunc;`,
+    ``,
+    `  return {`,
+    `    result: __recvizInstrumentedFunc(...__args),`,
+    `    trace: __trace,`,
+    `  };`,
+    `})();`,
+  ].join("\n")
 
   const func = new Function("__args", "__globals", wrappedCode)
   return func(payload.args, payload.globalVariables) as CoreExecutionResult
@@ -429,14 +431,14 @@ async function executeWithWorker(
   const worker = new Worker(workerUrl, { name: "recviz-executor" })
 
   return await new Promise<CoreExecutionResult>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
+    const timer = setTimeout(() => {
       worker.terminate()
       URL.revokeObjectURL(workerUrl)
       reject(new Error(`Execution timed out after ${timeoutMs}ms`))
     }, timeoutMs)
 
     const cleanup = () => {
-      window.clearTimeout(timer)
+      clearTimeout(timer)
       worker.terminate()
       URL.revokeObjectURL(workerUrl)
     }
@@ -557,12 +559,21 @@ export function parseArguments(
         return parseStringLiteral(trimmed)
       }
 
-      const parsedValue = evaluateLiteral(trimmed, `Argument ${index + 1}`)
-      if (!Array.isArray(parsedValue)) {
-        throw new Error(`Argument ${index + 1} must be an array`)
+      if (type === "array") {
+        const parsedValue = evaluateLiteral(trimmed, `Argument ${index + 1}`)
+        if (!Array.isArray(parsedValue)) {
+          throw new Error(`Argument ${index + 1} must be an array`)
+        }
+
+        return parsedValue
       }
 
-      return parsedValue
+      const numericValue = Number(trimmed)
+      if (!Number.isNaN(numericValue)) {
+        return numericValue
+      }
+
+      return parseStringLiteral(trimmed)
     })
   } catch (error) {
     throw new Error(
