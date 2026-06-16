@@ -193,6 +193,7 @@ export function Visualizer() {
     "editor" | "options" | "insights" | null
   >(null)
   const [isTabletInsightsOpen, setIsTabletInsightsOpen] = React.useState(false)
+  const [leftSidebarCollapsed, setLeftSidebarCollapsed] = React.useState(false)
   const [showOnboarding, setShowOnboarding] = React.useState(
     loadShouldShowOnboarding
   )
@@ -515,8 +516,10 @@ export function Visualizer() {
     setSelectedTemplate(templateName)
     setEditorInputs(nextInputs)
     setEditorSeedVersion((value) => value + 1)
+    setSelectedNode(null)
     setActiveSavedSessionId(null)
     resetComparisonState()
+    clearExecution()
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
@@ -837,6 +840,8 @@ export function Visualizer() {
             editorPanelsContent={editorPanelsContent}
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
+            leftSidebarCollapsed={leftSidebarCollapsed}
+            onLeftSidebarCollapsedChange={setLeftSidebarCollapsed}
           />
         ) : isTabletViewport ? (
           <TabletLayout
@@ -846,6 +851,8 @@ export function Visualizer() {
             canvasContent={canvasContent}
             insightsOpen={visibleTabletInsightsOpen}
             insightsLocked={showOnboarding && visibleTabletInsightsOpen}
+            leftSidebarCollapsed={leftSidebarCollapsed}
+            onLeftSidebarCollapsedChange={setLeftSidebarCollapsed}
             onInsightsOpenChange={setIsTabletInsightsOpen}
           />
         ) : (

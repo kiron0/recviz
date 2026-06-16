@@ -6,16 +6,17 @@ import { HouseHeart } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
 
-export function SidebarHomeLink() {
+export function SidebarHomeLink({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center justify-start">
       <Link
         href="/"
         className="border-border bg-card/80 hover:bg-card text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
         aria-label="Back to home"
+        title="Back to home"
       >
         <HouseHeart className="h-3.5 w-3.5" />
-        <span>Back to home</span>
+        {!compact ? <span>Back to home</span> : null}
       </Link>
     </div>
   )
