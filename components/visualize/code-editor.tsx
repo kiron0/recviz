@@ -419,12 +419,10 @@ export function CodeEditor({
   }
 
   const formParams = parametersArray.fields
-  const activeDiagnostic = React.useMemo<
-    Pick<
-      ExecutionDiagnostic,
-      "title" | "message" | "suggestions" | "details"
-    > | null
-  >(
+  const activeDiagnostic = React.useMemo<Pick<
+    ExecutionDiagnostic,
+    "title" | "message" | "suggestions" | "details"
+  > | null>(
     () =>
       diagnostic
         ? diagnostic

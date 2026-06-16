@@ -30,10 +30,10 @@ import {
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/utils"
+import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
-import { toast } from "sonner"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"

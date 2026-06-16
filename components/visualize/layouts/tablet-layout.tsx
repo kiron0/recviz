@@ -2,6 +2,7 @@
 
 import { PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -38,8 +39,21 @@ export function TabletLayout({
   return (
     <>
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {!leftSidebarCollapsed ? (
-          <aside className="border-border flex min-h-0 w-[340px] shrink-0 flex-col border-r p-4">
+        <aside
+          className={cn(
+            "min-h-0 shrink-0 overflow-hidden transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            leftSidebarCollapsed ? "border-r-0" : "border-border border-r"
+          )}
+          style={{ width: leftSidebarCollapsed ? 0 : 340 }}
+        >
+          <div
+            className={cn(
+              "flex h-full min-h-0 w-[340px] flex-col gap-4 p-4 transition-opacity duration-200",
+              leftSidebarCollapsed
+                ? "pointer-events-none opacity-0"
+                : "opacity-100 delay-75"
+            )}
+          >
             <div className="flex min-h-0 flex-1 flex-col gap-4">
               <div className="flex items-center justify-between gap-3">
                 <SidebarHomeLink />
@@ -60,8 +74,8 @@ export function TabletLayout({
                 {editorContent}
               </div>
             </div>
-          </aside>
-        ) : null}
+          </div>
+        </aside>
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           {leftSidebarCollapsed ? (

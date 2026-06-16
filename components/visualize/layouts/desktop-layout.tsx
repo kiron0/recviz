@@ -2,6 +2,7 @@
 
 import { PanelLeftClose, PanelLeftOpen, PanelRightOpen } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
@@ -26,19 +27,21 @@ export function DesktopLayout({
 }) {
   return (
     <div
-      className="grid min-h-0 flex-1 gap-4"
+      className="grid min-h-0 flex-1 transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{
-        gridTemplateColumns: rightSidebarCollapsed
-          ? leftSidebarCollapsed
-            ? "minmax(0,1fr)"
-            : "340px minmax(0,1fr)"
-          : leftSidebarCollapsed
-            ? "minmax(0,1fr) 320px"
-            : "340px minmax(0,1fr) 320px",
+        gridTemplateColumns: `${leftSidebarCollapsed ? "0px" : "356px"} minmax(0,1fr) ${rightSidebarCollapsed ? "0px" : "336px"}`,
       }}
     >
-      {!leftSidebarCollapsed ? (
-        <div className="flex min-h-0 flex-col gap-4 pr-1">
+      <div
+        className={cn(
+          "min-w-0 overflow-hidden transition-[opacity,padding] duration-200",
+          leftSidebarCollapsed
+            ? "pointer-events-none pr-0 opacity-0"
+            : "pr-4 opacity-100 delay-75"
+        )}
+        style={{ width: leftSidebarCollapsed ? 0 : 356 }}
+      >
+        <div className="flex h-full min-h-0 w-[340px] flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <SidebarHomeLink />
             <Button
@@ -55,7 +58,7 @@ export function DesktopLayout({
           </div>
           {editorPanelsContent}
         </div>
-      ) : null}
+      </div>
 
       <div className="relative min-h-0">
         {leftSidebarCollapsed ? (
@@ -91,11 +94,19 @@ export function DesktopLayout({
         </VisualizationCanvasSurface>
       </div>
 
-      {!rightSidebarCollapsed ? (
-        <div className="min-h-0 pl-1">
+      <div
+        className={cn(
+          "min-w-0 overflow-hidden transition-[opacity,padding] duration-200",
+          rightSidebarCollapsed
+            ? "pointer-events-none pl-0 opacity-0"
+            : "pl-4 opacity-100 delay-75"
+        )}
+        style={{ width: rightSidebarCollapsed ? 0 : 336 }}
+      >
+        <div className="h-full w-[320px]">
           <ScrollArea className="h-full">{insightsPanelsContent}</ScrollArea>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
