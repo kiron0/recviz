@@ -96,6 +96,7 @@ const componentMocks = (() => {
       executionTime: 1.23,
       executeWithArgs: vi.fn(),
       clearExecution: vi.fn(),
+      clearExecutionFeedback: vi.fn(),
       setCurrentStep: vi.fn(),
       setExecutionSpeed: vi.fn(),
       getTreeRoot: vi.fn(() => trace.nodes[0]),

@@ -209,6 +209,11 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     setExecutionTime(0)
   }, [])
 
+  const clearExecutionFeedback = useCallback(() => {
+    setError(null)
+    setDiagnostic(null)
+  }, [])
+
   const getCurrentNodes = useCallback((): RecursionNode[] => {
     if (!trace || trace.nodes.length === 0) return []
 
@@ -261,6 +266,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     togglePlayPause,
     reset,
     clearExecution,
+    clearExecutionFeedback,
     setCurrentStep,
     setExecutionSpeed,
 

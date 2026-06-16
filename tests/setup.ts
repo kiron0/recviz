@@ -17,6 +17,24 @@ if (!("ResizeObserver" in globalThis)) {
   vi.stubGlobal("ResizeObserver", ResizeObserver)
 }
 
+if (!("IntersectionObserver" in globalThis)) {
+  class IntersectionObserver {
+    root = null
+    rootMargin = ""
+    thresholds = []
+
+    constructor() {}
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return []
+    }
+  }
+
+  vi.stubGlobal("IntersectionObserver", IntersectionObserver)
+}
+
 if (typeof window !== "undefined") {
   if (!window.matchMedia) {
     Object.defineProperty(window, "matchMedia", {

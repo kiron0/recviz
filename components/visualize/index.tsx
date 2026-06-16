@@ -247,6 +247,7 @@ export function Visualizer() {
     executionTime,
     executeWithArgs,
     clearExecution,
+    clearExecutionFeedback,
     setCurrentStep,
     setExecutionSpeed,
     getTreeRoot,
@@ -518,10 +519,9 @@ export function Visualizer() {
     setSelectedTemplate(templateName)
     setEditorInputs(nextInputs)
     setEditorSeedVersion((value) => value + 1)
-    setSelectedNode(null)
     setActiveSavedSessionId(null)
     resetComparisonState()
-    clearExecution()
+    clearExecutionFeedback()
   }
 
   const handleCustomParametersChange = (params: RecursionTemplateValue[]) => {
