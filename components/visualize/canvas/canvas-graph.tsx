@@ -1,23 +1,23 @@
-import * as React from "react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
-  formatNodeValue,
-  getBezierPath,
-  getEdgeGeometry,
-  getNodeAriaLabel,
-  getNodeDisplayValue,
-  getNodeTone,
-  isNearlyStraightEdge,
-  type NodeFontSize,
-  type ViewerGraphData,
+    formatNodeValue,
+    getBezierPath,
+    getEdgeGeometry,
+    getNodeAriaLabel,
+    getNodeDisplayValue,
+    getNodeTone,
+    isNearlyStraightEdge,
+    type NodeFontSize,
+    type ViewerGraphData,
 } from "@/utils"
+import * as React from "react"
 
-import { cn } from "@/lib/utils"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 
 export interface CanvasGraphTheme {
   isDark: boolean
@@ -39,7 +39,6 @@ interface CanvasGraphProps {
   trace: ExecutionTrace
   currentStep: number
   readOnly?: boolean
-  isDragging?: boolean
   visibleNodeIds: Set<string>
   nodeRadius: number
   nodeDiameter: number
@@ -54,7 +53,6 @@ export function CanvasGraph({
   trace,
   currentStep,
   readOnly = false,
-  isDragging = false,
   visibleNodeIds,
   nodeRadius,
   nodeDiameter,
@@ -504,8 +502,15 @@ export function CanvasGraph({
         const nodeButton = (
           <button
             data-node-button="true"
+            data-node-id={node.id}
+            onClick={(event) => {
+              if (event.detail !== 0) {
+                return
+              }
+
+              onNodeClick(node)
+            }}
             type="button"
-            onClick={() => onNodeClick(node)}
             onMouseDown={(event) => event.preventDefault()}
             onDragStart={(event) => event.preventDefault()}
             draggable={false}
@@ -513,7 +518,6 @@ export function CanvasGraph({
             className={cn(
               nodeShellClassName,
               "touch-none",
-              isDragging && "pointer-events-none",
               isCurrent
                 ? "recviz-node-active z-10 scale-[1.06]"
                 : "hover:scale-[1.04]"

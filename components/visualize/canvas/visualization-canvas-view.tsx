@@ -1,21 +1,21 @@
 "use client"
 
-import * as React from "react"
-import { useTheme } from "next-themes"
 import type {
-  CanvasBackgroundStyle,
-  CanvasViewportCommand,
+    CanvasBackgroundStyle,
+    CanvasViewportCommand,
 } from "@/types/app"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
-  buildExportSvg,
-  buildStructuredTraceExport,
-  buildViewerGraph,
-  clamp,
-  getDistance,
-  getNodeFontSize,
-  lerp,
+    buildExportSvg,
+    buildStructuredTraceExport,
+    buildViewerGraph,
+    clamp,
+    getDistance,
+    getNodeFontSize,
+    lerp,
 } from "@/utils"
+import { useTheme } from "next-themes"
+import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -88,6 +88,12 @@ export function VisualizationCanvasView({
     startY: number
     panStartX: number
     panStartY: number
+  } | null>(null)
+  const pendingNodePressRef = React.useRef<{
+    pointerId: number
+    nodeId: string
+    startX: number
+    startY: number
   } | null>(null)
   const pinchRef = React.useRef<{
     distance: number
@@ -387,6 +393,10 @@ export function VisualizationCanvasView({
   const currentLog = graph
     ? graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
     : "Ready"
+  const nodeById = React.useMemo(
+    () => new Map(trace.nodes.map((node) => [node.id, node])),
+    [trace.nodes]
+  )
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) {
@@ -399,6 +409,19 @@ export function VisualizationCanvasView({
       x: event.clientX,
       y: event.clientY,
     })
+
+    const target = event.target as HTMLElement | null
+    const nodeButton = target?.closest("[data-node-id]") as HTMLElement | null
+    const nodeId = nodeButton?.dataset.nodeId
+
+    pendingNodePressRef.current = nodeId
+      ? {
+          pointerId: event.pointerId,
+          nodeId,
+          startX: event.clientX,
+          startY: event.clientY,
+        }
+      : null
 
     event.currentTarget.setPointerCapture(event.pointerId)
 
@@ -444,6 +467,7 @@ export function VisualizationCanvasView({
       velocityRef.current = { x: 0, y: 0 }
       lastDragSampleRef.current = null
       dragRef.current = null
+      pendingNodePressRef.current = null
       setIsDragging(false)
     }
   }
@@ -499,6 +523,7 @@ export function VisualizationCanvasView({
         ) > DRAG_CLICK_THRESHOLD
       ) {
         suppressNodeClickRef.current = true
+        pendingNodePressRef.current = null
       }
 
       const nextPan = {
@@ -531,6 +556,33 @@ export function VisualizationCanvasView({
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     if (readOnly) {
       return
+    }
+
+    const pendingNodePress = pendingNodePressRef.current
+
+    if (
+      pendingNodePress &&
+      pendingNodePress.pointerId === event.pointerId &&
+      !suppressNodeClickRef.current
+    ) {
+      const node = nodeById.get(pendingNodePress.nodeId)
+
+      if (
+        node &&
+        Math.hypot(
+          event.clientX - pendingNodePress.startX,
+          event.clientY - pendingNodePress.startY
+        ) <= DRAG_CLICK_THRESHOLD
+      ) {
+        onNodeClick(node)
+      }
+    }
+
+    if (
+      pendingNodePress &&
+      pendingNodePress.pointerId === event.pointerId
+    ) {
+      pendingNodePressRef.current = null
     }
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -867,7 +919,6 @@ export function VisualizationCanvasView({
                 trace={trace}
                 currentStep={currentStep}
                 readOnly={readOnly}
-                isDragging={isDragging}
                 visibleNodeIds={visibleNodeIds}
                 nodeRadius={nodeRadius}
                 nodeDiameter={nodeDiameter}

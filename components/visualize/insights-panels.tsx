@@ -1,9 +1,9 @@
-import * as React from "react"
 import type { InsightsPanelsProps } from "@/types"
+import * as React from "react"
 
-import { cn } from "@/lib/utils"
-import { Label } from "@/components/ui/label"
 import { ScrollReveal } from "@/components/scroll-reveal"
+import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
 
 import { ComparisonPanel } from "./comparison-panel"
 import { ControlPanel } from "./control-panel"
