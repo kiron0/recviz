@@ -19,9 +19,6 @@ export const SVG_EXPORT_THEME = {
   activeEdge: "#0ea5e9",
   nodeBackground: "#ffffff",
   currentNodeBackground: "#0ea5e9",
-  memoizedBorder: "#14b8a6",
-  baseBorder: "#475569",
-  recursiveBorder: "#64748b",
   labelBackground: "#ffffff",
   labelBorder: "#cbd5e1",
   currentNodeText: "#ffffff",
@@ -34,7 +31,6 @@ export function buildExportSvg({
   currentStep,
   nodeRadius,
   nodeDiameter,
-  nodeBorderWidth,
   nodeFontSize,
   edgeLabelSize,
   visibleNodeIds,
@@ -44,7 +40,6 @@ export function buildExportSvg({
   currentStep: number
   nodeRadius: number
   nodeDiameter: number
-  nodeBorderWidth: number
   nodeFontSize: NodeFontSize
   edgeLabelSize: number
   visibleNodeIds: Set<string>
@@ -142,12 +137,6 @@ export function buildExportSvg({
       const isCurrent = graphNode.times.includes(currentStep)
       const displayValue = getNodeDisplayValue(node, graphNode.argsLabel)
       const displayLength = displayValue.length
-      const borderColor =
-        tone === "memoized"
-          ? SVG_EXPORT_THEME.memoizedBorder
-          : tone === "base"
-            ? SVG_EXPORT_THEME.baseBorder
-            : SVG_EXPORT_THEME.recursiveBorder
       const fontSize =
         displayLength <= 2
           ? nodeFontSize.large
@@ -157,7 +146,7 @@ export function buildExportSvg({
 
       return [
         `<g data-recviz-node="true" data-node-tone="${tone}" transform="translate(${graphNode.coord[0]} ${graphNode.coord[1]})">`,
-        `<circle r="${nodeDiameter / 2}" fill="${isCurrent ? SVG_EXPORT_THEME.currentNodeBackground : SVG_EXPORT_THEME.nodeBackground}" stroke="${borderColor}" stroke-width="${nodeBorderWidth}" />`,
+        `<circle r="${nodeDiameter / 2}" fill="${isCurrent ? SVG_EXPORT_THEME.currentNodeBackground : SVG_EXPORT_THEME.nodeBackground}" stroke="transparent" stroke-width="0" />`,
         `<text x="0" y="0" text-anchor="middle" dominant-baseline="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-weight="700" font-size="${fontSize}" fill="${isCurrent ? SVG_EXPORT_THEME.currentNodeText : SVG_EXPORT_THEME.nodeText}">${escapeXml(displayValue)}</text>`,
         `</g>`,
       ].join("")

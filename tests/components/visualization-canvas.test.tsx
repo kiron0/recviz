@@ -97,7 +97,7 @@ describe("VisualizationCanvas", () => {
     )
   }, 10_000)
 
-  it("allows dragging from node area without triggering node click", () => {
+  it("does not start canvas drag from node button presses", () => {
     const trace = buildExecutionTree([
       { type: "call", functionName: "factorial", arguments: [2] },
       { type: "call", functionName: "factorial", arguments: [1] },
@@ -125,6 +125,10 @@ describe("VisualizationCanvas", () => {
 
     expect(viewport).not.toBeNull()
 
+    const graphSurfaces = container.querySelectorAll(".will-change-transform")
+    const graphSurface = graphSurfaces[1] as HTMLDivElement | undefined
+    const initialTransform = graphSurface?.style.transform ?? ""
+
     fireEvent.pointerDown(nodeButton, {
       pointerId: 1,
       clientX: 100,
@@ -142,9 +146,12 @@ describe("VisualizationCanvas", () => {
       clientY: 118,
       timeStamp: 24,
     })
+    expect(onNodeClick).not.toHaveBeenCalled()
+    expect(graphSurface?.style.transform ?? "").toBe(initialTransform)
+
     fireEvent.click(nodeButton)
 
-    expect(onNodeClick).not.toHaveBeenCalled()
+    expect(onNodeClick).toHaveBeenCalledTimes(1)
   })
 
   it("supports keyboard timeline shortcuts from the canvas viewport", () => {

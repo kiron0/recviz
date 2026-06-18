@@ -29,13 +29,8 @@ test.describe("Workspace flows", () => {
     await waitForEditor(page)
   })
 
-  test("saves workspace and imports pasted json", async ({ page }) => {
+  test("imports pasted json from workspace panel", async ({ page }) => {
     await runFibonacci(page, 6)
-
-    await page.getByRole("button", { name: /^save$/i }).click()
-    await page.getByLabel(/workspace name/i).fill("Browser Fib")
-    await page.getByRole("button", { name: /save workspace/i }).click()
-    await expect(page.getByRole("status")).toContainText(/saved "browser fib"/i)
 
     const importedSession = JSON.stringify({
       version: 1,

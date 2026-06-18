@@ -113,15 +113,6 @@ export function VisualizationCanvasView({
         ? "color-mix(in oklab, white 10%, color-mix(in oklab, var(--card) 82%, rgb(15 23 42)))"
         : "color-mix(in oklab, var(--card) 78%, color-mix(in oklab, var(--foreground) 12%, var(--background)))",
       currentNodeBackground: isDark ? "rgb(3 105 161)" : "rgb(14 165 233)",
-      memoizedBorder: isDark
-        ? "color-mix(in oklab, var(--chart-2) 88%, white)"
-        : "var(--chart-2)",
-      baseBorder: isDark
-        ? "color-mix(in oklab, white 42%, var(--foreground))"
-        : "color-mix(in oklab, var(--foreground) 78%, var(--background))",
-      recursiveBorder: isDark
-        ? "color-mix(in oklab, white 24%, var(--foreground))"
-        : "color-mix(in oklab, var(--foreground) 66%, var(--background))",
       nodeShadow: isDark
         ? "0 12px 28px rgb(0 0 0 / 0.42), 0 3px 8px rgb(15 23 42 / 0.34)"
         : "0 8px 20px color-mix(in oklab, var(--background) 56%, transparent), 0 2px 6px color-mix(in oklab, var(--foreground) 14%, transparent)",
@@ -151,7 +142,6 @@ export function VisualizationCanvasView({
   const nodeRadius = nodeDiameter / 2
   const edgeLabelSize = lerp(14, 22, responsiveNodeScale)
   const nodeFontSize = getNodeFontSize(nodeDiameter)
-  const nodeBorderWidth = Math.max(2, Math.round(nodeDiameter * 0.045))
   const viewportPadding = isCompactViewport ? 12 : 32
   const graph = React.useMemo(() => buildViewerGraph(trace), [trace])
   const fitWidth = Math.max(viewportSize.width - viewportPadding * 2, 0)
@@ -601,7 +591,6 @@ export function VisualizationCanvasView({
       currentStep,
       nodeRadius,
       nodeDiameter,
-      nodeBorderWidth,
       nodeFontSize,
       edgeLabelSize,
       visibleNodeIds,
@@ -610,7 +599,6 @@ export function VisualizationCanvasView({
     currentStep,
     edgeLabelSize,
     graph,
-    nodeBorderWidth,
     nodeDiameter,
     nodeFontSize,
     nodeRadius,
@@ -865,7 +853,6 @@ export function VisualizationCanvasView({
                 visibleNodeIds={visibleNodeIds}
                 nodeRadius={nodeRadius}
                 nodeDiameter={nodeDiameter}
-                nodeBorderWidth={nodeBorderWidth}
                 edgeLabelSize={edgeLabelSize}
                 nodeFontSize={nodeFontSize}
                 canvasTheme={canvasTheme}

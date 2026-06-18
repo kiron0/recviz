@@ -28,9 +28,6 @@ export interface CanvasGraphTheme {
   activeEdge: string
   nodeBackground: string
   currentNodeBackground: string
-  memoizedBorder: string
-  baseBorder: string
-  recursiveBorder: string
   nodeShadow: string
   activeNodeShadow: string
 }
@@ -43,7 +40,6 @@ interface CanvasGraphProps {
   visibleNodeIds: Set<string>
   nodeRadius: number
   nodeDiameter: number
-  nodeBorderWidth: number
   edgeLabelSize: number
   nodeFontSize: NodeFontSize
   canvasTheme: CanvasGraphTheme
@@ -59,7 +55,6 @@ export function CanvasGraph({
   visibleNodeIds,
   nodeRadius,
   nodeDiameter,
-  nodeBorderWidth,
   edgeLabelSize,
   nodeFontSize,
   canvasTheme,
@@ -328,10 +323,16 @@ export function CanvasGraph({
               : "Recursive call"
         const borderColor =
           tone === "memoized"
-            ? canvasTheme.memoizedBorder
+            ? canvasTheme.isDark
+              ? "color-mix(in oklab, var(--chart-2) 88%, white)"
+              : "var(--chart-2)"
             : tone === "base"
-              ? canvasTheme.baseBorder
-              : canvasTheme.recursiveBorder
+              ? canvasTheme.isDark
+                ? "color-mix(in oklab, white 42%, var(--foreground))"
+                : "color-mix(in oklab, var(--foreground) 78%, var(--background))"
+              : canvasTheme.isDark
+                ? "color-mix(in oklab, white 24%, var(--foreground))"
+                : "color-mix(in oklab, var(--foreground) 66%, var(--background))"
         const darkToneAccent = getDarkToneAccent(tone, isCurrent)
         const nodeSurface = getNodeSurface({
           tone,
@@ -369,10 +370,10 @@ export function CanvasGraph({
           top: graphNode.coord[1] - nodeRadius,
           width: nodeDiameter,
           height: nodeDiameter,
-          borderWidth: nodeBorderWidth,
+          borderWidth: 0,
           color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
           background: nodeSurface.background,
-          borderColor,
+          borderColor: "transparent",
           boxShadow: isCurrent
             ? canvasTheme.activeNodeShadow.replace(
                 "VAR_RING",

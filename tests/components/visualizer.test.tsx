@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 
+import * as React from "react"
 import { Config } from "@/config"
 import type {
   ExecutionDiagnostic,
   ExecutionTrace,
   RecursionNode,
 } from "@/utils"
-import {
-  buildVisualizationSession,
-  encodeVisualizationSession,
-  getSavedVisualizationSessionsStorageKey,
-} from "@/utils"
+import { buildVisualizationSession, encodeVisualizationSession } from "@/utils"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -283,46 +280,75 @@ vi.mock("@/components/visualize/onboarding-panel", () => ({
 vi.mock("@/components/visualize/workspace-panel", () => ({
   WorkspacePanel: ({
     hasVisualization,
-    savedSessions,
-    selectedSavedSessionId,
-    onSelectedSavedSessionIdChange,
-    onLoadSession,
+    editorState,
+    onCreateShareUrl,
+    onExportSession,
+    onImportSession,
   }: {
     hasVisualization: boolean
-    savedSessions: Array<{ id: string; name: string }>
-    selectedSavedSessionId: string | null
-    onSelectedSavedSessionIdChange: (id: string | null) => void
-    onLoadSession: (id: string) => string
-  }) => (
-    <div>
-      <div data-testid="workspace-has-visualization">
-        {hasVisualization ? "yes" : "no"}
-      </div>
-      {savedSessions.map((session) => (
-        <button
-          key={session.id}
-          type="button"
-          onClick={() => onSelectedSavedSessionIdChange(session.id)}
-        >
-          Select {session.name}
+    editorState: {
+      parameters: Array<{ name: string; value: string }>
+      globals: Array<{ name: string; value: string }>
+    }
+    onCreateShareUrl: (state: {
+      parameters: Array<{ name: string; value: string }>
+      globals: Array<{ name: string; value: string }>
+    }) => string
+    onExportSession: (state: {
+      parameters: Array<{ name: string; value: string }>
+      globals: Array<{ name: string; value: string }>
+    }) => string
+    onImportSession: (rawValue: string) => string
+  }) => {
+    const [exportedJson, setExportedJson] = React.useState("")
+
+    return (
+      <div>
+        <div data-testid="workspace-has-visualization">
+          {hasVisualization ? "yes" : "no"}
+        </div>
+        <div data-testid="workspace-parameter">
+          {editorState.parameters[0]?.value ?? "none"}
+        </div>
+        <div data-testid="workspace-exported-json">{exportedJson}</div>
+        <button type="button" onClick={() => onCreateShareUrl(editorState)}>
+          Create Share URL
         </button>
-      ))}
-      <div data-testid="selected-workspace-id">
-        {selectedSavedSessionId ?? "none"}
-      </div>
-      <button
-        type="button"
-        onClick={() => {
-          const sessionId = selectedSavedSessionId ?? savedSessions[0]?.id
-          if (sessionId) {
-            onLoadSession(sessionId)
+        <button
+          type="button"
+          onClick={() => setExportedJson(onExportSession(editorState))}
+        >
+          Export Workspace
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onImportSession(
+              JSON.stringify({
+                version: 1,
+                id: "imported-session",
+                name: "Imported demo",
+                selectedTemplate: "factorial",
+                code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
+                customParams: [],
+                parameters: [{ name: "n", value: "5" }],
+                globals: [{ name: "", value: "" }],
+                settings: {
+                  enableStepByStepAnimation: true,
+                  enableMemoization: false,
+                  executionSpeed: 1.5,
+                },
+                createdAt: "2026-03-12T12:00:00.000Z",
+                updatedAt: "2026-03-12T12:00:00.000Z",
+              })
+            )
           }
-        }}
-      >
-        Load Workspace
-      </button>
-    </div>
-  ),
+        >
+          Import Workspace
+        </button>
+      </div>
+    )
+  },
 }))
 
 vi.mock("@/components/visualize/node-details-panel", () => ({
@@ -450,36 +476,12 @@ describe("Visualizer", () => {
     ).not.toBeInTheDocument()
   }, 10_000)
 
-  it("loads a saved workspace and reruns its visualization", async () => {
+  it("imports a workspace and reruns its visualization", async () => {
     const user = userEvent.setup()
-    const savedSession = buildVisualizationSession(
-      {
-        selectedTemplate: "factorial",
-        code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
-        customParams: [],
-        parameters: [{ name: "n", value: "5" }],
-        globals: [{ name: "", value: "" }],
-        settings: {
-          enableStepByStepAnimation: true,
-          enableMemoization: false,
-          executionSpeed: 1.5,
-        },
-      },
-      {
-        id: "session-1",
-        name: "Factorial demo",
-        createdAt: "2026-03-12T12:00:00.000Z",
-      }
-    )
-
-    localStorage.setItem(
-      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
-      JSON.stringify([savedSession])
-    )
 
     render(<Visualizer />)
 
-    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
+    await user.click(screen.getByRole("button", { name: "Import Workspace" }))
 
     await waitFor(() =>
       expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
@@ -496,7 +498,7 @@ describe("Visualizer", () => {
     )
   })
 
-  it("does not rerun a saved workspace load in a loop", async () => {
+  it("does not rerun imported workspace in a loop", async () => {
     const user = userEvent.setup()
     let resolveExecution!: () => void
     componentMocks.state.executeWithArgs.mockImplementation(
@@ -506,34 +508,9 @@ describe("Visualizer", () => {
         })
     )
 
-    const savedSession = buildVisualizationSession(
-      {
-        selectedTemplate: "fibonacci",
-        code: "function fibonacci(n) { return n }",
-        customParams: [],
-        parameters: [{ name: "n", value: "5" }],
-        globals: [{ name: "", value: "" }],
-        settings: {
-          enableStepByStepAnimation: true,
-          enableMemoization: false,
-          executionSpeed: 1,
-        },
-      },
-      {
-        id: "session-loop",
-        name: "Loop check",
-        createdAt: "2026-03-12T12:00:00.000Z",
-      }
-    )
-
-    localStorage.setItem(
-      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
-      JSON.stringify([savedSession])
-    )
-
     render(<Visualizer />)
 
-    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
+    await user.click(screen.getByRole("button", { name: "Import Workspace" }))
 
     await waitFor(() =>
       expect(componentMocks.state.executeWithArgs).toHaveBeenCalledTimes(1)
@@ -541,69 +518,19 @@ describe("Visualizer", () => {
     resolveExecution()
   })
 
-  it("loads the selected workspace from the dropdown path without looping", async () => {
+  it("exports current editor inputs through workspace panel", async () => {
     const user = userEvent.setup()
-    const firstSession = buildVisualizationSession(
-      {
-        selectedTemplate: "fibonacci",
-        code: "function fibonacci(n) { return n }",
-        customParams: [],
-        parameters: [{ name: "n", value: "4" }],
-        globals: [{ name: "", value: "" }],
-        settings: {
-          enableStepByStepAnimation: true,
-          enableMemoization: false,
-          executionSpeed: 1,
-        },
-      },
-      {
-        id: "session-1",
-        name: "First saved",
-        createdAt: "2026-03-12T12:00:00.000Z",
-      }
-    )
-    const secondSession = buildVisualizationSession(
-      {
-        selectedTemplate: "factorial",
-        code: "function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1) }",
-        customParams: [],
-        parameters: [{ name: "n", value: "6" }],
-        globals: [{ name: "", value: "" }],
-        settings: {
-          enableStepByStepAnimation: true,
-          enableMemoization: false,
-          executionSpeed: 1,
-        },
-      },
-      {
-        id: "session-2",
-        name: "Second saved",
-        createdAt: "2026-03-12T12:01:00.000Z",
-      }
-    )
-
-    localStorage.setItem(
-      getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
-      JSON.stringify([firstSession, secondSession])
-    )
 
     render(<Visualizer />)
 
-    await user.click(screen.getByRole("button", { name: "Select First saved" }))
-    expect(screen.getByTestId("selected-workspace-id")).toHaveTextContent(
-      "session-1"
+    await user.click(screen.getByRole("button", { name: "Edit Inputs" }))
+    await user.click(screen.getByRole("button", { name: "Export Workspace" }))
+
+    const exportedSession = JSON.parse(
+      screen.getByTestId("workspace-exported-json").textContent ?? "{}"
     )
 
-    await user.click(screen.getByRole("button", { name: "Load Workspace" }))
-
-    await waitFor(() =>
-      expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
-        ["4"],
-        [{ name: "", value: "" }],
-        { animate: false }
-      )
-    )
-    expect(componentMocks.state.executeWithArgs).toHaveBeenCalledTimes(1)
+    expect(exportedSession.parameters).toEqual([{ name: "n", value: "10" }])
   })
 
   it("shows the mobile collapsible panels and lets them toggle", async () => {
