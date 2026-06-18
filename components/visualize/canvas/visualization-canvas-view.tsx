@@ -29,7 +29,6 @@ const MIN_ZOOM = 0.7
 const MAX_ZOOM = 2.75
 const INERTIA_DAMPING = 0.92
 const INERTIA_MIN_SPEED = 0.02
-const DRAG_CLICK_THRESHOLD = 6
 
 interface VisualizationCanvasViewProps {
   viewportElement: HTMLDivElement | null
@@ -76,7 +75,6 @@ export function VisualizationCanvasView({
     new Map<number, { x: number; y: number }>()
   )
   const velocityRef = React.useRef({ x: 0, y: 0 })
-  const suppressNodeClickRef = React.useRef(false)
   const lastDragSampleRef = React.useRef<{
     x: number
     y: number
@@ -88,12 +86,6 @@ export function VisualizationCanvasView({
     startY: number
     panStartX: number
     panStartY: number
-  } | null>(null)
-  const pendingNodePressRef = React.useRef<{
-    pointerId: number
-    nodeId: string
-    startX: number
-    startY: number
   } | null>(null)
   const pinchRef = React.useRef<{
     distance: number
@@ -109,6 +101,7 @@ export function VisualizationCanvasView({
   }))
   const viewTransformRef = React.useRef(viewTransform)
   const [isDragging, setIsDragging] = React.useState(false)
+  const [isNodeDialogOpen, setIsNodeDialogOpen] = React.useState(false)
   const canvasTheme = React.useMemo(
     () => ({
       isDark,
@@ -380,6 +373,20 @@ export function VisualizationCanvasView({
     }
   }, [])
 
+  const handleNodeDialogOpenChange = React.useCallback(
+    (open: boolean) => {
+      setIsNodeDialogOpen(open)
+      if (!open) return
+
+      stopInertia()
+      activePointersRef.current.clear()
+      dragRef.current = null
+      pinchRef.current = null
+      setIsDragging(false)
+    },
+    [stopInertia]
+  )
+
   const maxTime = Math.max(graph?.maxTime ?? 0, 0)
   const visibleNodeIds = React.useMemo(
     () =>
@@ -393,35 +400,22 @@ export function VisualizationCanvasView({
   const currentLog = graph
     ? graph.logs[currentStep] || graph.logs[graph.logs.length - 1] || "Ready"
     : "Ready"
-  const nodeById = React.useMemo(
-    () => new Map(trace.nodes.map((node) => [node.id, node])),
-    [trace.nodes]
-  )
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (readOnly) {
+    if (isNodeDialogOpen || readOnly) {
+      return
+    }
+
+    const target = event.target as HTMLElement
+    if (target.closest('[data-node-button="true"]')) {
       return
     }
 
     stopInertia()
-    suppressNodeClickRef.current = false
     activePointersRef.current.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
     })
-
-    const target = event.target as HTMLElement | null
-    const nodeButton = target?.closest("[data-node-id]") as HTMLElement | null
-    const nodeId = nodeButton?.dataset.nodeId
-
-    pendingNodePressRef.current = nodeId
-      ? {
-          pointerId: event.pointerId,
-          nodeId,
-          startX: event.clientX,
-          startY: event.clientY,
-        }
-      : null
 
     event.currentTarget.setPointerCapture(event.pointerId)
 
@@ -467,13 +461,12 @@ export function VisualizationCanvasView({
       velocityRef.current = { x: 0, y: 0 }
       lastDragSampleRef.current = null
       dragRef.current = null
-      pendingNodePressRef.current = null
       setIsDragging(false)
     }
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (readOnly) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
@@ -516,16 +509,6 @@ export function VisualizationCanvasView({
     }
 
     if (dragRef.current?.pointerId === event.pointerId) {
-      if (
-        Math.hypot(
-          event.clientX - dragRef.current.startX,
-          event.clientY - dragRef.current.startY
-        ) > DRAG_CLICK_THRESHOLD
-      ) {
-        suppressNodeClickRef.current = true
-        pendingNodePressRef.current = null
-      }
-
       const nextPan = {
         x: dragRef.current.panStartX + (event.clientX - dragRef.current.startX),
         y: dragRef.current.panStartY + (event.clientY - dragRef.current.startY),
@@ -554,35 +537,8 @@ export function VisualizationCanvasView({
   }
 
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (readOnly) {
+    if (isNodeDialogOpen || readOnly) {
       return
-    }
-
-    const pendingNodePress = pendingNodePressRef.current
-
-    if (
-      pendingNodePress &&
-      pendingNodePress.pointerId === event.pointerId &&
-      !suppressNodeClickRef.current
-    ) {
-      const node = nodeById.get(pendingNodePress.nodeId)
-
-      if (
-        node &&
-        Math.hypot(
-          event.clientX - pendingNodePress.startX,
-          event.clientY - pendingNodePress.startY
-        ) <= DRAG_CLICK_THRESHOLD
-      ) {
-        onNodeClick(node)
-      }
-    }
-
-    if (
-      pendingNodePress &&
-      pendingNodePress.pointerId === event.pointerId
-    ) {
-      pendingNodePressRef.current = null
     }
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -629,20 +585,12 @@ export function VisualizationCanvasView({
   }
 
   const handleDoubleClick = () => {
-    if (readOnly) {
+    if (isNodeDialogOpen || readOnly) {
       return
     }
 
     stopInertia()
     scheduleTransform(1, { x: 0, y: 0 })
-  }
-
-  const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!suppressNodeClickRef.current) return
-
-    event.preventDefault()
-    event.stopPropagation()
-    suppressNodeClickRef.current = false
   }
 
   const buildCurrentExportSvg = React.useCallback(() => {
@@ -872,11 +820,10 @@ export function VisualizationCanvasView({
           overscrollBehavior: "none",
         }}
         onKeyDown={readOnly ? undefined : handleKeyboardNavigation}
-        onPointerDownCapture={readOnly ? undefined : handlePointerDown}
-        onPointerMoveCapture={readOnly ? undefined : handlePointerMove}
-        onPointerUpCapture={readOnly ? undefined : handlePointerEnd}
-        onPointerCancelCapture={readOnly ? undefined : handlePointerEnd}
-        onClickCapture={readOnly ? undefined : handleClickCapture}
+        onPointerDown={readOnly ? undefined : handlePointerDown}
+        onPointerMove={readOnly ? undefined : handlePointerMove}
+        onPointerUp={readOnly ? undefined : handlePointerEnd}
+        onPointerCancel={readOnly ? undefined : handlePointerEnd}
         onDoubleClick={readOnly ? undefined : handleDoubleClick}
       >
         <p id={canvasDescriptionId} className="sr-only">
@@ -922,10 +869,12 @@ export function VisualizationCanvasView({
                 visibleNodeIds={visibleNodeIds}
                 nodeRadius={nodeRadius}
                 nodeDiameter={nodeDiameter}
+                nodeBorderWidth={nodeBorderWidth}
                 edgeLabelSize={edgeLabelSize}
                 nodeFontSize={nodeFontSize}
                 canvasTheme={canvasTheme}
                 onNodeClick={onNodeClick}
+                onNodeDialogOpenChange={handleNodeDialogOpenChange}
               />
             </div>
           </div>

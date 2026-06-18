@@ -1,22 +1,23 @@
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
-    formatNodeValue,
-    getBezierPath,
-    getEdgeGeometry,
-    getNodeAriaLabel,
-    getNodeDisplayValue,
-    getNodeTone,
-    isNearlyStraightEdge,
-    type NodeFontSize,
-    type ViewerGraphData,
+  formatNodeValue,
+  getBezierPath,
+  getEdgeGeometry,
+  getNodeAriaLabel,
+  getNodeDisplayValue,
+  getNodeTone,
+  isNearlyStraightEdge,
+  type NodeFontSize,
+  type ViewerGraphData,
 } from "@/utils"
 import * as React from "react"
 
 import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { DialogHelper } from "@/components/dialog-helper"
 import { cn } from "@/lib/utils"
 
 export interface CanvasGraphTheme {
@@ -42,10 +43,12 @@ interface CanvasGraphProps {
   visibleNodeIds: Set<string>
   nodeRadius: number
   nodeDiameter: number
+  nodeBorderWidth: number
   edgeLabelSize: number
   nodeFontSize: NodeFontSize
   canvasTheme: CanvasGraphTheme
   onNodeClick: (node: RecursionNode) => void
+  onNodeDialogOpenChange?: (open: boolean) => void
 }
 
 export function CanvasGraph({
@@ -56,12 +59,18 @@ export function CanvasGraph({
   visibleNodeIds,
   nodeRadius,
   nodeDiameter,
+  nodeBorderWidth,
   edgeLabelSize,
   nodeFontSize,
   canvasTheme,
   onNodeClick,
+  onNodeDialogOpenChange,
 }: CanvasGraphProps) {
   const [supportsHover, setSupportsHover] = React.useState(false)
+  const [openTouchNodeId, setOpenTouchNodeId] = React.useState<string | null>(
+    null
+  )
+  const activeTouchNodeId = !readOnly && !supportsHover ? openTouchNodeId : null
   const traceNodeById = React.useMemo(
     () => new Map(trace.nodes.map((node) => [node.id, node])),
     [trace.nodes]
@@ -83,6 +92,10 @@ export function CanvasGraph({
     mediaQuery.addEventListener("change", update)
     return () => mediaQuery.removeEventListener("change", update)
   }, [])
+
+  React.useEffect(() => {
+    onNodeDialogOpenChange?.(activeTouchNodeId !== null)
+  }, [activeTouchNodeId, onNodeDialogOpenChange])
 
   return (
     <>
@@ -311,7 +324,6 @@ export function CanvasGraph({
             : tone === "base"
               ? "Base case"
               : "Recursive call"
-
         const borderColor =
           tone === "memoized"
             ? canvasTheme.memoizedBorder
@@ -355,10 +367,10 @@ export function CanvasGraph({
           top: graphNode.coord[1] - nodeRadius,
           width: nodeDiameter,
           height: nodeDiameter,
-          borderWidth: 0,
+          borderWidth: nodeBorderWidth,
           color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
           background: nodeSurface.background,
-          borderColor: "transparent",
+          borderColor,
           boxShadow: isCurrent
             ? canvasTheme.activeNodeShadow.replace(
                 "VAR_RING",
@@ -502,27 +514,16 @@ export function CanvasGraph({
         const nodeButton = (
           <button
             data-node-button="true"
-            data-node-id={node.id}
-            onClick={(event) => {
-              if (event.detail !== 0) {
-                return
-              }
-
-              onNodeClick(node)
-            }}
             type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onDragStart={(event) => event.preventDefault()}
-            draggable={false}
+            onClick={() => onNodeClick(node)}
             aria-label={getNodeAriaLabel(node, toneLabel, isCurrent)}
             className={cn(
               nodeShellClassName,
-              "touch-none",
               isCurrent
                 ? "recviz-node-active z-10 scale-[1.06]"
                 : "hover:scale-[1.04]"
             )}
-            style={{ ...sharedNodeStyle, touchAction: "none" }}
+            style={sharedNodeStyle}
           >
             {nodeOuterAura}
             {nodeOuterShell}
@@ -536,8 +537,24 @@ export function CanvasGraph({
           </button>
         )
 
+        const detailsContent = (
+          <NodeTooltipDetails node={node} tone={tone} toneLabel={toneLabel} />
+        )
+
         if (!supportsHover) {
-          return <React.Fragment key={node.id}>{nodeButton}</React.Fragment>
+          return (
+            <DialogHelper
+              key={node.id}
+              trigger={nodeButton}
+              open={activeTouchNodeId === node.id}
+              setOpen={(open) => setOpenTouchNodeId(open ? node.id : null)}
+              title={node.functionName}
+              description="Inspect this recursion node."
+              className="max-w-sm"
+            >
+              {detailsContent}
+            </DialogHelper>
+          )
         }
 
         return (
@@ -548,16 +565,65 @@ export function CanvasGraph({
               className="bg-background dark:bg-foreground dark:text-background text-foreground border shadow-lg"
               arrowClassName="bg-background dark:bg-foreground dark:fill-foreground fill-background"
             >
-              <NodeTooltipDetails
-                node={node}
-                tone={tone}
-                toneLabel={toneLabel}
-              />
+              {detailsContent}
             </TooltipContent>
           </Tooltip>
         )
       })}
     </>
+  )
+}
+
+function NodeTooltipDetails({
+  node,
+  tone,
+  toneLabel,
+}: {
+  node: RecursionNode
+  tone: ReturnType<typeof getNodeTone>
+  toneLabel: string
+}) {
+  return (
+    <div className="space-y-2.5 p-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-semibold">{node.functionName}</span>
+        <span
+          className={cn(
+            "rounded border px-1.5 py-0.5 text-[10px] font-medium",
+            tone === "memoized" &&
+              "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
+            tone === "base" && "bg-secondary text-secondary-foreground",
+            tone === "recursive" && "bg-muted/25 border-muted-foreground/25"
+          )}
+        >
+          {toneLabel}
+        </span>
+      </div>
+      <div className="space-y-1 text-xs">
+        <div>
+          Arguments:{" "}
+          <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+            {formatNodeValue(node.arguments)}
+          </code>
+        </div>
+        <div>
+          Return:{" "}
+          <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
+            {node.returnValue !== null && node.returnValue !== undefined
+              ? formatNodeValue(node.returnValue)
+              : "pending"}
+          </code>
+        </div>
+      </div>
+      <div className="border-border/60 grid grid-cols-2 gap-1.5 border-t pt-2 text-[10px]">
+        <p>Depth</p>
+        <p className="font-medium">{node.depth}</p>
+        <p>Execution</p>
+        <div className="font-medium">{node.executionOrder + 1}</div>
+        <p>Child calls</p>
+        <p className="font-medium">{node.children.length}</p>
+      </div>
+    </div>
   )
 }
 
@@ -769,57 +835,4 @@ function getNodeSurface({
       `linear-gradient(180deg, color-mix(in oklab, white 16%, ${nodeBackground}) 0%, ${nodeBackground} 42%, color-mix(in oklab, ${toneGlow} 72%, ${nodeBackground}) 100%)`,
     ].join(", "),
   }
-}
-
-function NodeTooltipDetails({
-  node,
-  tone,
-  toneLabel,
-}: {
-  node: RecursionNode
-  tone: ReturnType<typeof getNodeTone>
-  toneLabel: string
-}) {
-  return (
-    <div className="space-y-2.5 p-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-semibold">{node.functionName}</span>
-        <span
-          className={cn(
-            "rounded border px-1.5 py-0.5 text-[10px] font-medium",
-            tone === "memoized" &&
-              "border-chart-2 bg-chart-2/20 text-chart-2 dark:bg-chart-2/25",
-            tone === "base" && "bg-secondary text-secondary-foreground",
-            tone === "recursive" && "bg-muted/25 border-muted-foreground/25"
-          )}
-        >
-          {toneLabel}
-        </span>
-      </div>
-      <div className="space-y-1 text-xs">
-        <div>
-          Arguments:{" "}
-          <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
-            {formatNodeValue(node.arguments)}
-          </code>
-        </div>
-        <div>
-          Return:{" "}
-          <code className="rounded border px-1 py-0.5 font-mono text-[11px] break-all">
-            {node.returnValue !== null && node.returnValue !== undefined
-              ? formatNodeValue(node.returnValue)
-              : "pending"}
-          </code>
-        </div>
-      </div>
-      <div className="border-border/60 grid grid-cols-2 gap-1.5 border-t pt-2 text-[10px]">
-        <p>Depth</p>
-        <p className="font-medium">{node.depth}</p>
-        <p>Execution</p>
-        <div className="font-medium">{node.executionOrder + 1}</div>
-        <p>Child calls</p>
-        <p className="font-medium">{node.children.length}</p>
-      </div>
-    </div>
-  )
 }
