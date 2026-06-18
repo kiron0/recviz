@@ -1,5 +1,7 @@
 "use client"
 
+import * as React from "react"
+import Link from "next/link"
 import { Config } from "@/config"
 import { getSavedVisualizationSessionsStorageKey } from "@/utils"
 import {
@@ -10,8 +12,6 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react"
-import Link from "next/link"
-import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"

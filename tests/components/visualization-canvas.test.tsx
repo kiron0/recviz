@@ -117,7 +117,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-keyshortcuts]'
+      "[aria-keyshortcuts]"
     ) as HTMLDivElement | null
     const nodeButton = screen.getByRole("button", {
       name: /factorial\. Recursive call\. Arguments \[2\]/i,
@@ -167,7 +167,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-keyshortcuts]'
+      "[aria-keyshortcuts]"
     ) as HTMLDivElement | null
 
     expect(viewport).not.toBeNull()
@@ -202,7 +202,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-keyshortcuts]'
+      "[aria-keyshortcuts]"
     ) as HTMLDivElement | null
 
     expect(viewport).not.toBeNull()
@@ -237,7 +237,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-describedby]'
+      "[aria-describedby]"
     ) as HTMLDivElement | null
 
     expect(viewport).not.toBeNull()
@@ -264,7 +264,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-describedby]'
+      "[aria-describedby]"
     ) as HTMLDivElement | null
 
     expect(viewport).not.toBeNull()

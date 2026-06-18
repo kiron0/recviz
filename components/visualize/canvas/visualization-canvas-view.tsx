@@ -1,22 +1,19 @@
 "use client"
 
-import type {
-    CanvasBackgroundStyle,
-    CanvasViewportCommand,
-} from "@/types/app"
+import * as React from "react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
-    buildExportSvg,
-    buildStructuredTraceExport,
-    buildViewerGraph,
-    clamp,
-    getDistance,
-    getNodeFontSize,
-    lerp,
+  buildExportSvg,
+  buildStructuredTraceExport,
+  buildViewerGraph,
+  clamp,
+  getDistance,
+  getNodeFontSize,
+  lerp,
 } from "@/utils"
 import { useTheme } from "next-themes"
-import * as React from "react"
 
+import type { CanvasBackgroundStyle, CanvasViewportCommand } from "@/types/app"
 import { cn } from "@/lib/utils"
 
 import { useReducedMotion } from "../hooks/use-reduced-motion"
@@ -792,9 +789,7 @@ export function VisualizationCanvasView({
         ref={onViewportElementChange}
         aria-describedby={`${canvasDescriptionId} ${canvasKeyboardHelpId}`}
         aria-keyshortcuts={
-          readOnly
-            ? undefined
-            : "ArrowLeft ArrowRight Home End + - 0"
+          readOnly ? undefined : "ArrowLeft ArrowRight Home End + - 0"
         }
         tabIndex={readOnly ? -1 : 0}
         className={cn(
@@ -806,11 +801,12 @@ export function VisualizationCanvasView({
               : "cursor-grab"
         )}
         style={{
-          backgroundColor: backgroundStyle === "transparent"
-            ? "transparent"
-            : canvasTheme.isDark
-              ? "color-mix(in oklab, var(--card) 30%, var(--background))"
-              : "transparent",
+          backgroundColor:
+            backgroundStyle === "transparent"
+              ? "transparent"
+              : canvasTheme.isDark
+                ? "color-mix(in oklab, var(--card) 30%, var(--background))"
+                : "transparent",
           backgroundImage: showGridPattern
             ? canvasTheme.isDark
               ? `radial-gradient(circle at 50% 50%, color-mix(in oklab, white 3%, transparent) 0%, transparent 62%), radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`

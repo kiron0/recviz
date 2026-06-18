@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import type { CanvasViewportAction, CanvasViewportCommand } from "@/types/app"
 import { Config } from "@/config"
 import type { EditorInputsState, PendingWorkspaceExecution } from "@/types"
 import type { RecursionNode, RecursionTemplateValue } from "@/utils"
@@ -23,6 +22,7 @@ import {
 } from "@/utils"
 import { toast } from "sonner"
 
+import type { CanvasViewportAction, CanvasViewportCommand } from "@/types/app"
 import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
 

@@ -12,8 +12,8 @@ import {
   ZoomOut,
 } from "lucide-react"
 import { useTheme } from "next-themes"
-import type { CanvasViewportAction } from "@/types/app"
 
+import type { CanvasViewportAction } from "@/types/app"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

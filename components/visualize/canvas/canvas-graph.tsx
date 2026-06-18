@@ -1,3 +1,4 @@
+import * as React from "react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   formatNodeValue,
@@ -10,15 +11,14 @@ import {
   type NodeFontSize,
   type ViewerGraphData,
 } from "@/utils"
-import * as React from "react"
 
+import { cn } from "@/lib/utils"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { DialogHelper } from "@/components/dialog-helper"
-import { cn } from "@/lib/utils"
 
 export interface CanvasGraphTheme {
   isDark: boolean
@@ -185,7 +185,9 @@ export function CanvasGraph({
             nodeRadius
           )
           const childTraceNode = traceNodeById.get(edge.fromId)
-          const edgeTone = childTraceNode ? getNodeTone(childTraceNode) : "recursive"
+          const edgeTone = childTraceNode
+            ? getNodeTone(childTraceNode)
+            : "recursive"
           const edgeColors = getEdgeColors({
             tone: edgeTone,
             isDark: canvasTheme.isDark,
@@ -203,9 +205,7 @@ export function CanvasGraph({
                 <g>
                   <path
                     d={callPath}
-                    stroke={
-                      isCurrentCall ? edgeColors.active : edgeColors.call
-                    }
+                    stroke={isCurrentCall ? edgeColors.active : edgeColors.call}
                     strokeWidth={
                       isCurrentCall
                         ? activeEdgeStrokeWidth
@@ -219,7 +219,9 @@ export function CanvasGraph({
                         : "url(#tree-arrow)"
                     }
                     style={{
-                      color: isCurrentCall ? edgeColors.active : edgeColors.call,
+                      color: isCurrentCall
+                        ? edgeColors.active
+                        : edgeColors.call,
                     }}
                   />
                   {isCurrentCall && (
@@ -456,7 +458,7 @@ export function CanvasGraph({
         const nodeSpecular = (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[15%] top-[9%] h-[36%] w-[56%] rounded-full blur-[1px]"
+            className="pointer-events-none absolute top-[9%] left-[15%] h-[36%] w-[56%] rounded-full blur-[1px]"
             style={{
               background: canvasTheme.isDark
                 ? "linear-gradient(180deg, rgb(255 255 255 / 0.46) 0%, rgb(255 255 255 / 0.14) 48%, transparent 100%)"

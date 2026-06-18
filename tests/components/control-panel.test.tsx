@@ -191,7 +191,9 @@ describe("ControlPanel", () => {
       />
     )
 
-    expect(screen.getByRole("button", { name: "Zoom in canvas" })).toBeDisabled()
+    expect(
+      screen.getByRole("button", { name: "Zoom in canvas" })
+    ).toBeDisabled()
     expect(
       screen.getByRole("button", { name: "Zoom out canvas" })
     ).toBeDisabled()

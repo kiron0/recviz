@@ -1,10 +1,11 @@
-import type { CanvasViewportAction } from "@/types/app"
 import type {
   ExecutionTrace,
   RecursionNode,
   RecursionTemplateValue,
   VisualizationSession,
 } from "@/utils"
+
+import type { CanvasViewportAction } from "@/types/app"
 
 export interface ComparisonSnapshot {
   memoizationEnabled: boolean
