@@ -60,6 +60,7 @@ import { OnboardingPanel } from "./onboarding-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
 import { VisualizationEmptyState } from "./visualization-empty-state"
+import { VisualizerSkeleton } from "./visualizer-skeleton"
 
 const TABLET_ONBOARDING_SHEET_DELAY_MS = 350
 
@@ -733,7 +734,7 @@ export function Visualizer() {
   ])
 
   if (isMobileViewport === undefined || isDesktopViewport === undefined) {
-    return null
+    return <VisualizerSkeleton />
   }
 
   const templateSelectorContent = (
