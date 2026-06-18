@@ -153,6 +153,7 @@ export function Visualizer() {
     isMobileViewport,
     isDesktopViewport,
   })
+  const onboardingOpenTimeoutRef = React.useRef<number | null>(null)
 
   const template = React.useMemo(
     () =>
@@ -199,6 +200,14 @@ export function Visualizer() {
   React.useEffect(() => {
     executeWithArgsRef.current = executeWithArgs
   }, [executeWithArgs])
+
+  React.useEffect(() => {
+    return () => {
+      if (onboardingOpenTimeoutRef.current !== null) {
+        window.clearTimeout(onboardingOpenTimeoutRef.current)
+      }
+    }
+  }, [])
 
   React.useEffect(() => {
     if (!error) return
@@ -385,8 +394,29 @@ export function Visualizer() {
 
   const openOnboarding = React.useCallback(() => {
     trackVisualizerEvent("onboarding.open")
+
+    if (onboardingOpenTimeoutRef.current !== null) {
+      window.clearTimeout(onboardingOpenTimeoutRef.current)
+      onboardingOpenTimeoutRef.current = null
+    }
+
+    if (isDesktopViewport && leftSidebarCollapsed) {
+      setLeftSidebarCollapsed(false)
+      onboardingOpenTimeoutRef.current = window.setTimeout(() => {
+        onboardingOpenTimeoutRef.current = null
+        setShowOnboarding(true)
+      }, 320)
+      return
+    }
+
     setShowOnboarding(true)
-  }, [setShowOnboarding, trackVisualizerEvent])
+  }, [
+    isDesktopViewport,
+    leftSidebarCollapsed,
+    setLeftSidebarCollapsed,
+    setShowOnboarding,
+    trackVisualizerEvent,
+  ])
 
   const handleBeforeOnboardingStepChange = React.useCallback(
     async (nextStep: number, currentStep: number) => {
@@ -718,7 +748,7 @@ export function Visualizer() {
   const insightsPanelsContent = (
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
-      showControlPanel={!isMobileViewport}
+      showControlPanel={isDesktopViewport}
       rightSidebarCollapsed={isDesktopViewport ? rightSidebarCollapsed : false}
       onRightSidebarCollapsedChange={
         isDesktopViewport ? setRightSidebarCollapsed : undefined
@@ -822,11 +852,12 @@ export function Visualizer() {
             editorPanelsContent={editorPanelsContent}
             optionsContent={
               <ControlPanel
-                executionSpeed={executionSpeed}
-                onSpeedChange={setExecutionSpeed}
-                onOpenOnboarding={openOnboarding}
-                enableStepByStepAnimation={enableStepByStepAnimation}
-                onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+              executionSpeed={executionSpeed}
+              onSpeedChange={setExecutionSpeed}
+              onOpenOnboarding={openOnboarding}
+              showTourButton={false}
+              enableStepByStepAnimation={enableStepByStepAnimation}
+              onStepByStepAnimationToggle={setEnableStepByStepAnimation}
                 enableMemoization={enableMemoization}
                 onMemoizationToggle={setEnableMemoization}
                 hasVisualization={hasVisualization}

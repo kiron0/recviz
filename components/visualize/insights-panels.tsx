@@ -75,6 +75,7 @@ export function InsightsPanels({
           executionSpeed={executionSpeed}
           onSpeedChange={onSpeedChange}
           onOpenOnboarding={onOpenOnboarding}
+          showTourButton={layout === "desktop"}
           rightSidebarCollapsed={rightSidebarCollapsed}
           onRightSidebarCollapsedChange={onRightSidebarCollapsedChange}
           enableStepByStepAnimation={enableStepByStepAnimation}

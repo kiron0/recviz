@@ -33,6 +33,7 @@ interface ControlPanelProps {
   hasVisualization?: boolean
   onCanvasViewportAction?: (action: CanvasViewportAction) => void
   onOpenOnboarding: () => void
+  showTourButton?: boolean
   rightSidebarCollapsed?: boolean
   onRightSidebarCollapsedChange?: (collapsed: boolean) => void
 }
@@ -47,6 +48,7 @@ export function ControlPanel({
   hasVisualization = false,
   onCanvasViewportAction,
   onOpenOnboarding,
+  showTourButton = true,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
 }: ControlPanelProps) {
@@ -124,17 +126,19 @@ export function ControlPanel({
               <HelpIcon className="h-4 w-4" />
             </Button>
           </ControlPanelRow>
-          <ControlPanelRow label="Tour">
-            <Button
-              onClick={onOpenOnboarding}
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              aria-label="Open onboarding tour"
-            >
-              <Compass className="h-4 w-4" />
-            </Button>
-          </ControlPanelRow>
+          {showTourButton ? (
+            <ControlPanelRow label="Tour">
+              <Button
+                onClick={onOpenOnboarding}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Open onboarding tour"
+              >
+                <Compass className="h-4 w-4" />
+              </Button>
+            </ControlPanelRow>
+          ) : null}
           <ControlPanelRow label="Canvas view">
             <div className="flex items-center gap-1">
               <Button

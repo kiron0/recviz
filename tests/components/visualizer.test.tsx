@@ -569,13 +569,13 @@ describe("Visualizer", () => {
     render(<Visualizer />)
 
     expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
-    expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+    expect(screen.queryByText("Controls and Insights")).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
     )
 
-    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
   })
 
   it("closes the tablet insights sheet when going back from step 7 to step 6", async () => {
@@ -589,11 +589,11 @@ describe("Visualizer", () => {
     await user.click(
       screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
     )
-    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
 
     fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
     await waitFor(() =>
-      expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+      expect(screen.queryByText("Controls and Insights")).not.toBeInTheDocument()
     )
   })
 
@@ -608,16 +608,16 @@ describe("Visualizer", () => {
     await user.click(
       screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
     )
-    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
 
     fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
     await waitFor(() =>
-      expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+      expect(screen.queryByText("Controls and Insights")).not.toBeInTheDocument()
     )
 
     fireEvent.click(screen.getByText("Advance Onboarding To Step 7"))
 
-    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
   })
 
   it("does not allow the tablet insights sheet to close during onboarding", async () => {
@@ -632,14 +632,14 @@ describe("Visualizer", () => {
       screen.getByRole("button", { name: "Advance Onboarding To Step 7" })
     )
 
-    expect(await screen.findByText("Mock Control Panel")).toBeInTheDocument()
+    expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: /^close$/i })
     ).not.toBeInTheDocument()
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
 
-    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
+    expect(screen.getByText("Controls and Insights")).toBeInTheDocument()
   })
 
   it("renders execution diagnostics in the editor area when a run fails", () => {
