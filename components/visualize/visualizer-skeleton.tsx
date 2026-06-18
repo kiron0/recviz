@@ -1,18 +1,17 @@
 "use client"
 
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/utils"
-
 import {
-  ExecutionTrace,
-  RecursionNode,
   buildViewerGraph,
+  ExecutionTrace,
   getBezierPath,
   getEdgeGeometry,
+  RecursionNode,
 } from "@/utils"
-import { DesktopLayout } from "./layouts/desktop-layout"
-import { MobileLayout } from "./layouts/mobile-layout"
-import { TabletLayout } from "./layouts/tablet-layout"
+
+import { cn } from "@/lib/utils"
+import { ScrollArea } from "@/components/ui/scroll-area"
+
+import { VisualizationCanvasSurface } from "./layouts/shared"
 
 function makePreviewNode(
   id: string,
@@ -88,6 +87,28 @@ function SkeletonBlock({ className }: { className?: string }) {
   return (
     <div className={cn("bg-muted/70 animate-pulse rounded-md", className)} />
   )
+}
+
+function IconButtonSkeleton({
+  className,
+  compact = false,
+}: {
+  className?: string
+  compact?: boolean
+}) {
+  return (
+    <SkeletonBlock
+      className={cn(
+        "flex items-center justify-center rounded-md",
+        compact ? "size-9" : "size-10 rounded-full",
+        className
+      )}
+    />
+  )
+}
+
+function SidebarHomeLinkSkeleton() {
+  return <SkeletonBlock className="h-8 w-28 rounded-full" />
 }
 
 function PanelCard({
@@ -319,6 +340,125 @@ function InsightsSkeleton() {
   )
 }
 
+function DesktopSkeletonLayout({
+  editorPanelsContent,
+  insightsPanelsContent,
+  canvasContent,
+}: {
+  editorPanelsContent: React.ReactNode
+  insightsPanelsContent: React.ReactNode
+  canvasContent: React.ReactNode
+}) {
+  return (
+    <div
+      className="grid min-h-0 flex-1 transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      style={{
+        gridTemplateColumns: "356px minmax(0,1fr) 336px",
+      }}
+    >
+      <div className="min-w-0 overflow-hidden pr-4 opacity-100 delay-75">
+        <div className="flex h-full min-h-0 w-[340px] flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <SidebarHomeLinkSkeleton />
+            <IconButtonSkeleton compact className="shrink-0" />
+          </div>
+          {editorPanelsContent}
+        </div>
+      </div>
+
+      <div className="relative min-h-0">
+        <VisualizationCanvasSurface variant="desktop">
+          {canvasContent}
+        </VisualizationCanvasSurface>
+      </div>
+
+      <div className="min-w-0 overflow-hidden pl-4 opacity-100 delay-75">
+        <div className="h-full w-[320px]">
+          <ScrollArea className="h-full">{insightsPanelsContent}</ScrollArea>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TabletSkeletonLayout({
+  templateSelectorContent,
+  editorContent,
+  insightsPanelsContent,
+  canvasContent,
+}: {
+  templateSelectorContent: React.ReactNode
+  editorContent: React.ReactNode
+  insightsPanelsContent: React.ReactNode
+  canvasContent: React.ReactNode
+}) {
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <aside
+          className="border-border min-h-0 shrink-0 overflow-hidden border-r"
+          style={{ width: 340 }}
+        >
+          <div className="flex h-full min-h-0 w-[340px] flex-col gap-4 p-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4">
+              <div className="flex items-center justify-between gap-3">
+                <SidebarHomeLinkSkeleton />
+                <IconButtonSkeleton compact className="shrink-0" />
+              </div>
+              {templateSelectorContent}
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {editorContent}
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 p-2">
+            <VisualizationCanvasSurface variant="tablet">
+              {canvasContent}
+            </VisualizationCanvasSurface>
+          </div>
+          <IconButtonSkeleton className="absolute right-4 bottom-4 z-30" />
+        </div>
+      </div>
+
+      <div className="sr-only" aria-hidden="true">
+        {insightsPanelsContent}
+      </div>
+    </>
+  )
+}
+
+function MobileBottomNavSkeleton() {
+  return (
+    <div className="border-border bg-background/90 absolute bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border px-3 py-1.5 shadow-lg backdrop-blur-sm">
+      {Array.from({ length: 5 }).map((_, index) => (
+        <IconButtonSkeleton
+          key={`mobile-nav-${index}`}
+          compact
+          className="rounded-full"
+        />
+      ))}
+    </div>
+  )
+}
+
+function MobileSkeletonLayout({
+  canvasContent,
+}: {
+  canvasContent: React.ReactNode
+}) {
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden">
+      <VisualizationCanvasSurface variant="mobile">
+        {canvasContent}
+      </VisualizationCanvasSurface>
+      <MobileBottomNavSkeleton />
+    </div>
+  )
+}
+
 export function VisualizerSkeleton() {
   const canvasContent = <CanvasSkeleton />
   const editorPanelsContent = (
@@ -334,38 +474,23 @@ export function VisualizerSkeleton() {
     <div className="bg-background text-foreground flex h-svh flex-col overflow-hidden md:h-dvh">
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden xl:p-5">
         <div className="flex min-h-0 flex-1 flex-col md:hidden">
-          <MobileLayout
-            canvasContent={canvasContent}
-            editorPanelsContent={editorPanelsContent}
-            optionsContent={<InsightsSkeleton />}
-            insightsPanelsContent={insightsPanelsContent}
-            activePanel={null}
-            onActivePanelChange={() => {}}
-          />
+          <MobileSkeletonLayout canvasContent={canvasContent} />
         </div>
 
         <div className="hidden min-h-0 flex-1 overflow-hidden md:flex xl:hidden">
-          <TabletLayout
+          <TabletSkeletonLayout
             templateSelectorContent={<TemplateSelectorSkeleton />}
             editorContent={tabletEditorContent}
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
-            insightsOpen={false}
-            leftSidebarCollapsed={false}
-            onLeftSidebarCollapsedChange={() => {}}
-            onInsightsOpenChange={() => {}}
           />
         </div>
 
         <div className="hidden min-h-0 flex-1 xl:flex">
-          <DesktopLayout
+          <DesktopSkeletonLayout
             editorPanelsContent={editorPanelsContent}
             insightsPanelsContent={insightsPanelsContent}
             canvasContent={canvasContent}
-            leftSidebarCollapsed={false}
-            onLeftSidebarCollapsedChange={() => {}}
-            rightSidebarCollapsed={false}
-            onRightSidebarCollapsedChange={() => {}}
           />
         </div>
       </main>
