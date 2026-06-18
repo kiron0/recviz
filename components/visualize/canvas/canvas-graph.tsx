@@ -322,10 +322,17 @@ export function CanvasGraph({
             : tone === "base"
               ? canvasTheme.baseBorder
               : canvasTheme.recursiveBorder
+        const nodeSurface = getNodeSurface({
+          tone,
+          borderColor,
+          isCurrent,
+          nodeBackground: canvasTheme.nodeBackground,
+          currentNodeBackground: canvasTheme.currentNodeBackground,
+        })
 
         const nodeContent = (
           <span
-            className="leading-none font-semibold"
+            className="relative z-10 leading-none font-semibold"
             style={{
               fontSize:
                 displayLength <= 2
@@ -346,28 +353,69 @@ export function CanvasGraph({
           height: nodeDiameter,
           borderWidth: nodeBorderWidth,
           color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
-          backgroundColor: isCurrent
-            ? canvasTheme.currentNodeBackground
-            : canvasTheme.nodeBackground,
+          background: nodeSurface.background,
           borderColor,
           boxShadow: isCurrent
             ? canvasTheme.activeNodeShadow.replace(
                 "VAR_RING",
                 `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
               )
-            : `0 4px 12px color-mix(in oklab, ${borderColor} 20%, transparent), ${canvasTheme.nodeShadow}`,
+            : [
+                `0 ${Math.max(5, Math.round(nodeDiameter * 0.08))}px ${Math.max(12, Math.round(nodeDiameter * 0.22))}px color-mix(in oklab, ${borderColor} 24%, transparent)`,
+                `0 ${Math.max(2, Math.round(nodeDiameter * 0.035))}px ${Math.max(5, Math.round(nodeDiameter * 0.08))}px color-mix(in oklab, ${borderColor} 14%, transparent)`,
+                `inset 0 1px 0 rgb(255 255 255 / 0.72)`,
+                `inset 0 -${Math.max(6, Math.round(nodeDiameter * 0.12))}px ${Math.max(10, Math.round(nodeDiameter * 0.18))}px color-mix(in oklab, ${borderColor} 16%, transparent)`,
+                canvasTheme.nodeShadow,
+              ].join(", "),
         } as const
+
+        const nodeShellClassName =
+          "absolute flex items-center justify-center overflow-hidden rounded-full border transition-all duration-200 [transform-style:preserve-3d]"
+        const nodeDepthShadow = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[6%] rounded-full opacity-80"
+            style={{
+              background:
+                "linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, transparent 38%, rgb(15 23 42 / 0.14) 100%)",
+            }}
+          />
+        )
+        const nodeSpecular = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[17%] top-[10%] h-[34%] w-[52%] rounded-full blur-[1px]"
+            style={{
+              background:
+                "linear-gradient(180deg, rgb(255 255 255 / 0.78) 0%, rgb(255 255 255 / 0.28) 52%, transparent 100%)",
+              transform: "rotate(-18deg)",
+            }}
+          />
+        )
+        const nodeLowerRim = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-[8%] left-[16%] h-[22%] w-[68%] rounded-full blur-[2px]"
+            style={{
+              background:
+                "linear-gradient(180deg, transparent 0%, rgb(15 23 42 / 0.06) 32%, rgb(15 23 42 / 0.22) 100%)",
+            }}
+          />
+        )
 
         if (readOnly) {
           return (
             <div
               key={node.id}
               className={cn(
-                "absolute flex items-center justify-center rounded-full",
+                nodeShellClassName,
                 isCurrent && "recviz-node-active z-10 scale-[1.06]"
               )}
               style={sharedNodeStyle}
             >
+              {nodeDepthShadow}
+              {nodeSpecular}
+              {nodeLowerRim}
               {nodeContent}
             </div>
           )
@@ -380,13 +428,16 @@ export function CanvasGraph({
             onClick={() => onNodeClick(node)}
             aria-label={getNodeAriaLabel(node, toneLabel, isCurrent)}
             className={cn(
-              "absolute flex items-center justify-center rounded-full transition-all duration-200",
+              nodeShellClassName,
               isCurrent
                 ? "recviz-node-active z-10 scale-[1.06]"
                 : "hover:scale-[1.04]"
             )}
             style={sharedNodeStyle}
           >
+            {nodeDepthShadow}
+            {nodeSpecular}
+            {nodeLowerRim}
             {nodeContent}
           </button>
         )
@@ -426,6 +477,44 @@ export function CanvasGraph({
       })}
     </>
   )
+}
+
+function getNodeSurface({
+  tone,
+  borderColor,
+  isCurrent,
+  nodeBackground,
+  currentNodeBackground,
+}: {
+  tone: ReturnType<typeof getNodeTone>
+  borderColor: string
+  isCurrent: boolean
+  nodeBackground: string
+  currentNodeBackground: string
+}) {
+  if (isCurrent) {
+    return {
+      background: [
+        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.44) 0%, rgb(255 255 255 / 0.18) 18%, transparent 38%)",
+        `radial-gradient(circle at 34% 28%, color-mix(in oklab, white 16%, ${currentNodeBackground}) 0%, ${currentNodeBackground} 52%, color-mix(in oklab, black 16%, ${currentNodeBackground}) 100%)`,
+      ].join(", "),
+    }
+  }
+
+  const toneGlow =
+    tone === "memoized"
+      ? "color-mix(in oklab, var(--chart-2) 14%, transparent)"
+      : tone === "base"
+        ? "color-mix(in oklab, var(--foreground) 10%, transparent)"
+        : "color-mix(in oklab, var(--primary) 8%, transparent)"
+
+  return {
+    background: [
+      "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.44) 18%, transparent 40%)",
+      `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 18%, transparent) 0%, transparent 58%)`,
+      `linear-gradient(180deg, color-mix(in oklab, white 18%, ${nodeBackground}) 0%, ${nodeBackground} 48%, color-mix(in oklab, ${toneGlow} 56%, ${nodeBackground}) 100%)`,
+    ].join(", "),
+  }
 }
 
 function NodeTooltipDetails({
