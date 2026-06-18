@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTheme } from "next-themes"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   buildExportSvg,
@@ -53,6 +54,8 @@ export function VisualizationCanvasView({
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasViewProps) {
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === "dark"
   const prefersReducedMotion = useReducedMotion()
   const transformFrameRef = React.useRef<number | null>(null)
   const inertiaFrameRef = React.useRef<number | null>(null)
@@ -87,27 +90,42 @@ export function VisualizationCanvasView({
   const viewTransformRef = React.useRef(viewTransform)
   const [isDragging, setIsDragging] = React.useState(false)
   const [isNodeDialogOpen, setIsNodeDialogOpen] = React.useState(false)
-  const canvasTheme = {
-    headerBackground: "color-mix(in oklab, var(--card) 80%, transparent)",
-    border: "color-mix(in oklab, var(--border) 88%, transparent)",
-    primaryText: "var(--foreground)",
-    secondaryText: "color-mix(in oklab, var(--foreground) 62%, transparent)",
-    callEdge: "color-mix(in oklab, var(--foreground) 28%, transparent)",
-    returnEdge: "color-mix(in oklab, var(--foreground) 70%, transparent)",
-    activeEdge: "var(--primary)",
-    nodeBackground: "color-mix(in oklab, var(--card) 82%, var(--background))",
-    currentNodeBackground: "rgb(14 165 233)",
-    memoizedBorder: "var(--chart-2)",
-    baseBorder: "color-mix(in oklab, var(--foreground) 72%, var(--background))",
-    recursiveBorder:
-      "color-mix(in oklab, var(--foreground) 56%, var(--background))",
-    nodeShadow:
-      "0 4px 12px color-mix(in oklab, var(--foreground) 8%, transparent), 0 1px 3px color-mix(in oklab, var(--foreground) 12%, transparent)",
-    activeNodeShadow:
-      "0 0 0 1px color-mix(in oklab, rgb(14 165 233) 22%, transparent), 0 0 0 VAR_RING rgb(14 165 233 / 0.28), 0 8px 24px rgb(14 165 233 / 0.25), 0 20px 30px rgb(14 165 233 / 0.12)",
-    labelStroke: "var(--background)",
-    dotGridColor: "color-mix(in oklab, var(--foreground) 6%, transparent)",
-  }
+  const canvasTheme = React.useMemo(
+    () => ({
+      isDark,
+      headerBackground: "color-mix(in oklab, var(--card) 80%, transparent)",
+      border: "color-mix(in oklab, var(--border) 88%, transparent)",
+      primaryText: "var(--foreground)",
+      secondaryText: "color-mix(in oklab, var(--foreground) 62%, transparent)",
+      callEdge: "color-mix(in oklab, var(--foreground) 28%, transparent)",
+      returnEdge: "color-mix(in oklab, var(--foreground) 70%, transparent)",
+      activeEdge: "var(--primary)",
+      nodeBackground: isDark
+        ? "color-mix(in oklab, white 10%, color-mix(in oklab, var(--card) 82%, rgb(15 23 42)))"
+        : "color-mix(in oklab, var(--card) 78%, color-mix(in oklab, var(--foreground) 12%, var(--background)))",
+      currentNodeBackground: isDark ? "rgb(3 105 161)" : "rgb(14 165 233)",
+      memoizedBorder: isDark
+        ? "color-mix(in oklab, var(--chart-2) 88%, white)"
+        : "var(--chart-2)",
+      baseBorder: isDark
+        ? "color-mix(in oklab, white 42%, var(--foreground))"
+        : "color-mix(in oklab, var(--foreground) 78%, var(--background))",
+      recursiveBorder: isDark
+        ? "color-mix(in oklab, white 24%, var(--foreground))"
+        : "color-mix(in oklab, var(--foreground) 66%, var(--background))",
+      nodeShadow: isDark
+        ? "0 12px 28px rgb(0 0 0 / 0.42), 0 3px 8px rgb(15 23 42 / 0.34)"
+        : "0 8px 20px color-mix(in oklab, var(--background) 56%, transparent), 0 2px 6px color-mix(in oklab, var(--foreground) 14%, transparent)",
+      activeNodeShadow: isDark
+        ? "0 0 0 1px rgb(56 189 248 / 0.3), 0 0 0 VAR_RING rgb(14 165 233 / 0.34), 0 10px 28px rgb(14 165 233 / 0.22), 0 18px 34px rgb(2 6 23 / 0.34)"
+        : "0 0 0 1px color-mix(in oklab, rgb(14 165 233) 22%, transparent), 0 0 0 VAR_RING rgb(14 165 233 / 0.28), 0 8px 24px rgb(14 165 233 / 0.25), 0 20px 30px rgb(14 165 233 / 0.12)",
+      labelStroke: "var(--background)",
+      dotGridColor: isDark
+        ? "color-mix(in oklab, white 10%, transparent)"
+        : "color-mix(in oklab, var(--foreground) 6%, transparent)",
+    }),
+    [isDark]
+  )
   const responsiveNodeScale = clamp(
     Math.min(
       viewportSize.width > 0 ? viewportSize.width / 960 : 1,
@@ -728,7 +746,12 @@ export function VisualizationCanvasView({
               : "cursor-grab"
         )}
         style={{
-          backgroundImage: `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
+          backgroundColor: canvasTheme.isDark
+            ? "color-mix(in oklab, var(--card) 30%, var(--background))"
+            : "transparent",
+          backgroundImage: canvasTheme.isDark
+            ? `radial-gradient(circle at 50% 50%, color-mix(in oklab, white 3%, transparent) 0%, transparent 62%), radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`
+            : `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
           backgroundSize: "28px 28px",
           overscrollBehavior: "none",
         }}

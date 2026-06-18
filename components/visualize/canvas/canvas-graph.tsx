@@ -21,6 +21,7 @@ import {
 import { DialogHelper } from "@/components/dialog-helper"
 
 export interface CanvasGraphTheme {
+  isDark: boolean
   primaryText: string
   callEdge: string
   returnEdge: string
@@ -70,6 +71,10 @@ export function CanvasGraph({
     null
   )
   const activeTouchNodeId = !readOnly && !supportsHover ? openTouchNodeId : null
+  const traceNodeById = React.useMemo(
+    () => new Map(trace.nodes.map((node) => [node.id, node])),
+    [trace.nodes]
+  )
 
   React.useEffect(() => {
     if (
@@ -179,6 +184,16 @@ export function CanvasGraph({
             child.coord,
             nodeRadius
           )
+          const childTraceNode = traceNodeById.get(edge.fromId)
+          const edgeTone = childTraceNode ? getNodeTone(childTraceNode) : "recursive"
+          const edgeColors = getEdgeColors({
+            tone: edgeTone,
+            isDark: canvasTheme.isDark,
+            isCurrent: isCurrentCall || isCurrentReturn,
+            fallbackCall: canvasTheme.callEdge,
+            fallbackReturn: canvasTheme.returnEdge,
+            activeEdge: canvasTheme.activeEdge,
+          })
           const baseEdgeStrokeWidth = isStraightEdge ? 3 : 2
           const activeEdgeStrokeWidth = isStraightEdge ? 4 : 3
 
@@ -189,9 +204,7 @@ export function CanvasGraph({
                   <path
                     d={callPath}
                     stroke={
-                      isCurrentCall
-                        ? canvasTheme.activeEdge
-                        : canvasTheme.callEdge
+                      isCurrentCall ? edgeColors.active : edgeColors.call
                     }
                     strokeWidth={
                       isCurrentCall
@@ -206,15 +219,13 @@ export function CanvasGraph({
                         : "url(#tree-arrow)"
                     }
                     style={{
-                      color: isCurrentCall
-                        ? canvasTheme.activeEdge
-                        : canvasTheme.callEdge,
+                      color: isCurrentCall ? edgeColors.active : edgeColors.call,
                     }}
                   />
                   {isCurrentCall && (
                     <path
                       d={callPath}
-                      stroke="rgb(14 165 233)"
+                      stroke={edgeColors.glow}
                       strokeWidth={activeEdgeStrokeWidth}
                       strokeLinecap="round"
                       fill="none"
@@ -231,9 +242,7 @@ export function CanvasGraph({
                   <path
                     d={returnPath}
                     stroke={
-                      isCurrentReturn
-                        ? canvasTheme.activeEdge
-                        : canvasTheme.returnEdge
+                      isCurrentReturn ? edgeColors.active : edgeColors.return
                     }
                     strokeWidth={
                       isCurrentReturn
@@ -249,14 +258,14 @@ export function CanvasGraph({
                     }
                     style={{
                       color: isCurrentReturn
-                        ? canvasTheme.activeEdge
-                        : canvasTheme.returnEdge,
+                        ? edgeColors.active
+                        : edgeColors.return,
                     }}
                   />
                   {isCurrentReturn && (
                     <path
                       d={returnPath}
-                      stroke="rgb(14 165 233)"
+                      stroke={edgeColors.glow}
                       strokeWidth={activeEdgeStrokeWidth}
                       strokeLinecap="round"
                       fill="none"
@@ -286,8 +295,8 @@ export function CanvasGraph({
                         style={{
                           fontSize: `${edgeLabelSize * 1.5}px`,
                           fill: isCurrentReturn
-                            ? canvasTheme.activeEdge
-                            : canvasTheme.returnEdge,
+                            ? edgeColors.active
+                            : edgeColors.return,
                         }}
                       >
                         {edge.label}
@@ -322,10 +331,12 @@ export function CanvasGraph({
             : tone === "base"
               ? canvasTheme.baseBorder
               : canvasTheme.recursiveBorder
+        const darkToneAccent = getDarkToneAccent(tone, isCurrent)
         const nodeSurface = getNodeSurface({
           tone,
           borderColor,
           isCurrent,
+          isDark: canvasTheme.isDark,
           nodeBackground: canvasTheme.nodeBackground,
           currentNodeBackground: canvasTheme.currentNodeBackground,
         })
@@ -340,6 +351,12 @@ export function CanvasGraph({
                   : displayLength === 3
                     ? `${nodeFontSize.medium}px`
                     : `${nodeFontSize.small}px`,
+              textShadow: isCurrent
+                ? "0 1px 0 rgb(255 255 255 / 0.18), 0 2px 6px rgb(2 132 199 / 0.28)"
+                : canvasTheme.isDark
+                  ? `0 1px 0 rgb(255 255 255 / 0.08), 0 0 14px ${darkToneAccent.labelGlow}`
+                  : "0 1px 0 color-mix(in oklab, var(--background) 92%, transparent), 0 0 10px color-mix(in oklab, var(--foreground) 10%, transparent)",
+              transform: "translateY(-1px)",
             }}
           >
             {displayValue}
@@ -351,45 +368,89 @@ export function CanvasGraph({
           top: graphNode.coord[1] - nodeRadius,
           width: nodeDiameter,
           height: nodeDiameter,
-          borderWidth: nodeBorderWidth,
+          borderWidth: 0,
           color: isCurrent ? "#ffffff" : canvasTheme.primaryText,
           background: nodeSurface.background,
-          borderColor,
+          borderColor: "transparent",
           boxShadow: isCurrent
             ? canvasTheme.activeNodeShadow.replace(
                 "VAR_RING",
                 `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
               )
             : [
-                `0 ${Math.max(8, Math.round(nodeDiameter * 0.11))}px ${Math.max(16, Math.round(nodeDiameter * 0.28))}px color-mix(in oklab, ${borderColor} 26%, transparent)`,
-                `0 ${Math.max(3, Math.round(nodeDiameter * 0.04))}px ${Math.max(7, Math.round(nodeDiameter * 0.1))}px color-mix(in oklab, ${borderColor} 16%, transparent)`,
-                `inset 0 1px 0 rgb(255 255 255 / 0.84)`,
-                `inset 0 -${Math.max(7, Math.round(nodeDiameter * 0.14))}px ${Math.max(12, Math.round(nodeDiameter * 0.2))}px color-mix(in oklab, ${borderColor} 18%, transparent)`,
+                `0 ${Math.max(8, Math.round(nodeDiameter * 0.11))}px ${Math.max(16, Math.round(nodeDiameter * 0.28))}px ${canvasTheme.isDark ? darkToneAccent.outerGlow : `color-mix(in oklab, ${borderColor} 26%, transparent)`}`,
+                `0 ${Math.max(3, Math.round(nodeDiameter * 0.04))}px ${Math.max(7, Math.round(nodeDiameter * 0.1))}px ${canvasTheme.isDark ? darkToneAccent.midGlow : `color-mix(in oklab, ${borderColor} 18%, transparent)`}`,
+                `inset 0 1px 0 ${canvasTheme.isDark ? "rgb(255 255 255 / 0.2)" : "color-mix(in oklab, white 78%, transparent)"}`,
+                `inset 0 -${Math.max(7, Math.round(nodeDiameter * 0.14))}px ${Math.max(12, Math.round(nodeDiameter * 0.2))}px ${canvasTheme.isDark ? darkToneAccent.innerShadow : `color-mix(in oklab, var(--background) 42%, ${borderColor})`}`,
                 canvasTheme.nodeShadow,
               ].join(", "),
         } as const
 
         const nodeShellClassName =
-          "absolute flex items-center justify-center overflow-hidden rounded-full border transition-all duration-200 [transform-style:preserve-3d]"
+          "absolute flex items-center justify-center overflow-hidden rounded-full transition-all duration-200 [transform-style:preserve-3d]"
+        const nodeOuterAura = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[-10%] rounded-full opacity-80 blur-[8px]"
+            style={{
+              background: isCurrent
+                ? "radial-gradient(circle, rgb(56 189 248 / 0.28) 0%, rgb(14 165 233 / 0.14) 38%, transparent 72%)"
+                : canvasTheme.isDark
+                  ? `radial-gradient(circle, ${darkToneAccent.aura} 0%, transparent 68%)`
+                  : `radial-gradient(circle, color-mix(in oklab, ${borderColor} 20%, transparent) 0%, transparent 68%)`,
+            }}
+          />
+        )
+        const nodeOuterShell = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[1.5%] rounded-full"
+            style={{
+              background: canvasTheme.isDark
+                ? `linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, transparent 18%, transparent 68%, ${darkToneAccent.shellShadow} 100%)`
+                : "linear-gradient(180deg, color-mix(in oklab, white 10%, transparent) 0%, transparent 18%, transparent 70%, color-mix(in oklab, var(--background) 24%, transparent) 100%)",
+              boxShadow: canvasTheme.isDark
+                ? `inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -2px 4px ${darkToneAccent.shellShadow}`
+                : "inset 0 1px 0 color-mix(in oklab, white 40%, transparent), inset 0 -2px 4px color-mix(in oklab, var(--background) 18%, transparent)",
+            }}
+          />
+        )
         const nodeDepthShadow = (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-[7%] rounded-full opacity-90"
             style={{
-              background:
-                "linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, transparent 34%, rgb(15 23 42 / 0.18) 100%)",
+              background: canvasTheme.isDark
+                ? `linear-gradient(180deg, rgb(255 255 255 / 0.04) 0%, transparent 30%, ${darkToneAccent.depthShadow} 100%)`
+                : "linear-gradient(180deg, color-mix(in oklab, white 12%, transparent) 0%, transparent 32%, color-mix(in oklab, var(--background) 34%, transparent) 100%)",
             }}
           />
         )
         const nodeInnerLens = (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[15%] rounded-full"
+            className="pointer-events-none absolute inset-[14%] rounded-full"
             style={{
-              background:
-                "radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.28) 0%, rgb(255 255 255 / 0.12) 24%, transparent 58%)",
-              boxShadow:
-                "inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 -10px 16px rgb(15 23 42 / 0.08)",
+              background: canvasTheme.isDark
+                ? `radial-gradient(circle at 34% 30%, ${darkToneAccent.lensHighlight} 0%, rgb(255 255 255 / 0.06) 24%, transparent 58%)`
+                : "radial-gradient(circle at 34% 30%, color-mix(in oklab, white 28%, transparent) 0%, color-mix(in oklab, white 12%, transparent) 24%, transparent 58%)",
+              boxShadow: canvasTheme.isDark
+                ? `inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -12px 18px ${darkToneAccent.innerShadow}`
+                : "inset 0 1px 0 color-mix(in oklab, white 46%, transparent), inset 0 -12px 18px color-mix(in oklab, var(--background) 28%, transparent)",
+            }}
+          />
+        )
+        const nodeCore = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[18%] rounded-full"
+            style={{
+              background: isCurrent
+                ? "radial-gradient(circle at 36% 30%, rgb(255 255 255 / 0.22) 0%, transparent 34%), radial-gradient(circle at 52% 72%, rgb(2 132 199 / 0.1) 0%, transparent 54%)"
+                : canvasTheme.isDark
+                  ? `radial-gradient(circle at 36% 30%, rgb(255 255 255 / 0.08) 0%, transparent 34%), radial-gradient(circle at 52% 74%, ${darkToneAccent.coreGlow} 0%, transparent 58%)`
+                  : "radial-gradient(circle at 36% 30%, color-mix(in oklab, white 14%, transparent) 0%, transparent 34%), radial-gradient(circle at 52% 72%, color-mix(in oklab, var(--background) 18%, transparent) 0%, transparent 56%)",
+              transform: "translateY(-1px)",
             }}
           />
         )
@@ -398,8 +459,9 @@ export function CanvasGraph({
             aria-hidden="true"
             className="pointer-events-none absolute left-[15%] top-[9%] h-[36%] w-[56%] rounded-full blur-[1px]"
             style={{
-              background:
-                "linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.42) 48%, transparent 100%)",
+              background: canvasTheme.isDark
+                ? "linear-gradient(180deg, rgb(255 255 255 / 0.46) 0%, rgb(255 255 255 / 0.14) 48%, transparent 100%)"
+                : "linear-gradient(180deg, color-mix(in oklab, white 72%, transparent) 0%, color-mix(in oklab, white 28%, transparent) 48%, transparent 100%)",
               transform: "rotate(-20deg)",
             }}
           />
@@ -409,8 +471,9 @@ export function CanvasGraph({
             aria-hidden="true"
             className="pointer-events-none absolute inset-[4%] rounded-full"
             style={{
-              boxShadow:
-                "inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(15 23 42 / 0.08)",
+              boxShadow: canvasTheme.isDark
+                ? `inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 ${darkToneAccent.rimShadow}, inset 0 0 0 1px ${darkToneAccent.midGlow}`
+                : `inset 0 1px 0 color-mix(in oklab, white 68%, transparent), inset 0 -1px 0 color-mix(in oklab, var(--background) 18%, transparent), inset 0 0 0 1px color-mix(in oklab, ${borderColor} 22%, transparent)`,
             }}
           />
         )
@@ -419,8 +482,9 @@ export function CanvasGraph({
             aria-hidden="true"
             className="pointer-events-none absolute bottom-[7%] left-[15%] h-[24%] w-[70%] rounded-full blur-[2px]"
             style={{
-              background:
-                "linear-gradient(180deg, transparent 0%, rgb(15 23 42 / 0.08) 28%, rgb(15 23 42 / 0.28) 100%)",
+              background: canvasTheme.isDark
+                ? `linear-gradient(180deg, transparent 0%, ${darkToneAccent.lowerMid} 28%, ${darkToneAccent.lowerDeep} 100%)`
+                : "linear-gradient(180deg, transparent 0%, color-mix(in oklab, var(--background) 18%, transparent) 28%, color-mix(in oklab, var(--background) 52%, transparent) 100%)",
             }}
           />
         )
@@ -435,8 +499,11 @@ export function CanvasGraph({
               )}
               style={sharedNodeStyle}
             >
+              {nodeOuterAura}
+              {nodeOuterShell}
               {nodeDepthShadow}
               {nodeInnerLens}
+              {nodeCore}
               {nodeSpecular}
               {nodeRimLight}
               {nodeLowerRim}
@@ -459,8 +526,11 @@ export function CanvasGraph({
             )}
             style={sharedNodeStyle}
           >
+            {nodeOuterAura}
+            {nodeOuterShell}
             {nodeDepthShadow}
             {nodeInnerLens}
+            {nodeCore}
             {nodeSpecular}
             {nodeRimLight}
             {nodeLowerRim}
@@ -505,24 +575,180 @@ export function CanvasGraph({
   )
 }
 
+function getDarkToneAccent(
+  tone: ReturnType<typeof getNodeTone>,
+  isCurrent: boolean
+) {
+  if (isCurrent) {
+    return {
+      aura: "rgb(56 189 248 / 0.26)",
+      outerGlow: "rgb(14 165 233 / 0.22)",
+      midGlow: "rgb(56 189 248 / 0.16)",
+      innerShadow: "rgb(2 6 23 / 0.34)",
+      shellShadow: "rgb(2 6 23 / 0.3)",
+      depthShadow: "rgb(2 6 23 / 0.38)",
+      lensHighlight: "rgb(186 230 253 / 0.22)",
+      coreGlow: "rgb(14 165 233 / 0.18)",
+      rimShadow: "rgb(2 6 23 / 0.38)",
+      lowerMid: "rgb(2 6 23 / 0.24)",
+      lowerDeep: "rgb(2 6 23 / 0.56)",
+      labelGlow: "rgb(56 189 248 / 0.24)",
+    }
+  }
+
+  if (tone === "memoized") {
+    return {
+      aura: "rgb(74 222 128 / 0.18)",
+      outerGlow: "rgb(74 222 128 / 0.18)",
+      midGlow: "rgb(34 197 94 / 0.14)",
+      innerShadow: "rgb(2 44 34 / 0.34)",
+      shellShadow: "rgb(2 44 34 / 0.26)",
+      depthShadow: "rgb(2 44 34 / 0.34)",
+      lensHighlight: "rgb(220 252 231 / 0.18)",
+      coreGlow: "rgb(21 128 61 / 0.2)",
+      rimShadow: "rgb(2 44 34 / 0.34)",
+      lowerMid: "rgb(2 44 34 / 0.22)",
+      lowerDeep: "rgb(2 44 34 / 0.5)",
+      labelGlow: "rgb(74 222 128 / 0.18)",
+    }
+  }
+
+  if (tone === "base") {
+    return {
+      aura: "rgb(226 232 240 / 0.14)",
+      outerGlow: "rgb(148 163 184 / 0.16)",
+      midGlow: "rgb(226 232 240 / 0.1)",
+      innerShadow: "rgb(15 23 42 / 0.34)",
+      shellShadow: "rgb(15 23 42 / 0.26)",
+      depthShadow: "rgb(15 23 42 / 0.34)",
+      lensHighlight: "rgb(255 255 255 / 0.16)",
+      coreGlow: "rgb(51 65 85 / 0.18)",
+      rimShadow: "rgb(15 23 42 / 0.34)",
+      lowerMid: "rgb(15 23 42 / 0.22)",
+      lowerDeep: "rgb(15 23 42 / 0.5)",
+      labelGlow: "rgb(226 232 240 / 0.14)",
+    }
+  }
+
+  return {
+    aura: "rgb(96 165 250 / 0.18)",
+    outerGlow: "rgb(59 130 246 / 0.18)",
+    midGlow: "rgb(96 165 250 / 0.14)",
+    innerShadow: "rgb(8 47 73 / 0.34)",
+    shellShadow: "rgb(8 47 73 / 0.26)",
+    depthShadow: "rgb(8 47 73 / 0.34)",
+    lensHighlight: "rgb(191 219 254 / 0.18)",
+    coreGlow: "rgb(29 78 216 / 0.18)",
+    rimShadow: "rgb(8 47 73 / 0.34)",
+    lowerMid: "rgb(8 47 73 / 0.22)",
+    lowerDeep: "rgb(8 47 73 / 0.5)",
+    labelGlow: "rgb(96 165 250 / 0.18)",
+  }
+}
+
+function getEdgeColors({
+  tone,
+  isDark,
+  isCurrent,
+  fallbackCall,
+  fallbackReturn,
+  activeEdge,
+}: {
+  tone: ReturnType<typeof getNodeTone>
+  isDark: boolean
+  isCurrent: boolean
+  fallbackCall: string
+  fallbackReturn: string
+  activeEdge: string
+}) {
+  if (!isDark) {
+    return {
+      call:
+        tone === "memoized"
+          ? "color-mix(in oklab, var(--chart-2) 28%, transparent)"
+          : tone === "base"
+            ? fallbackCall
+            : fallbackCall,
+      return:
+        tone === "memoized"
+          ? "color-mix(in oklab, var(--chart-2) 64%, var(--foreground))"
+          : tone === "base"
+            ? fallbackReturn
+            : fallbackReturn,
+      active: activeEdge,
+      glow: "rgb(14 165 233)",
+    }
+  }
+
+  if (isCurrent) {
+    return {
+      call: "rgb(56 189 248 / 0.62)",
+      return: "rgb(125 211 252 / 0.82)",
+      active: "rgb(56 189 248)",
+      glow: "rgb(34 211 238)",
+    }
+  }
+
+  if (tone === "memoized") {
+    return {
+      call: "rgb(74 222 128 / 0.42)",
+      return: "rgb(134 239 172 / 0.74)",
+      active: "rgb(74 222 128)",
+      glow: "rgb(74 222 128)",
+    }
+  }
+
+  if (tone === "base") {
+    return {
+      call: "rgb(203 213 225 / 0.34)",
+      return: "rgb(226 232 240 / 0.66)",
+      active: "rgb(226 232 240)",
+      glow: "rgb(226 232 240)",
+    }
+  }
+
+  return {
+    call: "rgb(96 165 250 / 0.4)",
+    return: "rgb(147 197 253 / 0.72)",
+    active: "rgb(96 165 250)",
+    glow: "rgb(96 165 250)",
+  }
+}
+
 function getNodeSurface({
   tone,
   borderColor,
   isCurrent,
+  isDark,
   nodeBackground,
   currentNodeBackground,
 }: {
   tone: ReturnType<typeof getNodeTone>
   borderColor: string
   isCurrent: boolean
+  isDark: boolean
   nodeBackground: string
   currentNodeBackground: string
 }) {
   if (isCurrent) {
+    if (isDark) {
+      return {
+        background: [
+          "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.12) 18%, transparent 38%)",
+          "radial-gradient(circle at 50% 40%, rgb(125 211 252 / 0.08) 0%, transparent 48%)",
+          `radial-gradient(circle at 52% 80%, rgb(2 6 23 / 0.42) 0%, transparent 58%)`,
+          `radial-gradient(circle at 50% 115%, rgb(14 165 233 / 0.28) 0%, transparent 54%)`,
+          `radial-gradient(circle at 34% 28%, color-mix(in oklab, white 14%, ${currentNodeBackground}) 0%, ${currentNodeBackground} 48%, color-mix(in oklab, black 30%, ${currentNodeBackground}) 100%)`,
+        ].join(", "),
+      }
+    }
+
     return {
       background: [
-        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.56) 0%, rgb(255 255 255 / 0.22) 18%, transparent 38%)",
+        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.52) 0%, rgb(255 255 255 / 0.2) 18%, transparent 38%)",
+        "radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.06) 0%, transparent 48%)",
         `radial-gradient(circle at 50% 115%, rgb(2 132 199 / 0.36) 0%, transparent 54%)`,
+        `radial-gradient(circle at 52% 78%, color-mix(in oklab, black 18%, ${currentNodeBackground}) 0%, transparent 56%)`,
         `radial-gradient(circle at 34% 28%, color-mix(in oklab, white 18%, ${currentNodeBackground}) 0%, ${currentNodeBackground} 50%, color-mix(in oklab, black 18%, ${currentNodeBackground}) 100%)`,
       ].join(", "),
     }
@@ -535,12 +761,26 @@ function getNodeSurface({
         ? "color-mix(in oklab, var(--foreground) 10%, transparent)"
         : "color-mix(in oklab, var(--primary) 8%, transparent)"
 
+  if (isDark) {
+    return {
+      background: [
+        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.14) 16%, transparent 38%)",
+        "radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.08) 0%, transparent 44%)",
+        `radial-gradient(circle at 52% 78%, rgb(15 23 42 / 0.26) 0%, transparent 58%)`,
+        `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 30%, transparent) 0%, transparent 56%)`,
+        `linear-gradient(180deg, color-mix(in oklab, white 14%, ${nodeBackground}) 0%, ${nodeBackground} 38%, color-mix(in oklab, ${toneGlow} 74%, color-mix(in oklab, ${nodeBackground} 70%, rgb(15 23 42))) 100%)`,
+      ].join(", "),
+    }
+  }
+
   return {
     background: [
-      "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.52) 16%, transparent 38%)",
-      `radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.22) 0%, transparent 30%)`,
-      `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 20%, transparent) 0%, transparent 56%)`,
-      `linear-gradient(180deg, color-mix(in oklab, white 20%, ${nodeBackground}) 0%, ${nodeBackground} 44%, color-mix(in oklab, ${toneGlow} 66%, ${nodeBackground}) 100%)`,
+      "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.76) 0%, rgb(255 255 255 / 0.34) 16%, transparent 38%)",
+      "radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.05) 0%, transparent 46%)",
+      `radial-gradient(circle at 34% 30%, color-mix(in oklab, white 18%, transparent) 0%, transparent 30%)`,
+      `radial-gradient(circle at 52% 76%, color-mix(in oklab, var(--background) 18%, transparent) 0%, transparent 54%)`,
+      `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 24%, transparent) 0%, transparent 56%)`,
+      `linear-gradient(180deg, color-mix(in oklab, white 16%, ${nodeBackground}) 0%, ${nodeBackground} 42%, color-mix(in oklab, ${toneGlow} 72%, ${nodeBackground}) 100%)`,
     ].join(", "),
   }
 }

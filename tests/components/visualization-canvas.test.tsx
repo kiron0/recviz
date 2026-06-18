@@ -6,6 +6,12 @@ import { describe, expect, it, vi } from "vitest"
 
 import { VisualizationCanvas } from "@/components/visualize/canvas"
 
+vi.mock("next-themes", () => ({
+  useTheme: () => ({
+    resolvedTheme: "light",
+  }),
+}))
+
 vi.mock("@/components/ui/slider", () => ({
   Slider: ({
     value,
