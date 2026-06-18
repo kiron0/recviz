@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { CanvasViewportAction, CanvasViewportCommand } from "@/types/app"
 import { Config } from "@/config"
 import type { EditorInputsState, PendingWorkspaceExecution } from "@/types"
 import type { RecursionTemplateValue } from "@/utils"
@@ -81,6 +82,14 @@ export function Visualizer() {
     pendingWorkspaceExecutionVersion,
     setPendingWorkspaceExecutionVersion,
   ] = React.useState(0)
+  const [canvasViewportCommand, setCanvasViewportCommand] =
+    React.useState<CanvasViewportCommand | null>(null)
+  const handleCanvasViewportAction = React.useCallback(
+    (action: CanvasViewportAction) => {
+      setCanvasViewportCommand({ action, nonce: Date.now() })
+    },
+    []
+  )
   const isMobileViewport = useMediaQuery("(max-width: 767px)")
   const isDesktopViewport = useMediaQuery("(min-width: 1280px)")
   const trackVisualizerEvent = useVisualizerTelemetry()
@@ -178,6 +187,7 @@ export function Visualizer() {
     clearExecutionFeedback,
     setCurrentStep,
     setExecutionSpeed,
+    replayExecution,
     getTreeRoot,
   } = useRecursionExecution({
     code,
@@ -797,6 +807,7 @@ export function Visualizer() {
       onStepByStepAnimationToggle={setEnableStepByStepAnimation}
       enableMemoization={enableMemoization}
       onMemoizationToggle={setEnableMemoization}
+      onCanvasViewportAction={handleCanvasViewportAction}
       canCompare={template.memoizable}
       hasVisualization={hasVisualization}
       comparisonState={comparisonState}
@@ -834,6 +845,8 @@ export function Visualizer() {
       executionId={executionId}
       trace={trace}
       currentStep={currentStep}
+      viewportCommand={canvasViewportCommand}
+      onReplay={replayExecution}
       onNodeClick={(node) => setSelectedNode(node)}
       onStepChange={setCurrentStep}
     />
@@ -899,6 +912,8 @@ export function Visualizer() {
                 onStepByStepAnimationToggle={setEnableStepByStepAnimation}
                 enableMemoization={enableMemoization}
                 onMemoizationToggle={setEnableMemoization}
+                hasVisualization={hasVisualization}
+                onCanvasViewportAction={handleCanvasViewportAction}
               />
             }
             insightsPanelsContent={insightsPanelsContent}

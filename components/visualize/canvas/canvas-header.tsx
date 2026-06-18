@@ -5,6 +5,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Download,
+  RotateCcw,
   type LucideIcon,
 } from "lucide-react"
 
@@ -42,6 +43,7 @@ interface CanvasHeaderProps {
   currentStep: number
   maxTime: number
   onStepChange: (step: number) => void
+  onReplay?: () => void
   onDownloadSvg: () => void
   onDownloadPng: () => void
   onExportTrace: () => void
@@ -54,6 +56,7 @@ export function CanvasHeader({
   currentStep,
   maxTime,
   onStepChange,
+  onReplay,
   onDownloadSvg,
   onDownloadPng,
   onExportTrace,
@@ -96,6 +99,14 @@ export function CanvasHeader({
       onClick: () => onStepChange(maxTime),
       disabled: currentStep >= maxTime,
     },
+    {
+      key: "replay",
+      label: "Replay animation",
+      ariaLabel: "Replay visualization animation",
+      icon: RotateCcw,
+      onClick: () => onReplay?.(),
+      disabled: currentStep < maxTime || !onReplay,
+    },
   ]
   const mobileActions = [...leadingActions, ...trailingActions]
 
@@ -126,7 +137,7 @@ export function CanvasHeader({
             className="recviz-stepper"
           />
         </div>
-        <div className="grid grid-cols-5 gap-2 sm:hidden">
+        <div className="grid grid-cols-6 gap-2 sm:hidden">
           {mobileActions.map((action) => (
             <HeaderActionButton
               key={action.key}

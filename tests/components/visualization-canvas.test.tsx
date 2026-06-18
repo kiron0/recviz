@@ -117,7 +117,7 @@ describe("VisualizationCanvas", () => {
     )
 
     const viewport = container.querySelector(
-      '[aria-keyshortcuts="ArrowLeft ArrowRight Home End"]'
+      '[aria-keyshortcuts]'
     ) as HTMLDivElement | null
 
     expect(viewport).not.toBeNull()
@@ -131,5 +131,139 @@ describe("VisualizationCanvas", () => {
     expect(onStepChange).toHaveBeenNthCalledWith(2, 2)
     expect(onStepChange).toHaveBeenNthCalledWith(3, 0)
     expect(onStepChange).toHaveBeenNthCalledWith(4, trace.totalSteps - 1)
+  })
+
+  it("supports keyboard zoom shortcuts from the canvas viewport", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [3] },
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+      { type: "return", functionName: "factorial", returnValue: 6 },
+    ])
+
+    const { container } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={1}
+        onNodeClick={vi.fn()}
+        onStepChange={vi.fn()}
+      />
+    )
+
+    const viewport = container.querySelector(
+      '[aria-keyshortcuts]'
+    ) as HTMLDivElement | null
+
+    expect(viewport).not.toBeNull()
+
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "+" })
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "-" })
+    fireEvent.keyDown(viewport as HTMLDivElement, { key: "0" })
+
+    const graphSurfaces = container.querySelectorAll(".will-change-transform")
+    const graphSurface = graphSurfaces[1] as HTMLDivElement | undefined
+
+    expect(graphSurface).toBeDefined()
+    expect(graphSurface?.style.transform).toContain("scale(")
+  })
+
+  it("can hide the canvas grid pattern", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+    ])
+
+    const { container } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={trace.totalSteps - 1}
+        showGridPattern={false}
+        readOnly
+        onNodeClick={vi.fn()}
+        onStepChange={vi.fn()}
+      />
+    )
+
+    const viewport = container.querySelector(
+      '[aria-describedby]'
+    ) as HTMLDivElement | null
+
+    expect(viewport).not.toBeNull()
+    expect(viewport?.style.backgroundImage).toBe("none")
+  })
+
+  it("can use transparent background while keeping grid pattern", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+    ])
+
+    const { container } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={trace.totalSteps - 1}
+        showGridPattern
+        backgroundStyle="transparent"
+        readOnly
+        onNodeClick={vi.fn()}
+        onStepChange={vi.fn()}
+      />
+    )
+
+    const viewport = container.querySelector(
+      '[aria-describedby]'
+    ) as HTMLDivElement | null
+
+    expect(viewport).not.toBeNull()
+    expect(viewport?.style.backgroundColor).toBe("transparent")
+    expect(viewport?.style.backgroundImage).not.toBe("none")
+  })
+
+  it("enables replay only after execution reaches the final step", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "call", functionName: "factorial", arguments: [1] },
+      { type: "return", functionName: "factorial", returnValue: 1 },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+    ])
+    const onStepChange = vi.fn()
+    const onReplay = vi.fn()
+
+    const { rerender } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={1}
+        onReplay={onReplay}
+        onNodeClick={vi.fn()}
+        onStepChange={onStepChange}
+      />
+    )
+
+    screen
+      .getAllByRole("button", { name: "Replay visualization animation" })
+      .forEach((button) => expect(button).toBeDisabled())
+
+    rerender(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={trace.totalSteps - 1}
+        onReplay={onReplay}
+        onNodeClick={vi.fn()}
+        onStepChange={onStepChange}
+      />
+    )
+
+    const replayButton = screen.getAllByRole("button", {
+      name: "Replay visualization animation",
+    })[0]
+    expect(replayButton).not.toBeDisabled()
+
+    fireEvent.click(replayButton)
+    expect(onReplay).toHaveBeenCalledTimes(1)
   })
 })

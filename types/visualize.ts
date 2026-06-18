@@ -1,3 +1,4 @@
+import type { CanvasViewportAction } from "@/types/app"
 import type {
   ExecutionTrace,
   RecursionNode,
@@ -66,6 +67,7 @@ export interface InsightsPanelsProps {
   onStepByStepAnimationToggle: (enabled: boolean) => void
   enableMemoization: boolean
   onMemoizationToggle: (enabled: boolean) => void
+  onCanvasViewportAction?: (action: CanvasViewportAction) => void
   canCompare: boolean
   hasVisualization: boolean
   comparisonState: ComparisonState

@@ -109,6 +109,7 @@ describe("ControlPanel", () => {
     const onStepByStepAnimationToggle = vi.fn()
     const onMemoizationToggle = vi.fn()
     const onOpenOnboarding = vi.fn()
+    const onCanvasViewportAction = vi.fn()
 
     render(
       <ControlPanel
@@ -119,6 +120,8 @@ describe("ControlPanel", () => {
         onStepByStepAnimationToggle={onStepByStepAnimationToggle}
         enableMemoization={false}
         onMemoizationToggle={onMemoizationToggle}
+        hasVisualization
+        onCanvasViewportAction={onCanvasViewportAction}
       />
     )
 
@@ -146,6 +149,15 @@ describe("ControlPanel", () => {
       screen.getByRole("button", { name: "Open onboarding tour" })
     )
     expect(onOpenOnboarding).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole("button", { name: "Zoom in canvas" }))
+    await user.click(screen.getByRole("button", { name: "Zoom out canvas" }))
+    await user.click(
+      screen.getByRole("button", { name: "Fit canvas to screen" })
+    )
+    expect(onCanvasViewportAction).toHaveBeenNthCalledWith(1, "zoom-in")
+    expect(onCanvasViewportAction).toHaveBeenNthCalledWith(2, "zoom-out")
+    expect(onCanvasViewportAction).toHaveBeenNthCalledWith(3, "fit")
   })
 
   it("disables the speed slider when step animation is turned off", () => {
@@ -163,6 +175,28 @@ describe("ControlPanel", () => {
 
     expect(
       screen.getByRole("slider", { name: "Animation Speed" })
+    ).toBeDisabled()
+  })
+
+  it("disables canvas viewport buttons when no visualization exists", () => {
+    render(
+      <ControlPanel
+        executionSpeed={1}
+        onSpeedChange={vi.fn()}
+        onOpenOnboarding={vi.fn()}
+        enableStepByStepAnimation
+        onStepByStepAnimationToggle={vi.fn()}
+        enableMemoization={false}
+        onMemoizationToggle={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Zoom in canvas" })).toBeDisabled()
+    expect(
+      screen.getByRole("button", { name: "Zoom out canvas" })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole("button", { name: "Fit canvas to screen" })
     ).toBeDisabled()
   })
 })

@@ -98,6 +98,11 @@ export function HelpPanel({ open, onOpenChange }: HelpProps) {
               <strong className="text-foreground">Status text</strong> shows the
               current event log for the active timeline step
             </li>
+            <li>
+              <strong className="text-foreground">Keyboard shortcuts</strong>{" "}
+              use Left / Right Arrow, Home, and End to move through execution
+              steps
+            </li>
           </ul>
         </section>
 
@@ -115,6 +120,16 @@ export function HelpPanel({ open, onOpenChange }: HelpProps) {
             <li>
               <strong className="text-foreground">Pinch</strong> zooms on touch
               devices
+            </li>
+            <li>
+              <strong className="text-foreground">Zoom controls</strong> in the
+              right options pane zoom in, zoom out, or fit the graph back to
+              center
+            </li>
+            <li>
+              <strong className="text-foreground">Keyboard zoom</strong> uses{" "}
+              <code>+</code>, <code>-</code>, and <code>0</code> for zoom in,
+              zoom out, and fit-to-screen
             </li>
             <li>
               <strong className="text-foreground">Click Node</strong> - View

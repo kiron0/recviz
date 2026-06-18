@@ -2,6 +2,10 @@
 
 import * as React from "react"
 import { useTheme } from "next-themes"
+import type {
+  CanvasBackgroundStyle,
+  CanvasViewportCommand,
+} from "@/types/app"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   buildExportSvg,
@@ -37,7 +41,11 @@ interface VisualizationCanvasViewProps {
   trace: ExecutionTrace
   currentStep: number
   showHeader?: boolean
+  showGridPattern?: boolean
+  backgroundStyle?: CanvasBackgroundStyle
   readOnly?: boolean
+  viewportCommand?: CanvasViewportCommand | null
+  onReplay?: () => void
   onNodeClick: (node: RecursionNode) => void
   onStepChange: (step: number) => void
 }
@@ -50,7 +58,11 @@ export function VisualizationCanvasView({
   trace,
   currentStep,
   showHeader = true,
+  showGridPattern = true,
+  backgroundStyle = "filled",
   readOnly = false,
+  viewportCommand,
+  onReplay,
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasViewProps) {
@@ -242,6 +254,37 @@ export function VisualizationCanvasView({
     },
     [getViewportAnchor]
   )
+
+  const applyViewportAction = React.useCallback(
+    (action: CanvasViewportCommand["action"]) => {
+      stopInertia()
+
+      if (action === "fit") {
+        scheduleTransform(1, { x: 0, y: 0 })
+        return
+      }
+
+      const focalPoint = getViewportAnchor()
+      const { zoom: currentZoom, pan: currentPan } = viewTransformRef.current
+      const zoomDelta = action === "zoom-in" ? 0.2 : -0.2
+      const nextZoom = clamp(currentZoom + zoomDelta, MIN_ZOOM, MAX_ZOOM)
+      const nextPan = getAnchoredPan(
+        focalPoint,
+        nextZoom,
+        currentZoom,
+        currentPan
+      )
+
+      scheduleTransform(nextZoom, nextPan)
+    },
+    [getAnchoredPan, getViewportAnchor, scheduleTransform, stopInertia]
+  )
+
+  React.useEffect(() => {
+    if (!viewportCommand) return
+
+    applyViewportAction(viewportCommand.action)
+  }, [applyViewportAction, viewportCommand])
 
   const startInertia = React.useCallback(() => {
     if (prefersReducedMotion) {
@@ -702,6 +745,20 @@ export function VisualizationCanvasView({
         event.preventDefault()
         onStepChange(maxTime)
         break
+      case "+":
+      case "=":
+        event.preventDefault()
+        applyViewportAction("zoom-in")
+        break
+      case "-":
+      case "_":
+        event.preventDefault()
+        applyViewportAction("zoom-out")
+        break
+      case "0":
+        event.preventDefault()
+        applyViewportAction("fit")
+        break
       default:
         break
     }
@@ -721,6 +778,7 @@ export function VisualizationCanvasView({
           currentStep={currentStep}
           maxTime={maxTime}
           onStepChange={onStepChange}
+          onReplay={onReplay}
           onDownloadSvg={handleDownloadSvg}
           onDownloadPng={handleDownloadPng}
           onExportTrace={handleExportTrace}
@@ -734,7 +792,9 @@ export function VisualizationCanvasView({
         ref={onViewportElementChange}
         aria-describedby={`${canvasDescriptionId} ${canvasKeyboardHelpId}`}
         aria-keyshortcuts={
-          readOnly ? undefined : "ArrowLeft ArrowRight Home End"
+          readOnly
+            ? undefined
+            : "ArrowLeft ArrowRight Home End + - 0"
         }
         tabIndex={readOnly ? -1 : 0}
         className={cn(
@@ -746,12 +806,16 @@ export function VisualizationCanvasView({
               : "cursor-grab"
         )}
         style={{
-          backgroundColor: canvasTheme.isDark
-            ? "color-mix(in oklab, var(--card) 30%, var(--background))"
-            : "transparent",
-          backgroundImage: canvasTheme.isDark
-            ? `radial-gradient(circle at 50% 50%, color-mix(in oklab, white 3%, transparent) 0%, transparent 62%), radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`
-            : `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`,
+          backgroundColor: backgroundStyle === "transparent"
+            ? "transparent"
+            : canvasTheme.isDark
+              ? "color-mix(in oklab, var(--card) 30%, var(--background))"
+              : "transparent",
+          backgroundImage: showGridPattern
+            ? canvasTheme.isDark
+              ? `radial-gradient(circle at 50% 50%, color-mix(in oklab, white 3%, transparent) 0%, transparent 62%), radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`
+              : `radial-gradient(circle, ${canvasTheme.dotGridColor} 1.2px, transparent 1.2px)`
+            : "none",
           backgroundSize: "28px 28px",
           overscrollBehavior: "none",
         }}
@@ -770,7 +834,8 @@ export function VisualizationCanvasView({
         <p id={canvasKeyboardHelpId} className="sr-only">
           When the canvas is focused, press Left Arrow for the previous step,
           Right Arrow for the next step, Home for the first step, or End for the
-          last step.
+          last step. Press plus to zoom in, minus to zoom out, or zero to fit
+          the graph back to center.
         </p>
         <div className="absolute inset-0 overflow-hidden">
           <div

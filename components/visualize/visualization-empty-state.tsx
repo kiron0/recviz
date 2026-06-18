@@ -93,6 +93,8 @@ export function VisualizationEmptyState() {
             trace={PREVIEW_TRACE}
             currentStep={17}
             showHeader={false}
+            showGridPattern={false}
+            backgroundStyle="transparent"
             readOnly
             onNodeClick={() => {}}
             onStepChange={() => {}}

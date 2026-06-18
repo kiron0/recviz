@@ -4,11 +4,15 @@ import * as React from "react"
 import {
   Compass,
   HelpCircle as HelpIcon,
+  LocateFixed,
   Moon,
   PanelRightClose,
   Sun,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react"
 import { useTheme } from "next-themes"
+import type { CanvasViewportAction } from "@/types/app"
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -26,6 +30,8 @@ interface ControlPanelProps {
   onStepByStepAnimationToggle: (enabled: boolean) => void
   enableMemoization: boolean
   onMemoizationToggle: (enabled: boolean) => void
+  hasVisualization?: boolean
+  onCanvasViewportAction?: (action: CanvasViewportAction) => void
   onOpenOnboarding: () => void
   rightSidebarCollapsed?: boolean
   onRightSidebarCollapsedChange?: (collapsed: boolean) => void
@@ -38,6 +44,8 @@ export function ControlPanel({
   onStepByStepAnimationToggle,
   enableMemoization,
   onMemoizationToggle,
+  hasVisualization = false,
+  onCanvasViewportAction,
   onOpenOnboarding,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
@@ -126,6 +134,43 @@ export function ControlPanel({
             >
               <Compass className="h-4 w-4" />
             </Button>
+          </ControlPanelRow>
+          <ControlPanelRow label="Canvas view">
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Zoom in canvas"
+                disabled={!hasVisualization}
+                onClick={() => onCanvasViewportAction?.("zoom-in")}
+              >
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Zoom out canvas"
+                disabled={!hasVisualization}
+                onClick={() => onCanvasViewportAction?.("zoom-out")}
+              >
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="Fit canvas to screen"
+                disabled={!hasVisualization}
+                onClick={() => onCanvasViewportAction?.("fit")}
+              >
+                <LocateFixed className="h-4 w-4" />
+              </Button>
+            </div>
           </ControlPanelRow>
           {typeof onRightSidebarCollapsedChange === "function" &&
           rightSidebarCollapsed === false ? (

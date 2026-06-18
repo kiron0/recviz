@@ -10,7 +10,11 @@ export function VisualizationCanvas({
   trace,
   currentStep,
   showHeader = true,
+  showGridPattern = true,
+  backgroundStyle = "filled",
   readOnly = false,
+  viewportCommand,
+  onReplay,
   onNodeClick,
   onStepChange,
 }: VisualizationCanvasProps) {
@@ -54,7 +58,11 @@ export function VisualizationCanvas({
       trace={trace}
       currentStep={currentStep}
       showHeader={showHeader}
+      showGridPattern={showGridPattern}
+      backgroundStyle={backgroundStyle}
       readOnly={readOnly}
+      viewportCommand={viewportCommand}
+      onReplay={onReplay}
       onNodeClick={onNodeClick}
       onStepChange={onStepChange}
     />

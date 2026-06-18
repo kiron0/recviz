@@ -28,6 +28,7 @@ export function InsightsPanels({
   onStepByStepAnimationToggle,
   enableMemoization,
   onMemoizationToggle,
+  onCanvasViewportAction,
   canCompare,
   hasVisualization,
   comparisonState,
@@ -72,6 +73,8 @@ export function InsightsPanels({
           onStepByStepAnimationToggle={onStepByStepAnimationToggle}
           enableMemoization={enableMemoization}
           onMemoizationToggle={onMemoizationToggle}
+          hasVisualization={hasVisualization}
+          onCanvasViewportAction={onCanvasViewportAction}
         />
       ) : null}
       <ComparisonPanel

@@ -1,5 +1,13 @@
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 
+export type CanvasViewportAction = "zoom-in" | "zoom-out" | "fit"
+export type CanvasBackgroundStyle = "filled" | "transparent"
+
+export interface CanvasViewportCommand {
+  action: CanvasViewportAction
+  nonce: number
+}
+
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms?: string[]
   readonly userChoice: Promise<{
@@ -26,7 +34,11 @@ export interface VisualizationCanvasProps {
   trace: ExecutionTrace
   currentStep: number
   showHeader?: boolean
+  showGridPattern?: boolean
+  backgroundStyle?: CanvasBackgroundStyle
   readOnly?: boolean
+  viewportCommand?: CanvasViewportCommand | null
+  onReplay?: () => void
   onNodeClick: (node: RecursionNode) => void
   onStepChange: (step: number) => void
 }

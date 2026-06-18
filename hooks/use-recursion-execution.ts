@@ -193,6 +193,13 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     setIsPlaying(false)
   }, [])
 
+  const replayExecution = useCallback(() => {
+    if (!trace) return
+
+    setCurrentStep(0)
+    setIsPlaying(trace.totalSteps > 1)
+  }, [trace])
+
   const clearExecution = useCallback(() => {
     if (animationRef.current) {
       clearTimeout(animationRef.current)
@@ -266,6 +273,7 @@ export function useRecursionExecution(options: UseRecursionExecutionOptions) {
     executeWithArgs,
     togglePlayPause,
     reset,
+    replayExecution,
     clearExecution,
     clearExecutionFeedback,
     setCurrentStep,
