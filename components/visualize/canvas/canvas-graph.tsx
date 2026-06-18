@@ -361,10 +361,10 @@ export function CanvasGraph({
                 `${Math.max(2, Math.round(nodeDiameter * 0.045))}px`
               )
             : [
-                `0 ${Math.max(5, Math.round(nodeDiameter * 0.08))}px ${Math.max(12, Math.round(nodeDiameter * 0.22))}px color-mix(in oklab, ${borderColor} 24%, transparent)`,
-                `0 ${Math.max(2, Math.round(nodeDiameter * 0.035))}px ${Math.max(5, Math.round(nodeDiameter * 0.08))}px color-mix(in oklab, ${borderColor} 14%, transparent)`,
-                `inset 0 1px 0 rgb(255 255 255 / 0.72)`,
-                `inset 0 -${Math.max(6, Math.round(nodeDiameter * 0.12))}px ${Math.max(10, Math.round(nodeDiameter * 0.18))}px color-mix(in oklab, ${borderColor} 16%, transparent)`,
+                `0 ${Math.max(8, Math.round(nodeDiameter * 0.11))}px ${Math.max(16, Math.round(nodeDiameter * 0.28))}px color-mix(in oklab, ${borderColor} 26%, transparent)`,
+                `0 ${Math.max(3, Math.round(nodeDiameter * 0.04))}px ${Math.max(7, Math.round(nodeDiameter * 0.1))}px color-mix(in oklab, ${borderColor} 16%, transparent)`,
+                `inset 0 1px 0 rgb(255 255 255 / 0.84)`,
+                `inset 0 -${Math.max(7, Math.round(nodeDiameter * 0.14))}px ${Math.max(12, Math.round(nodeDiameter * 0.2))}px color-mix(in oklab, ${borderColor} 18%, transparent)`,
                 canvasTheme.nodeShadow,
               ].join(", "),
         } as const
@@ -374,31 +374,53 @@ export function CanvasGraph({
         const nodeDepthShadow = (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[6%] rounded-full opacity-80"
+            className="pointer-events-none absolute inset-[7%] rounded-full opacity-90"
             style={{
               background:
-                "linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, transparent 38%, rgb(15 23 42 / 0.14) 100%)",
+                "linear-gradient(180deg, rgb(255 255 255 / 0.14) 0%, transparent 34%, rgb(15 23 42 / 0.18) 100%)",
+            }}
+          />
+        )
+        const nodeInnerLens = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[15%] rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.28) 0%, rgb(255 255 255 / 0.12) 24%, transparent 58%)",
+              boxShadow:
+                "inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 -10px 16px rgb(15 23 42 / 0.08)",
             }}
           />
         )
         const nodeSpecular = (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[17%] top-[10%] h-[34%] w-[52%] rounded-full blur-[1px]"
+            className="pointer-events-none absolute left-[15%] top-[9%] h-[36%] w-[56%] rounded-full blur-[1px]"
             style={{
               background:
-                "linear-gradient(180deg, rgb(255 255 255 / 0.78) 0%, rgb(255 255 255 / 0.28) 52%, transparent 100%)",
-              transform: "rotate(-18deg)",
+                "linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.42) 48%, transparent 100%)",
+              transform: "rotate(-20deg)",
+            }}
+          />
+        )
+        const nodeRimLight = (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[4%] rounded-full"
+            style={{
+              boxShadow:
+                "inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(15 23 42 / 0.08)",
             }}
           />
         )
         const nodeLowerRim = (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-[8%] left-[16%] h-[22%] w-[68%] rounded-full blur-[2px]"
+            className="pointer-events-none absolute bottom-[7%] left-[15%] h-[24%] w-[70%] rounded-full blur-[2px]"
             style={{
               background:
-                "linear-gradient(180deg, transparent 0%, rgb(15 23 42 / 0.06) 32%, rgb(15 23 42 / 0.22) 100%)",
+                "linear-gradient(180deg, transparent 0%, rgb(15 23 42 / 0.08) 28%, rgb(15 23 42 / 0.28) 100%)",
             }}
           />
         )
@@ -414,7 +436,9 @@ export function CanvasGraph({
               style={sharedNodeStyle}
             >
               {nodeDepthShadow}
+              {nodeInnerLens}
               {nodeSpecular}
+              {nodeRimLight}
               {nodeLowerRim}
               {nodeContent}
             </div>
@@ -436,7 +460,9 @@ export function CanvasGraph({
             style={sharedNodeStyle}
           >
             {nodeDepthShadow}
+            {nodeInnerLens}
             {nodeSpecular}
+            {nodeRimLight}
             {nodeLowerRim}
             {nodeContent}
           </button>
@@ -495,8 +521,9 @@ function getNodeSurface({
   if (isCurrent) {
     return {
       background: [
-        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.44) 0%, rgb(255 255 255 / 0.18) 18%, transparent 38%)",
-        `radial-gradient(circle at 34% 28%, color-mix(in oklab, white 16%, ${currentNodeBackground}) 0%, ${currentNodeBackground} 52%, color-mix(in oklab, black 16%, ${currentNodeBackground}) 100%)`,
+        "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.56) 0%, rgb(255 255 255 / 0.22) 18%, transparent 38%)",
+        `radial-gradient(circle at 50% 115%, rgb(2 132 199 / 0.36) 0%, transparent 54%)`,
+        `radial-gradient(circle at 34% 28%, color-mix(in oklab, white 18%, ${currentNodeBackground}) 0%, ${currentNodeBackground} 50%, color-mix(in oklab, black 18%, ${currentNodeBackground}) 100%)`,
       ].join(", "),
     }
   }
@@ -510,9 +537,10 @@ function getNodeSurface({
 
   return {
     background: [
-      "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.44) 18%, transparent 40%)",
-      `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 18%, transparent) 0%, transparent 58%)`,
-      `linear-gradient(180deg, color-mix(in oklab, white 18%, ${nodeBackground}) 0%, ${nodeBackground} 48%, color-mix(in oklab, ${toneGlow} 56%, ${nodeBackground}) 100%)`,
+      "radial-gradient(circle at 28% 24%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.52) 16%, transparent 38%)",
+      `radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.22) 0%, transparent 30%)`,
+      `radial-gradient(circle at 50% 120%, color-mix(in oklab, ${borderColor} 20%, transparent) 0%, transparent 56%)`,
+      `linear-gradient(180deg, color-mix(in oklab, white 20%, ${nodeBackground}) 0%, ${nodeBackground} 44%, color-mix(in oklab, ${toneGlow} 66%, ${nodeBackground}) 100%)`,
     ].join(", "),
   }
 }
