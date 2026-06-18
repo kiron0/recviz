@@ -3,7 +3,6 @@ import type {
   ExecutionTrace,
   RecursionNode,
   RecursionTemplateValue,
-  SavedVisualizationSession,
   VisualizationSession,
 } from "@/utils"
 
@@ -52,14 +51,6 @@ export interface InsightsPanelsProps {
   showControlPanel?: boolean
   rightSidebarCollapsed?: boolean
   onRightSidebarCollapsedChange?: (collapsed: boolean) => void
-  draftPersistence?: {
-    status: "idle" | "saving" | "saved" | "restored" | "error"
-    message: string
-    updatedAt: string | null
-  }
-  hasStoredDraft?: boolean
-  onClearStoredDraft?: () => void
-  onReloadStoredDraft?: () => void
   executionSpeed: number
   onSpeedChange: (speed: number) => void
   onOpenOnboarding: () => void
@@ -74,12 +65,6 @@ export interface InsightsPanelsProps {
   onRunComparison: () => void
   editorState: EditorInputsState
   isBusy: boolean
-  savedSessions: SavedVisualizationSession[]
-  activeSavedSessionId: string | null
-  onSelectedSavedSessionIdChange: (id: string | null) => void
-  onSaveSession: (name: string, state: EditorInputsState) => string
-  onLoadSession: (sessionId: string) => string
-  onDeleteSession: (sessionId: string) => string
   onCreateShareUrl: (state: EditorInputsState) => string
   onExportSession: (state: EditorInputsState) => string
   onImportSession: (rawValue: string) => string

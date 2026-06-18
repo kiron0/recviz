@@ -4,7 +4,7 @@ import * as React from "react"
 import type { CanvasViewportAction, CanvasViewportCommand } from "@/types/app"
 import { Config } from "@/config"
 import type { EditorInputsState, PendingWorkspaceExecution } from "@/types"
-import type { RecursionTemplateValue } from "@/utils"
+import type { RecursionNode, RecursionTemplateValue } from "@/utils"
 import {
   buildVisualizationSession,
   CUSTOM_BOILERPLATE_CODE,
@@ -17,9 +17,7 @@ import {
   parseArguments,
   parseGlobalVariables,
   RECURSION_TEMPLATES,
-  removeSavedVisualizationSession,
   summarizeComparisonSnapshot,
-  upsertSavedVisualizationSession,
   type VisualizationSession,
   type VisualizationSessionDraftInput,
 } from "@/utils"
@@ -44,7 +42,6 @@ import {
   syncCustomParameterState,
 } from "./lib/editor-state"
 import {
-  clearStoredDraft,
   loadCustomCode,
   loadCustomParams,
   loadOnboardingVisibility,
@@ -117,17 +114,14 @@ export function Visualizer() {
     editorSeedVersion,
     savedSessions,
     restoreSource,
-    activeSavedSessionId,
     comparisonState,
     showOnboarding,
-    draftPersistence,
   } = state
   const {
     setCode,
     setSelectedNode,
     setCustomParams,
     setEditorInputs,
-    setSavedSessions,
     setRestoreSource,
     setActiveSavedSessionId,
     setShowOnboarding,
@@ -141,7 +135,6 @@ export function Visualizer() {
   } = actions
 
   const isCustomMode = selectedTemplate === CUSTOM_TEMPLATE_KEY
-  const hasStoredDraft = draftPersistence.status !== "idle"
   const savedSessionsStorageKey = React.useMemo(
     () => getSavedVisualizationSessionsStorageKey(Config.keys.storageKey),
     []
@@ -538,76 +531,6 @@ export function Visualizer() {
     [clearExecutionFeedback, diagnostic, error, setEditorInputs]
   )
 
-  const handleSaveSession = React.useCallback(
-    (name: string, inputs: EditorInputsState) => {
-      const normalizedName = name.trim()
-      const existing = savedSessions.find(
-        (session) => session.id === activeSavedSessionId
-      )
-      const shouldUpdateExisting =
-        existing?.name.trim().toLowerCase() === normalizedName.toLowerCase()
-      const session = buildVisualizationSession(buildDraft(inputs), {
-        id: shouldUpdateExisting ? existing?.id : undefined,
-        createdAt: shouldUpdateExisting ? existing?.createdAt : undefined,
-        name: normalizedName,
-      })
-
-      setSavedSessions(
-        upsertSavedVisualizationSession(savedSessions, session, normalizedName)
-      )
-      setActiveSavedSessionId(session.id)
-
-      return shouldUpdateExisting
-        ? `Updated "${normalizedName}" in your ${Config.title} workspace.`
-        : `Saved "${normalizedName}" to your ${Config.title} workspace.`
-    },
-    [
-      activeSavedSessionId,
-      buildDraft,
-      savedSessions,
-      setActiveSavedSessionId,
-      setSavedSessions,
-    ]
-  )
-
-  const handleLoadSession = React.useCallback(
-    (id: string) => {
-      trackVisualizerEvent("workspace.load", { id })
-      const session = savedSessions.find((entry) => entry.id === id)
-      if (!session) {
-        throw new Error("That saved visualization no longer exists.")
-      }
-
-      applySession(session, { rerun: true, animate: false, source: "saved" })
-      setActiveSavedSessionId(session.id)
-
-      return `Loaded "${session.name}" and reran the visualization.`
-    },
-    [applySession, savedSessions, setActiveSavedSessionId, trackVisualizerEvent]
-  )
-
-  const handleDeleteSession = React.useCallback(
-    (id: string) => {
-      const session = savedSessions.find((entry) => entry.id === id)
-      if (!session) {
-        throw new Error("That saved visualization no longer exists.")
-      }
-
-      setSavedSessions(removeSavedVisualizationSession(savedSessions, id))
-      if (activeSavedSessionId === id) {
-        setActiveSavedSessionId(null)
-      }
-
-      return `Deleted "${session.name}".`
-    },
-    [
-      activeSavedSessionId,
-      savedSessions,
-      setActiveSavedSessionId,
-      setSavedSessions,
-    ]
-  )
-
   const handleCreateShareUrl = React.useCallback(
     (inputs: EditorInputsState) => {
       const session = buildVisualizationSession(buildDraft(inputs))
@@ -639,29 +562,6 @@ export function Visualizer() {
     },
     [applySession, setActiveSavedSessionId]
   )
-
-  const handleClearStoredDraft = React.useCallback(() => {
-    clearStoredDraft()
-    setDraftPersistence({
-      status: "idle",
-      message: "Draft cleared.",
-      updatedAt: new Date().toLocaleTimeString(),
-    })
-  }, [setDraftPersistence])
-
-  const handleReloadStoredDraft = React.useCallback(() => {
-    const draft = loadStoredDraft()
-    if (!draft) {
-      throw new Error("No stored draft found.")
-    }
-
-    applySession(draft)
-    setDraftPersistence({
-      status: "restored",
-      message: "Reloaded local draft.",
-      updatedAt: new Date().toLocaleTimeString(),
-    })
-  }, [applySession, setDraftPersistence])
 
   const handleRunComparison = React.useCallback(async () => {
     try {
@@ -743,6 +643,33 @@ export function Visualizer() {
     template.parameters,
   ])
 
+  const handleNodeSelect = React.useCallback(
+    (node: RecursionNode) => {
+      setSelectedNode(node)
+
+      if (isDesktopViewport) {
+        setRightSidebarCollapsed(false)
+      }
+
+      if (isTabletViewport) {
+        setIsTabletInsightsOpen(true)
+      }
+
+      if (isMobileViewport) {
+        setActiveMobilePanel("insights")
+      }
+    },
+    [
+      isDesktopViewport,
+      isMobileViewport,
+      isTabletViewport,
+      setActiveMobilePanel,
+      setIsTabletInsightsOpen,
+      setRightSidebarCollapsed,
+      setSelectedNode,
+    ]
+  )
+
   if (isMobileViewport === undefined || isDesktopViewport === undefined) {
     return <VisualizerSkeleton />
   }
@@ -792,10 +719,6 @@ export function Visualizer() {
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
       showControlPanel={!isMobileViewport}
-      draftPersistence={draftPersistence}
-      hasStoredDraft={hasStoredDraft}
-      onClearStoredDraft={handleClearStoredDraft}
-      onReloadStoredDraft={handleReloadStoredDraft}
       rightSidebarCollapsed={isDesktopViewport ? rightSidebarCollapsed : false}
       onRightSidebarCollapsedChange={
         isDesktopViewport ? setRightSidebarCollapsed : undefined
@@ -814,12 +737,6 @@ export function Visualizer() {
       onRunComparison={handleRunComparison}
       editorState={editorInputs}
       isBusy={isBusy}
-      savedSessions={savedSessions}
-      activeSavedSessionId={activeSavedSessionId}
-      onSelectedSavedSessionIdChange={setActiveSavedSessionId}
-      onSaveSession={handleSaveSession}
-      onLoadSession={handleLoadSession}
-      onDeleteSession={handleDeleteSession}
       onCreateShareUrl={handleCreateShareUrl}
       onExportSession={handleExportSession}
       onImportSession={handleImportSession}
@@ -847,7 +764,7 @@ export function Visualizer() {
       currentStep={currentStep}
       viewportCommand={canvasViewportCommand}
       onReplay={replayExecution}
-      onNodeClick={(node) => setSelectedNode(node)}
+      onNodeClick={handleNodeSelect}
       onStepChange={setCurrentStep}
     />
   ) : (

@@ -2,29 +2,12 @@
 
 import * as React from "react"
 import { Config } from "@/config"
-import type { SavedVisualizationSession } from "@/utils"
-import {
-  Download,
-  FolderOpen,
-  Save,
-  Share2,
-  Trash2,
-  Upload,
-} from "lucide-react"
+import { Download, Share2, Upload } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { AlertDialogHelper } from "@/components/alert-dialog-helper"
 import { DialogHelper } from "@/components/dialog-helper"
 
 interface EditorSnapshot {
@@ -36,20 +19,6 @@ interface WorkspacePanelProps {
   editorState: EditorSnapshot
   hasVisualization: boolean
   isLoading?: boolean
-  draftPersistence?: {
-    status: "idle" | "saving" | "saved" | "restored" | "error"
-    message: string
-    updatedAt: string | null
-  }
-  hasStoredDraft?: boolean
-  onClearStoredDraft?: () => void
-  onReloadStoredDraft?: () => void
-  savedSessions: SavedVisualizationSession[]
-  selectedSavedSessionId: string | null
-  onSelectedSavedSessionIdChange: (id: string | null) => void
-  onSaveSession: (name: string, state: EditorSnapshot) => string
-  onLoadSession: (id: string) => string
-  onDeleteSession: (id: string) => string
   onCreateShareUrl: (state: EditorSnapshot) => string
   onExportSession: (state: EditorSnapshot) => string
   onImportSession: (rawValue: string) => string
@@ -77,42 +46,6 @@ function isJsonFile(file: File) {
     file.type === "application/json" ||
     file.name.toLowerCase().endsWith(".json")
   )
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
-
-function getSuggestedWorkspaceName(
-  savedSessions: SavedVisualizationSession[],
-  preferredName: string
-) {
-  const fallbackName = preferredName.trim() || "recursion-run"
-  const suffixMatch = fallbackName.match(/^(.*?)(?:\s*-(\d+)|\s+(\d+))?$/)
-  const baseName = suffixMatch?.[1]?.trim() || fallbackName
-  const pattern = new RegExp(
-    `^${escapeRegExp(baseName)}(?:\\s*-(\\d+)|\\s+(\\d+))?$`,
-    "i"
-  )
-  const usedSuffixes = new Set<number>()
-
-  for (const session of savedSessions) {
-    const match = session.name.trim().match(pattern)
-    if (!match) continue
-
-    usedSuffixes.add(match[1] || match[2] ? Number(match[1] ?? match[2]) : 1)
-  }
-
-  if (!usedSuffixes.has(1)) {
-    return baseName
-  }
-
-  let nextSuffix = 2
-  while (usedSuffixes.has(nextSuffix)) {
-    nextSuffix += 1
-  }
-
-  return `${baseName}-${nextSuffix}`
 }
 
 async function copyToClipboard(value: string) {
@@ -154,26 +87,13 @@ export function WorkspacePanel({
   editorState,
   hasVisualization,
   isLoading = false,
-  draftPersistence,
-  hasStoredDraft = false,
-  onClearStoredDraft,
-  onReloadStoredDraft,
-  savedSessions,
-  selectedSavedSessionId,
-  onSelectedSavedSessionIdChange,
-  onSaveSession,
-  onLoadSession,
-  onDeleteSession,
   onCreateShareUrl,
   onExportSession,
   onImportSession,
 }: WorkspacePanelProps) {
   const [workspaceNotice, setWorkspaceNotice] =
     React.useState<WorkspaceNotice | null>(null)
-  const [isSaveDialogOpen, setIsSaveDialogOpen] = React.useState(false)
-  const [saveName, setSaveName] = React.useState("recursion-run")
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false)
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false)
   const [isManualShareDialogOpen, setIsManualShareDialogOpen] =
     React.useState(false)
   const [manualShareUrl, setManualShareUrl] = React.useState("")
@@ -181,17 +101,6 @@ export function WorkspacePanel({
   const [isImportingFile, setIsImportingFile] = React.useState(false)
   const [manualImportValue, setManualImportValue] = React.useState("")
   const importInputRef = React.useRef<HTMLInputElement | null>(null)
-
-  React.useEffect(() => {
-    if (
-      selectedSavedSessionId &&
-      savedSessions.some((session) => session.id === selectedSavedSessionId)
-    ) {
-      return
-    }
-
-    onSelectedSavedSessionIdChange(savedSessions[0]?.id ?? null)
-  }, [onSelectedSavedSessionIdChange, savedSessions, selectedSavedSessionId])
 
   const publishWorkspaceNotice = (
     message: string,
@@ -211,70 +120,6 @@ export function WorkspacePanel({
         error instanceof Error
           ? error.message
           : "Failed to import visualization.",
-        "error"
-      )
-    }
-  }
-
-  const currentSession = savedSessions.find(
-    (session) => session.id === selectedSavedSessionId
-  )
-
-  const openSaveDialog = () => {
-    setSaveName(
-      getSuggestedWorkspaceName(
-        savedSessions,
-        currentSession?.name ?? "recursion-run"
-      )
-    )
-    setIsSaveDialogOpen(true)
-  }
-
-  const handleSaveWorkspace = () => {
-    if (!saveName.trim()) return
-
-    try {
-      publishWorkspaceNotice(
-        onSaveSession(saveName.trim(), editorState),
-        "success"
-      )
-      setIsSaveDialogOpen(false)
-    } catch (error) {
-      publishWorkspaceNotice(
-        error instanceof Error
-          ? error.message
-          : "Failed to save visualization.",
-        "error"
-      )
-    }
-  }
-
-  const handleLoadWorkspace = () => {
-    if (!selectedSavedSessionId) return
-
-    try {
-      publishWorkspaceNotice(onLoadSession(selectedSavedSessionId), "info")
-    } catch (error) {
-      publishWorkspaceNotice(
-        error instanceof Error
-          ? error.message
-          : "Failed to load visualization.",
-        "error"
-      )
-    }
-  }
-
-  const handleDeleteWorkspace = () => {
-    if (!selectedSavedSessionId) return
-
-    try {
-      publishWorkspaceNotice(onDeleteSession(selectedSavedSessionId), "info")
-      setIsDeleteDialogOpen(false)
-    } catch (error) {
-      publishWorkspaceNotice(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete visualization.",
         "error"
       )
     }
@@ -364,94 +209,14 @@ export function WorkspacePanel({
       <div className="space-y-1">
         <Label>Workspace</Label>
         <p className="text-muted-foreground text-sm">
-          Save named runs, reload them later, or import/export a visualization
-          snapshot.
+          Share, export, or import visualization snapshot.
         </p>
         <p className="text-muted-foreground text-xs">
-          Load restores the editor inputs, options, and reruns the saved
-          visualization. Save, share, and export are available after the canvas
-          has a rendered run.
+          Import restores editor inputs, options, reruns visualization.
         </p>
       </div>
 
-      {draftPersistence ? (
-        <div className="border-border/60 bg-muted/20 rounded-lg border p-3 text-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-1">
-              <p className="font-medium">Draft status</p>
-              <p className="text-muted-foreground">
-                {draftPersistence.message}
-              </p>
-            </div>
-            {draftPersistence.updatedAt ? (
-              <span className="text-muted-foreground text-xs">
-                {draftPersistence.updatedAt}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onReloadStoredDraft}
-              disabled={!hasStoredDraft || !onReloadStoredDraft}
-            >
-              Reload draft
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClearStoredDraft}
-              disabled={!hasStoredDraft || !onClearStoredDraft}
-            >
-              Clear draft
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
       <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
-        <DialogHelper
-          open={isSaveDialogOpen}
-          setOpen={setIsSaveDialogOpen}
-          title="Save Visualization"
-          description="Save the current rendered recursion run to your workspace."
-          trigger={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={openSaveDialog}
-              disabled={isLoading || !hasVisualization}
-              className="justify-start gap-2"
-            >
-              <Save className="size-4" />
-              Save
-            </Button>
-          }
-        >
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="workspace-save-name">Workspace name</Label>
-              <Input
-                id="workspace-save-name"
-                value={saveName}
-                onChange={(event) => setSaveName(event.currentTarget.value)}
-                placeholder="recursion-run"
-                autoFocus
-              />
-            </div>
-            <Button
-              type="button"
-              onClick={handleSaveWorkspace}
-              disabled={!saveName.trim()}
-              className="w-full"
-            >
-              Save workspace
-            </Button>
-          </div>
-        </DialogHelper>
         <Button
           type="button"
           variant="outline"
@@ -592,70 +357,6 @@ export function WorkspacePanel({
             </Button>
           </div>
         </DialogHelper>
-      </div>
-
-      <div className="grid gap-2">
-        <Select
-          value={selectedSavedSessionId ?? ""}
-          onValueChange={(value) => {
-            const nextId = value || null
-            if (nextId === selectedSavedSessionId) return
-            onSelectedSavedSessionIdChange(nextId)
-          }}
-          disabled={isLoading || savedSessions.length === 0}
-        >
-          <SelectTrigger aria-label="Saved visualizations" className="w-full">
-            <SelectValue
-              placeholder={
-                savedSessions.length > 0
-                  ? "Choose a saved visualization"
-                  : "No saved visualizations yet"
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {savedSessions.map((session) => (
-              <SelectItem key={session.id} value={session.id}>
-                {session.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <AlertDialogHelper
-            open={isDeleteDialogOpen}
-            setOpen={setIsDeleteDialogOpen}
-            title="Delete saved visualization?"
-            description={
-              currentSession
-                ? `This will remove "${currentSession.name}" from your workspace.`
-                : "This will remove the selected visualization from your workspace."
-            }
-            func={handleDeleteWorkspace}
-            confirmText="Delete workspace"
-            trigger={
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isLoading || !selectedSavedSessionId}
-                className="w-full"
-              >
-                <Trash2 className="size-4" />
-                Delete
-              </Button>
-            }
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleLoadWorkspace}
-            disabled={isLoading || !selectedSavedSessionId}
-            className="w-full"
-          >
-            <FolderOpen className="size-4" />
-            Load
-          </Button>
-        </div>
       </div>
 
       {workspaceNotice && (

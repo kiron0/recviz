@@ -97,6 +97,56 @@ describe("VisualizationCanvas", () => {
     )
   }, 10_000)
 
+  it("allows dragging from node area without triggering node click", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "call", functionName: "factorial", arguments: [1] },
+      { type: "return", functionName: "factorial", returnValue: 1 },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+    ])
+    const onNodeClick = vi.fn()
+
+    const { container } = render(
+      <VisualizationCanvas
+        executionId={1}
+        trace={trace}
+        currentStep={trace.totalSteps - 1}
+        onNodeClick={onNodeClick}
+        onStepChange={vi.fn()}
+      />
+    )
+
+    const viewport = container.querySelector(
+      '[aria-keyshortcuts]'
+    ) as HTMLDivElement | null
+    const nodeButton = screen.getByRole("button", {
+      name: /factorial\. Recursive call\. Arguments \[2\]/i,
+    })
+
+    expect(viewport).not.toBeNull()
+
+    fireEvent.pointerDown(nodeButton, {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(viewport as HTMLDivElement, {
+      pointerId: 1,
+      clientX: 124,
+      clientY: 118,
+      timeStamp: 16,
+    })
+    fireEvent.pointerUp(viewport as HTMLDivElement, {
+      pointerId: 1,
+      clientX: 124,
+      clientY: 118,
+      timeStamp: 24,
+    })
+    fireEvent.click(nodeButton)
+
+    expect(onNodeClick).not.toHaveBeenCalled()
+  })
+
   it("supports keyboard timeline shortcuts from the canvas viewport", () => {
     const trace = buildExecutionTree([
       { type: "call", functionName: "factorial", arguments: [3] },

@@ -1,3 +1,4 @@
+import * as React from "react"
 import type { InsightsPanelsProps } from "@/types"
 
 import { cn } from "@/lib/utils"
@@ -17,10 +18,6 @@ export function InsightsPanels({
   showControlPanel = true,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
-  draftPersistence,
-  hasStoredDraft,
-  onClearStoredDraft,
-  onReloadStoredDraft,
   executionSpeed,
   onSpeedChange,
   onOpenOnboarding,
@@ -35,12 +32,6 @@ export function InsightsPanels({
   onRunComparison,
   editorState,
   isBusy,
-  savedSessions,
-  activeSavedSessionId,
-  onSelectedSavedSessionIdChange,
-  onSaveSession,
-  onLoadSession,
-  onDeleteSession,
   onCreateShareUrl,
   onExportSession,
   onImportSession,
@@ -54,6 +45,23 @@ export function InsightsPanels({
   currentStep,
   selectedNode,
 }: InsightsPanelsProps) {
+  const nodeDetailsRef = React.useRef<HTMLDivElement | null>(null)
+
+  React.useEffect(() => {
+    if (!selectedNode || typeof window === "undefined") {
+      return
+    }
+
+    const timeout = window.setTimeout(() => {
+      nodeDetailsRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      })
+    }, 220)
+
+    return () => window.clearTimeout(timeout)
+  }, [selectedNode])
+
   return (
     <div
       data-onboarding-target="insights-sidebar"
@@ -89,20 +97,33 @@ export function InsightsPanels({
         editorState={editorState}
         hasVisualization={hasVisualization}
         isLoading={isBusy}
-        draftPersistence={draftPersistence}
-        hasStoredDraft={hasStoredDraft}
-        onClearStoredDraft={onClearStoredDraft}
-        onReloadStoredDraft={onReloadStoredDraft}
-        savedSessions={savedSessions}
-        selectedSavedSessionId={activeSavedSessionId}
-        onSelectedSavedSessionIdChange={onSelectedSavedSessionIdChange}
-        onSaveSession={onSaveSession}
-        onLoadSession={onLoadSession}
-        onDeleteSession={onDeleteSession}
         onCreateShareUrl={onCreateShareUrl}
         onExportSession={onExportSession}
         onImportSession={onImportSession}
       />
+      {selectedNode ? (
+        <ScrollReveal delay={0.02} y={16}>
+          <div ref={nodeDetailsRef}>
+            <NodeDetailsPanel node={selectedNode} />
+          </div>
+        </ScrollReveal>
+      ) : (
+        <ScrollReveal delay={0.02} y={16}>
+          <div
+            data-onboarding-target="node-details-empty"
+            className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
+          >
+            <Label>Node Details</Label>
+            <p className="text-muted-foreground text-sm">
+              Click any node in graph to inspect its arguments and return value.
+            </p>
+            <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+              Canvas nodes represent individual recursive calls. Select one to
+              inspect full inputs and output here.
+            </div>
+          </div>
+        </ScrollReveal>
+      )}
       <ScrollReveal delay={0.04} y={20}>
         <ExecutionStatsPanel
           totalSteps={totalSteps}
@@ -126,27 +147,6 @@ export function InsightsPanels({
           enableMemoization={enableMemoization}
         />
       </ScrollReveal>
-      {selectedNode ? (
-        <ScrollReveal delay={0.16} y={20}>
-          <NodeDetailsPanel node={selectedNode} />
-        </ScrollReveal>
-      ) : (
-        <ScrollReveal delay={0.16} y={20}>
-          <div
-            data-onboarding-target="node-details-empty"
-            className="border-border/70 bg-card/40 space-y-1 rounded-xl border p-4 shadow-sm backdrop-blur-sm"
-          >
-            <Label>Node Details</Label>
-            <p className="text-muted-foreground text-sm">
-              Click any node in graph to inspect its arguments and return value.
-            </p>
-            <div className="border-border/60 bg-muted/15 text-muted-foreground flex min-h-55 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-              Canvas nodes represent individual recursive calls. Select one to
-              inspect full inputs and output here.
-            </div>
-          </div>
-        </ScrollReveal>
-      )}
     </div>
   )
 }

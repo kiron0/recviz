@@ -18,7 +18,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { DialogHelper } from "@/components/dialog-helper"
 
 export interface CanvasGraphTheme {
   isDark: boolean
@@ -40,15 +39,14 @@ interface CanvasGraphProps {
   trace: ExecutionTrace
   currentStep: number
   readOnly?: boolean
+  isDragging?: boolean
   visibleNodeIds: Set<string>
   nodeRadius: number
   nodeDiameter: number
-  nodeBorderWidth: number
   edgeLabelSize: number
   nodeFontSize: NodeFontSize
   canvasTheme: CanvasGraphTheme
   onNodeClick: (node: RecursionNode) => void
-  onNodeDialogOpenChange?: (open: boolean) => void
 }
 
 export function CanvasGraph({
@@ -56,21 +54,16 @@ export function CanvasGraph({
   trace,
   currentStep,
   readOnly = false,
+  isDragging = false,
   visibleNodeIds,
   nodeRadius,
   nodeDiameter,
-  nodeBorderWidth,
   edgeLabelSize,
   nodeFontSize,
   canvasTheme,
   onNodeClick,
-  onNodeDialogOpenChange,
 }: CanvasGraphProps) {
   const [supportsHover, setSupportsHover] = React.useState(false)
-  const [openTouchNodeId, setOpenTouchNodeId] = React.useState<string | null>(
-    null
-  )
-  const activeTouchNodeId = !readOnly && !supportsHover ? openTouchNodeId : null
   const traceNodeById = React.useMemo(
     () => new Map(trace.nodes.map((node) => [node.id, node])),
     [trace.nodes]
@@ -92,10 +85,6 @@ export function CanvasGraph({
     mediaQuery.addEventListener("change", update)
     return () => mediaQuery.removeEventListener("change", update)
   }, [])
-
-  React.useEffect(() => {
-    onNodeDialogOpenChange?.(activeTouchNodeId !== null)
-  }, [activeTouchNodeId, onNodeDialogOpenChange])
 
   return (
     <>
@@ -517,14 +506,19 @@ export function CanvasGraph({
             data-node-button="true"
             type="button"
             onClick={() => onNodeClick(node)}
+            onMouseDown={(event) => event.preventDefault()}
+            onDragStart={(event) => event.preventDefault()}
+            draggable={false}
             aria-label={getNodeAriaLabel(node, toneLabel, isCurrent)}
             className={cn(
               nodeShellClassName,
+              "touch-none",
+              isDragging && "pointer-events-none",
               isCurrent
                 ? "recviz-node-active z-10 scale-[1.06]"
                 : "hover:scale-[1.04]"
             )}
-            style={sharedNodeStyle}
+            style={{ ...sharedNodeStyle, touchAction: "none" }}
           >
             {nodeOuterAura}
             {nodeOuterShell}
@@ -538,24 +532,8 @@ export function CanvasGraph({
           </button>
         )
 
-        const detailsContent = (
-          <NodeTooltipDetails node={node} tone={tone} toneLabel={toneLabel} />
-        )
-
         if (!supportsHover) {
-          return (
-            <DialogHelper
-              key={node.id}
-              trigger={nodeButton}
-              open={activeTouchNodeId === node.id}
-              setOpen={(open) => setOpenTouchNodeId(open ? node.id : null)}
-              title={node.functionName}
-              description="Inspect this recursion node."
-              className="max-w-sm"
-            >
-              {detailsContent}
-            </DialogHelper>
-          )
+          return <React.Fragment key={node.id}>{nodeButton}</React.Fragment>
         }
 
         return (
@@ -566,7 +544,11 @@ export function CanvasGraph({
               className="bg-background dark:bg-foreground dark:text-background text-foreground border shadow-lg"
               arrowClassName="bg-background dark:bg-foreground dark:fill-foreground fill-background"
             >
-              {detailsContent}
+              <NodeTooltipDetails
+                node={node}
+                tone={tone}
+                toneLabel={toneLabel}
+              />
             </TooltipContent>
           </Tooltip>
         )
