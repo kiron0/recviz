@@ -81,6 +81,7 @@ const componentMocks = (() => {
 
   return {
     selectedNode,
+    trace,
     state: {
       trace,
       executionId: 1,
@@ -366,6 +367,10 @@ describe("Visualizer", () => {
     componentMocks.state.executeWithArgs.mockReset()
     componentMocks.state.setCurrentStep.mockReset()
     componentMocks.state.setExecutionSpeed.mockReset()
+    componentMocks.state.trace = componentMocks.trace
+    componentMocks.state.currentStep = 3
+    componentMocks.state.result = 8
+    componentMocks.state.executionTime = 1.23
     componentMocks.state.error = null
     componentMocks.state.diagnostic = null
     componentMocks.state.isLoading = false
@@ -593,7 +598,9 @@ describe("Visualizer", () => {
 
     fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
     await waitFor(() =>
-      expect(screen.queryByText("Controls and Insights")).not.toBeInTheDocument()
+      expect(
+        screen.queryByText("Controls and Insights")
+      ).not.toBeInTheDocument()
     )
   })
 
@@ -612,7 +619,9 @@ describe("Visualizer", () => {
 
     fireEvent.click(screen.getByText("Return Onboarding To Step 6"))
     await waitFor(() =>
-      expect(screen.queryByText("Controls and Insights")).not.toBeInTheDocument()
+      expect(
+        screen.queryByText("Controls and Insights")
+      ).not.toBeInTheDocument()
     )
 
     fireEvent.click(screen.getByText("Advance Onboarding To Step 7"))

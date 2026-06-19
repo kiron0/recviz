@@ -852,12 +852,12 @@ export function Visualizer() {
             editorPanelsContent={editorPanelsContent}
             optionsContent={
               <ControlPanel
-              executionSpeed={executionSpeed}
-              onSpeedChange={setExecutionSpeed}
-              onOpenOnboarding={openOnboarding}
-              showTourButton={false}
-              enableStepByStepAnimation={enableStepByStepAnimation}
-              onStepByStepAnimationToggle={setEnableStepByStepAnimation}
+                executionSpeed={executionSpeed}
+                onSpeedChange={setExecutionSpeed}
+                onOpenOnboarding={openOnboarding}
+                showTourButton={false}
+                enableStepByStepAnimation={enableStepByStepAnimation}
+                onStepByStepAnimationToggle={setEnableStepByStepAnimation}
                 enableMemoization={enableMemoization}
                 onMemoizationToggle={setEnableMemoization}
                 hasVisualization={hasVisualization}
