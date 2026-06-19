@@ -121,67 +121,69 @@ export function VisualizationBusyState({
 
           <div className="absolute inset-0 p-3 sm:p-5">
             <div className="flex h-full w-full items-center justify-center">
-              <svg
-                aria-hidden="true"
-                className="h-full w-full max-w-full"
-                viewBox={`0 0 ${PREVIEW_GRAPH.bottomRight[0]} ${PREVIEW_GRAPH.bottomRight[1]}`}
-                preserveAspectRatio="xMidYMid meet"
-                fill="none"
-              >
-                {PREVIEW_GRAPH.edges.map((edge) => {
-                  const child = PREVIEW_GRAPH.nodes[edge.fromId]
-                  const parent = PREVIEW_GRAPH.nodes[edge.toId]
+              {PREVIEW_GRAPH ? (
+                <svg
+                  aria-hidden="true"
+                  className="h-full w-full max-w-full"
+                  viewBox={`0 0 ${PREVIEW_GRAPH.bottomRight[0]} ${PREVIEW_GRAPH.bottomRight[1]}`}
+                  preserveAspectRatio="xMidYMid meet"
+                  fill="none"
+                >
+                  {PREVIEW_GRAPH.edges.map((edge) => {
+                    const child = PREVIEW_GRAPH.nodes[edge.fromId]
+                    const parent = PREVIEW_GRAPH.nodes[edge.toId]
 
-                  if (!child || !parent) return null
+                    if (!child || !parent) return null
 
-                  const geometry = getEdgeGeometry(
-                    parent.coord,
-                    child.coord,
-                    PREVIEW_NODE_RADIUS
-                  )
+                    const geometry = getEdgeGeometry(
+                      parent.coord,
+                      child.coord,
+                      PREVIEW_NODE_RADIUS
+                    )
 
-                  return (
-                    <path
-                      key={edge.id}
-                      d={getBezierPath(
-                        geometry.startX,
-                        geometry.startY,
-                        geometry.endX,
-                        geometry.endY
-                      )}
-                      stroke="color-mix(in oklab, var(--foreground) 14%, transparent)"
-                      strokeWidth="3"
-                      strokeLinecap="round"
+                    return (
+                      <path
+                        key={edge.id}
+                        d={getBezierPath(
+                          geometry.startX,
+                          geometry.startY,
+                          geometry.endX,
+                          geometry.endY
+                        )}
+                        stroke="color-mix(in oklab, var(--foreground) 14%, transparent)"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        className="animate-pulse"
+                      />
+                    )
+                  })}
+
+                  {Object.values(PREVIEW_GRAPH.nodes).map((node, index) => (
+                    <g
+                      key={node.id}
                       className="animate-pulse"
-                    />
-                  )
-                })}
-
-                {Object.values(PREVIEW_GRAPH.nodes).map((node, index) => (
-                  <g
-                    key={node.id}
-                    className="animate-pulse"
-                    style={{ animationDelay: `${index * 60}ms` }}
-                  >
-                    <circle
-                      cx={node.coord[0]}
-                      cy={node.coord[1]}
-                      r={PREVIEW_NODE_RADIUS}
-                      fill="color-mix(in oklab, var(--card) 90%, var(--background))"
-                      stroke="color-mix(in oklab, var(--foreground) 22%, transparent)"
-                      strokeWidth="3"
-                    />
-                    <rect
-                      x={node.coord[0] - 15}
-                      y={node.coord[1] - 15}
-                      width="30"
-                      height="30"
-                      rx="13"
-                      fill="color-mix(in oklab, var(--foreground) 14%, transparent)"
-                    />
-                  </g>
-                ))}
-              </svg>
+                      style={{ animationDelay: `${index * 60}ms` }}
+                    >
+                      <circle
+                        cx={node.coord[0]}
+                        cy={node.coord[1]}
+                        r={PREVIEW_NODE_RADIUS}
+                        fill="color-mix(in oklab, var(--card) 90%, var(--background))"
+                        stroke="color-mix(in oklab, var(--foreground) 22%, transparent)"
+                        strokeWidth="3"
+                      />
+                      <rect
+                        x={node.coord[0] - 15}
+                        y={node.coord[1] - 15}
+                        width="30"
+                        height="30"
+                        rx="13"
+                        fill="color-mix(in oklab, var(--foreground) 14%, transparent)"
+                      />
+                    </g>
+                  ))}
+                </svg>
+              ) : null}
             </div>
           </div>
         </div>
