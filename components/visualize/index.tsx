@@ -736,7 +736,6 @@ export function Visualizer() {
         key={selectedTemplate}
         {...codeEditorProps}
         constrainedLayout
-        fixedFooterInDialog
       />
     </div>
   )
