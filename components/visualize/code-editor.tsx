@@ -73,6 +73,7 @@ interface CodeEditorProps {
   isCustomMode?: boolean
   onCustomParametersChange?: (params: RecursionTemplateValue[]) => void
   constrainedLayout?: boolean
+  stickyFooterOnMobile?: boolean
 }
 
 const EMPTY_GLOBAL_VARIABLES: RecursionTemplateValue[] = []
@@ -216,6 +217,7 @@ export function CodeEditor({
   isCustomMode = false,
   onCustomParametersChange,
   constrainedLayout = false,
+  stickyFooterOnMobile = false,
 }: CodeEditorProps) {
   const activeDiagnosticRef = React.useRef<HTMLDivElement | null>(null)
   const prefersReducedMotion = useReducedMotion()
@@ -442,7 +444,8 @@ export function CodeEditor({
           className={cn(
             constrainedLayout
               ? "min-h-0 flex-1 pr-1"
-              : "lg:min-h-0 lg:flex-1 lg:pr-1"
+              : "lg:min-h-0 lg:flex-1 lg:pr-1",
+            stickyFooterOnMobile && "pb-28"
           )}
         >
           <div className="space-y-4 pb-4">
@@ -724,7 +727,9 @@ export function CodeEditor({
           data-onboarding-target="execution-actions"
           className={cn(
             "border-border/70 bg-card/60 rounded-xl border p-4 shadow-sm backdrop-blur-sm",
-            constrainedLayout ? "mt-0" : "mt-4 lg:mt-0"
+            constrainedLayout ? "mt-0" : "mt-4 lg:mt-0",
+            stickyFooterOnMobile &&
+              "bg-background/92 sticky bottom-0 z-10 rounded-t-xl rounded-b-none border-x-0 border-b-0 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
           )}
         >
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -743,7 +748,10 @@ export function CodeEditor({
               type="button"
               onClick={handleExecute}
               disabled={isLoading || !form.formState.isValid}
-              className="shadow-primary/20 w-full shadow-lg sm:flex-1"
+              className={cn(
+                "w-full sm:flex-1",
+                stickyFooterOnMobile ? "sm:shadow-primary/20 sm:shadow-lg" : "shadow-primary/20 shadow-lg"
+              )}
               size="lg"
               data-onboarding-target="execute-button"
             >

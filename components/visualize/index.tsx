@@ -727,6 +727,7 @@ export function Visualizer() {
     diagnostic,
     isCustomMode,
     onCustomParametersChange: handleCustomParametersChange,
+    stickyFooterOnMobile: isMobileViewport,
   }
 
   const editorPanelsContent = (
