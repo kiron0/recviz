@@ -82,19 +82,19 @@ function MobileBottomNav({
         type="button"
         variant="ghost"
         size="icon"
-        onClick={onEditorOpen}
-        aria-label="Open editor"
+        onClick={onOptionsOpen}
+        aria-label="Open options"
       >
-        <Code2 />
+        <Settings />
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        onClick={onOptionsOpen}
-        aria-label="Open options"
+        onClick={onEditorOpen}
+        aria-label="Open editor"
       >
-        <Settings />
+        <Code2 />
       </Button>
       <Button asChild variant="ghost" size="icon" className="size-10">
         <Link href="/" aria-label="Back to home">

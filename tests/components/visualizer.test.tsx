@@ -606,6 +606,26 @@ describe("Visualizer", () => {
     )
   })
 
+  it("opens node details modal on mobile instead of insights panel", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: true, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close Onboarding" }))
+
+    expect(
+      screen.queryByText("Selected Node: fibonacci")
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Pick Node" }))
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(screen.getByText("Selected Node: fibonacci")).toBeInTheDocument()
+    expect(screen.queryByText("Mock Control Panel")).not.toBeInTheDocument()
+  })
+
   it("opens the tablet insights sheet before onboarding reaches step 7", async () => {
     const user = userEvent.setup()
     mockViewport({ isMobile: false, isDesktop: false })

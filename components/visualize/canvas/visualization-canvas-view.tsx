@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   buildExportSvg,
@@ -12,6 +11,7 @@ import {
   getNodeFontSize,
   lerp,
 } from "@/utils"
+import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import type { CanvasBackgroundStyle, CanvasViewportCommand } from "@/types/app"

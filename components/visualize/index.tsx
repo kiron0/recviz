@@ -25,6 +25,7 @@ import { toast } from "sonner"
 import type { CanvasViewportAction, CanvasViewportCommand } from "@/types/app"
 import { cn } from "@/lib/utils"
 import { useRecursionExecution } from "@/hooks/use-recursion-execution"
+import { DialogHelper } from "@/components/dialog-helper"
 
 import { VisualizationCanvas } from "./canvas"
 import { CodeEditor } from "./code-editor"
@@ -54,6 +55,7 @@ import {
   persistSavedSessions,
 } from "./lib/persistence"
 import { executeRecursiveFunctionWithWorker } from "./lib/worker-client"
+import { NodeDetailsPanel } from "./node-details-panel"
 import { OnboardingPanel } from "./onboarding-panel"
 import { TemplateSelector } from "./template-selector"
 import { VisualizationBusyState } from "./visualization-busy-state"
@@ -687,16 +689,10 @@ export function Visualizer() {
       if (isTabletViewport) {
         setIsTabletInsightsOpen(true)
       }
-
-      if (isMobileViewport) {
-        setActiveMobilePanel("insights")
-      }
     },
     [
       isDesktopViewport,
-      isMobileViewport,
       isTabletViewport,
-      setActiveMobilePanel,
       setIsTabletInsightsOpen,
       setRightSidebarCollapsed,
       setSelectedNode,
@@ -736,7 +732,12 @@ export function Visualizer() {
   const editorPanelsContent = (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {templateSelectorContent}
-      <CodeEditor key={selectedTemplate} {...codeEditorProps} />
+      <CodeEditor
+        key={selectedTemplate}
+        {...codeEditorProps}
+        constrainedLayout
+        fixedFooterInDialog
+      />
     </div>
   )
 
@@ -885,6 +886,23 @@ export function Visualizer() {
           onComplete={completeOnboarding}
           onBeforeStepChange={handleBeforeOnboardingStepChange}
         />
+      ) : null}
+      {isMobileViewport && selectedNode ? (
+        <DialogHelper
+          open
+          setOpen={(open) => {
+            if (!open) {
+              setSelectedNode(null)
+            }
+          }}
+          title="Node Details"
+          description="Inspect selected function call from recursion graph."
+          className="max-h-[90svh] overflow-hidden"
+        >
+          <div className="overflow-y-auto">
+            <NodeDetailsPanel node={selectedNode} />
+          </div>
+        </DialogHelper>
       ) : null}
     </div>
   )
