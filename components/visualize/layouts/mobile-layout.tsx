@@ -78,11 +78,6 @@ function MobileBottomNav({
 }) {
   return (
     <div className="border-border bg-background/90 absolute bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border px-3 py-1.5 shadow-lg backdrop-blur-sm">
-      <Button asChild variant="ghost" size="icon" className="size-10">
-        <Link href="/" aria-label="Back to home">
-          <HouseHeart />
-        </Link>
-      </Button>
       <Button
         type="button"
         variant="ghost"
@@ -100,6 +95,11 @@ function MobileBottomNav({
         aria-label="Open options"
       >
         <Settings />
+      </Button>
+      <Button asChild variant="ghost" size="icon" className="size-10">
+        <Link href="/" aria-label="Back to home">
+          <HouseHeart />
+        </Link>
       </Button>
       <Button
         type="button"

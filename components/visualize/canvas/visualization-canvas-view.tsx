@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react"
 import type { ExecutionTrace, RecursionNode } from "@/utils"
 import {
   buildExportSvg,
@@ -15,6 +16,7 @@ import { useTheme } from "next-themes"
 
 import type { CanvasBackgroundStyle, CanvasViewportCommand } from "@/types/app"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 import { useReducedMotion } from "../hooks/use-reduced-motion"
 import { CanvasGraph } from "./canvas-graph"
@@ -821,6 +823,40 @@ export function VisualizationCanvasView({
           last step. Press plus to zoom in, minus to zoom out, or zero to fit
           the graph back to center.
         </p>
+        {isCompactViewport && !readOnly ? (
+          <div className="absolute top-3 right-3 z-20 flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="border-border/70 bg-background/90 text-foreground size-10 rounded-full shadow-lg backdrop-blur-sm"
+              aria-label="Zoom in canvas"
+              onClick={() => applyViewportAction("zoom-in")}
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="border-border/70 bg-background/90 text-foreground size-10 rounded-full shadow-lg backdrop-blur-sm"
+              aria-label="Zoom out canvas"
+              onClick={() => applyViewportAction("zoom-out")}
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="border-border/70 bg-background/90 text-foreground size-10 rounded-full shadow-lg backdrop-blur-sm"
+              aria-label="Reset canvas view"
+              onClick={() => applyViewportAction("fit")}
+            >
+              <LocateFixed className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : null}
         <div className="absolute inset-0 overflow-hidden">
           <div
             className="absolute will-change-transform"

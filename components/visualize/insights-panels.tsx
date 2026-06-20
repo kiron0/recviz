@@ -16,6 +16,7 @@ import { WorkspacePanel } from "./workspace-panel"
 export function InsightsPanels({
   layout,
   showControlPanel = true,
+  showCanvasViewControls = true,
   rightSidebarCollapsed,
   onRightSidebarCollapsedChange,
   executionSpeed,
@@ -76,6 +77,7 @@ export function InsightsPanels({
           onSpeedChange={onSpeedChange}
           onOpenOnboarding={onOpenOnboarding}
           showTourButton={layout === "desktop"}
+          showCanvasViewControls={showCanvasViewControls}
           rightSidebarCollapsed={rightSidebarCollapsed}
           onRightSidebarCollapsedChange={onRightSidebarCollapsedChange}
           enableStepByStepAnimation={enableStepByStepAnimation}

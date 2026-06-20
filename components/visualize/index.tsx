@@ -535,6 +535,9 @@ export function Visualizer() {
     })
     setSelectedNode(null)
     resetComparisonState()
+    if (isMobileViewport) {
+      setActiveMobilePanel(null)
+    }
     executeWithArgs(args, globalVariables)
   }
 
@@ -748,7 +751,7 @@ export function Visualizer() {
   const insightsPanelsContent = (
     <InsightsPanels
       layout={isDesktopViewport ? "desktop" : "stack"}
-      showControlPanel={isDesktopViewport}
+      showControlPanel={isDesktopViewport || isTabletViewport}
       rightSidebarCollapsed={isDesktopViewport ? rightSidebarCollapsed : false}
       onRightSidebarCollapsedChange={
         isDesktopViewport ? setRightSidebarCollapsed : undefined

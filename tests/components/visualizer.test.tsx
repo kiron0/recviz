@@ -138,6 +138,7 @@ vi.mock("@/components/visualize/code-editor", () => ({
     code,
     isCustomMode,
     parameters,
+    onExecute,
     onClear,
     onCodeChange,
     onEditorStateChange,
@@ -147,6 +148,10 @@ vi.mock("@/components/visualize/code-editor", () => ({
     code: string
     isCustomMode: boolean
     parameters: Array<{ name: string }>
+    onExecute: (
+      args: string[],
+      globals: Array<{ name: string; value: string }>
+    ) => void
     onClear: () => void
     onCodeChange: (code: string) => void
     onEditorStateChange?: (state: {
@@ -174,6 +179,12 @@ vi.mock("@/components/visualize/code-editor", () => ({
       ) : null}
       <button type="button" onClick={onClear}>
         Clear Execution
+      </button>
+      <button
+        type="button"
+        onClick={() => onExecute(["10"], [{ name: "", value: "" }])}
+      >
+        Execute
       </button>
       <button
         type="button"
@@ -215,12 +226,17 @@ vi.mock("@/components/visualize/control-panel", () => ({
   ControlPanel: ({
     onRightSidebarCollapsedChange,
     rightSidebarCollapsed,
+    showCanvasViewControls = true,
   }: {
     onRightSidebarCollapsedChange?: (collapsed: boolean) => void
     rightSidebarCollapsed?: boolean
+    showCanvasViewControls?: boolean
   }) => (
     <div>
       <div>Mock Control Panel</div>
+      <div data-testid="control-panel-canvas-view">
+        {showCanvasViewControls ? "shown" : "hidden"}
+      </div>
       {typeof onRightSidebarCollapsedChange === "function" &&
       rightSidebarCollapsed === false ? (
         <button
@@ -567,6 +583,29 @@ describe("Visualizer", () => {
     )
   })
 
+  it("closes mobile editor dialog after execute", async () => {
+    const user = userEvent.setup()
+    mockViewport({ isMobile: true, isDesktop: false })
+
+    render(<Visualizer />)
+
+    expect(await screen.findByText("Mock Onboarding Panel")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close Onboarding" }))
+
+    await user.click(screen.getByRole("button", { name: /open editor/i }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Execute" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    )
+    expect(componentMocks.state.executeWithArgs).toHaveBeenCalledWith(
+      ["10"],
+      [{ name: "", value: "" }]
+    )
+  })
+
   it("opens the tablet insights sheet before onboarding reaches step 7", async () => {
     const user = userEvent.setup()
     mockViewport({ isMobile: false, isDesktop: false })
@@ -581,6 +620,10 @@ describe("Visualizer", () => {
     )
 
     expect(await screen.findByText("Controls and Insights")).toBeInTheDocument()
+    expect(screen.getByText("Mock Control Panel")).toBeInTheDocument()
+    expect(screen.getByTestId("control-panel-canvas-view")).toHaveTextContent(
+      "shown"
+    )
   })
 
   it("closes the tablet insights sheet when going back from step 7 to step 6", async () => {

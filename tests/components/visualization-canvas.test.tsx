@@ -225,6 +225,73 @@ describe("VisualizationCanvas", () => {
     expect(graphSurface?.style.transform).toContain("scale(")
   })
 
+  it("shows mobile viewport controls for zoom and reset", () => {
+    const trace = buildExecutionTree([
+      { type: "call", functionName: "factorial", arguments: [3] },
+      { type: "call", functionName: "factorial", arguments: [2] },
+      { type: "return", functionName: "factorial", returnValue: 2 },
+      { type: "return", functionName: "factorial", returnValue: 6 },
+    ])
+    const ResizeObserverMock = class {
+      observe() {
+        const entry = {
+          contentRect: {
+            width: 360,
+            height: 640,
+          },
+        } as ResizeObserverEntry
+
+        ;(
+          this as unknown as {
+            callback: (entries: ResizeObserverEntry[]) => void
+          }
+        ).callback([entry])
+      }
+
+      disconnect() {}
+
+      constructor(
+        private readonly callback: (entries: ResizeObserverEntry[]) => void
+      ) {}
+    }
+    const originalResizeObserver = window.ResizeObserver
+    window.ResizeObserver = ResizeObserverMock as typeof ResizeObserver
+
+    try {
+      const { container } = render(
+        <div style={{ width: 360 }}>
+          <VisualizationCanvas
+            executionId={1}
+            trace={trace}
+            currentStep={1}
+            onNodeClick={vi.fn()}
+            onStepChange={vi.fn()}
+          />
+        </div>
+      )
+
+      expect(
+        screen.getByRole("button", { name: "Zoom in canvas" })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole("button", { name: "Zoom out canvas" })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole("button", { name: "Reset canvas view" })
+      ).toBeInTheDocument()
+
+      const buttons = screen.getAllByRole("button", { name: "Zoom in canvas" })
+      fireEvent.click(buttons.at(-1) as HTMLButtonElement)
+
+      const graphSurfaces = container.querySelectorAll(".will-change-transform")
+      const graphSurface = graphSurfaces[1] as HTMLDivElement | undefined
+
+      expect(graphSurface?.style.transform).toContain("scale(")
+    } finally {
+      window.ResizeObserver = originalResizeObserver
+    }
+  })
+
   it("can hide the canvas grid pattern", () => {
     const trace = buildExecutionTree([
       { type: "call", functionName: "factorial", arguments: [2] },
