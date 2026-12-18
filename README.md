@@ -1,22 +1,40 @@
-# RecViz
+<h1 align="center">RecViz</h1>
 
-RecViz draws the call tree of a recursive JavaScript function. Step through calls and return values, inspect the arguments at a node, or enable memoization to see which calls reuse an earlier result.
+<p align="center">
+  See how a recursive JavaScript function runs, one call at a time.
+</p>
 
-[Open the visualizer](https://recviz.kiron.dev/visualize) · [Learn recursion](https://recviz.kiron.dev/learn)
+<p align="center">
+  <a href="https://recviz.kiron.dev/visualize"><strong>Open the visualizer</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://recviz.kiron.dev/learn">Learn recursion</a>
+</p>
 
-![The RecViz visualizer showing a Fibonacci call tree](docs/recviz.webp)
+![RecViz showing the recursive call tree for a Fibonacci example](docs/recviz.webp)
+
+## Try Fibonacci
+
+1. Open the visualizer and run the Fibonacci example.
+2. Step through the calls. Select a node to inspect its arguments and return value.
+3. Turn on memoization and run it again. Compare what happens when the same input appears twice.
+
+RecViz runs the JavaScript in a browser Web Worker and turns the execution trace into a call tree. The [recursion lessons](https://recviz.kiron.dev/learn) are a good starting point if you’re new to base cases and recursive calls.
 
 ## Run locally
 
-Install [Bun](https://bun.sh/) and run these commands from the repository root.
+Install [Bun](https://bun.sh/), then run these commands from the repository root:
 
 ```sh
 bun install
 bun run dev
 ```
 
-Open [localhost:3000/visualize](http://localhost:3000/visualize) and try the Fibonacci example. The browser uses a Web Worker to run the function and collect its execution trace.
+Open [localhost:3000/visualize](http://localhost:3000/visualize).
 
 ## Check your changes
 
-Use `bun run test` for unit tests, `bun run lint` for linting and `bun run build` for the production build.
+```sh
+bun run test
+bun run lint
+bun run build
+```
